@@ -751,7 +751,9 @@
     var f0 = 0, f1 = nf;
     while (f0 < nf && !sp[f0]) f0++;
     while (f1 > f0 && !sp[f1 - 1]) f1--;
-    return { sp: sp, f0: f0, f1: f1, dur: dur };
+    var cumV = new Float32Array(nf + 1);
+    for (i = 0; i < nf; i++) cumV[i + 1] = cumV[i] + (sp[i] ? FR : 0);
+    return { sp: sp, f0: f0, f1: f1, dur: dur, cumV: cumV };
   }
   function findPauses(an, minPause) {
     var res = [], minF = Math.round(minPause / FR), i = an.f0;
@@ -786,88 +788,90 @@
     return chunks;
   }
 
-  /* match every expected pause to a detected pause, in order; an expected pause may stay unmatched */
-  function alignChunks(chunks, pauses, s0, s1) {
-    var S = chunks.length, nb = S - 1, m = pauses.length, k, j;
-    var PP = 0.6, PC = 0.25, totalChars = 0, nP = 0, nC = 0;
-    chunks.forEach(function (c, i) { totalChars += c.chars; if (i < nb) { if (c.type === 'p') nP++; else nC++; } });
-    /* learn how long this voice pauses after a full stop and after a comma */
-    var durs = pauses.map(function (p) { return p.dur; }).sort(function (a, b) { return b - a; });
-    if (nP > 0 && durs.length >= nP) PP = Math.max(0.25, durs.slice(0, nP)[Math.floor(nP / 2)]);
-    if (nC > 0 && durs.length >= nP + nC) PC = durs.slice(nP, nP + nC)[Math.floor(nC / 2)];
-    PC = Math.min(PC, PP * 0.8);
-    var rate = Math.max(0.02, ((s1 - s0) - nP * PP - nC * PC) / totalChars);
-    var pred = [], cum = 0, pause = 0;
-    for (k = 0; k < nb; k++) {
-      cum += chunks[k].chars;
-      var pd = chunks[k].type === 'p' ? PP : PC;
-      pred.push(s0 + rate * cum + pause + pd / 2);
-      pause += pd;
-    }
-    function runDP(pr, sigT) {
-      var choice = new Uint8Array((nb + 1) * (m + 1));
-      var prev = new Float32Array(m + 1), curr = new Float32Array(m + 1);
-      function skipCost(kk) { return chunks[kk].type === 'p' ? 9.0 : 1.5; }
-      function matchCost(kk, jj) {
-        var p = pauses[jj], zt = (p.mid - pr[kk]) / sigT, mu = chunks[kk].type === 'p' ? PP : PC, zd = (p.dur - mu) / Math.max(0.08, 0.3 * mu);
-        return Math.min(0.5 * zt * zt, 12) + Math.min(0.5 * zd * zd, 6);
-      }
-      for (j = 0; j <= m; j++) prev[j] = 0;
-      for (k = 1; k <= nb; k++) {
-        curr[0] = prev[0] + skipCost(k - 1); choice[k * (m + 1)] = 2;
-        for (j = 1; j <= m; j++) {
-          var cu = curr[j - 1], ch = 0;
-          var cm = prev[j - 1] + matchCost(k - 1, j - 1);
-          if (cm < cu) { cu = cm; ch = 1; }
-          var cs = prev[j] + skipCost(k - 1);
-          if (cs < cu) { cu = cs; ch = 2; }
-          curr[j] = cu; choice[k * (m + 1) + j] = ch;
+  /* where does a given amount of spoken (non-silent) time fall in the audio? */
+  function timeAtVoiced(cumV, v) {
+    var lo = 0, hi = cumV.length - 1;
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (cumV[mid] >= v) hi = mid; else lo = mid + 1; }
+    return lo * FR;
+  }
+
+  /* Place each line by comparing how long each stretch of speech is with how much text it should hold.
+     Pause lengths are not trusted much (a voice's pauses vary a lot); the spoken time between pauses is. */
+  function alignChunks(chunks, pauses, an) {
+    var S = chunks.length, nb = S - 1, m = pauses.length, k, j, cumV = an.cumV;
+    var V0 = cumV[an.f0], Vt = cumV[an.f1] - V0, totalChars = 0, cn = [0], c0 = 0;
+    chunks.forEach(function (c) { totalChars += c.chars; });
+    for (k = 0; k < nb; k++) { c0 += chunks[k].chars; cn.push(c0); }
+    cn.push(totalChars);
+    var perChar = Vt / totalChars, N = m + 2, K = nb + 2, INF = 1e9;
+    var pvn = new Float32Array(N);
+    pvn[0] = V0; pvn[N - 1] = V0 + Vt;
+    for (j = 0; j < m; j++) pvn[j + 1] = cumV[Math.min(cumV.length - 1, Math.round(pauses[j].mid / FR))];
+
+    var F = new Float32Array(K * N).fill(INF), BK = new Int32Array(K * N).fill(-1);
+    F[0] = 0;
+    for (k = 1; k < K; k++) {
+      var isEnd = (k === K - 1), jFrom = isEnd ? N - 1 : 1, jTo = isEnd ? N - 1 : m;
+      for (var jn = jFrom; jn <= jTo; jn++) {
+        var best = INF, bi = -1;
+        for (var kp = Math.max(0, k - 4); kp < k; kp++) {
+          var D = perChar * (cn[k] - cn[kp]), skipPen = 0, x;
+          for (x = kp + 1; x < k; x++) skipPen += chunks[x - 1].type === 'p' ? 1.4 : 0.5;
+          var maxd = 2.2 * D + 0.6, sg = 0.3 * D + 0.15;
+          for (var jp = jn - 1; jp >= 0; jp--) {
+            var d = pvn[jn] - pvn[jp];
+            if (d > maxd) break;
+            var f0 = F[kp * N + jp];
+            if (f0 >= INF) continue;
+            var z = (d - D) / sg, c = f0 + skipPen + Math.min(0.5 * z * z, 10);
+            if (c < best) { best = c; bi = kp * N + jp; }
+          }
         }
-        var tmp = prev; prev = curr; curr = tmp;
+        if (bi >= 0) {
+          var pc = 0;
+          if (!isEnd) {
+            var pd = pauses[jn - 1].dur;
+            pc = chunks[k - 1].type === 'p' ? -Math.min(pd, 0.6) * 1.2 + 1.0 * Math.max(0, 0.18 - pd) / 0.18 : -Math.min(pd, 0.4) * 0.6;
+          }
+          F[k * N + jn] = best + pc; BK[k * N + jn] = bi;
+        }
       }
-      var match = new Array(nb), kk = nb, jj = m;
-      while (kk > 0) {
-        var c = choice[kk * (m + 1) + jj];
-        if (c === 1) { match[kk - 1] = jj - 1; kk--; jj--; }
-        else if (c === 2) { match[kk - 1] = -1; kk--; }
-        else jj--;
-      }
-      return match;
     }
-    var match = runDP(pred, 2.0);
-    /* refine: predict each pause from the nearest confidently matched neighbours on both sides, which fixes slips and drift */
-    var cums = [], c0 = 0;
-    for (k = 0; k < nb; k++) { c0 += chunks[k].chars; cums.push(c0); }
-    for (var pass = 0; pass < 3; pass++) {
-      var pred2 = pred.slice();
-      var isAnchor = function (x) { return match[x] >= 0 && chunks[x].type === 'p' && pauses[match[x]].dur >= 0.75 * PP; };
-      for (k = 0; k < nb; k++) {
-        var pk = -1, nk = -1, x;
-        for (x = k - 1; x >= 0; x--) if (isAnchor(x)) { pk = x; break; }
-        for (x = k + 1; x < nb; x++) if (isAnchor(x)) { nk = x; break; }
-        if (pk >= 0 && nk >= 0) {
-          var ta = pauses[match[pk]].mid, tb = pauses[match[nk]].mid;
-          pred2[k] = ta + (tb - ta) * (cums[k] - cums[pk]) / (cums[nk] - cums[pk]);
-        } else if (pk >= 0) pred2[k] = pauses[match[pk]].mid + rate * (cums[k] - cums[pk]) + (k - pk) * PC;
-        else if (nk >= 0) pred2[k] = pauses[match[nk]].mid - rate * (cums[nk] - cums[k]) - (nk - k) * PC;
+    var matchNode = new Array(K).fill(-1), ok = F[(K - 1) * N + N - 1] < INF;
+    if (ok) {
+      var idx = (K - 1) * N + N - 1;
+      while (idx > 0) {
+        var kk = Math.floor(idx / N), jj = idx % N;
+        matchNode[kk] = jj;
+        idx = BK[idx];
       }
-      match = runDP(pred2, 0.8);
-      pred = pred2;
     }
-    return { match: match, pred: pred, pp: PP };
+    /* boundaries with no pause get a position interpolated between their matched neighbours, by text length */
+    var match = new Array(nb), pred = new Array(nb), last = 0, lastV = V0, lastC = 0;
+    matchNode[0] = 0; matchNode[K - 1] = N - 1;
+    for (k = 1; k <= nb; k++) {
+      var nextK = k, nv, nc;
+      if (!ok) { match[k - 1] = -1; pred[k - 1] = V0 + Vt * cn[k] / totalChars; continue; }
+      if (matchNode[k] > 0) { match[k - 1] = matchNode[k] - 1; pred[k - 1] = pvn[matchNode[k]]; last = k; lastV = pvn[matchNode[k]]; lastC = cn[k]; continue; }
+      while (nextK < K && !(matchNode[nextK] > 0)) nextK++;
+      nv = pvn[matchNode[nextK]]; nc = cn[nextK];
+      match[k - 1] = -1;
+      pred[k - 1] = lastV + (nv - lastV) * (cn[k] - lastC) / (nc - lastC);
+    }
+    return { match: match, pred: pred };
   }
 
   function computeStarts(lines, an) {
-    var chunks = chunkify(lines), s0 = an.f0 * FR, s1 = an.f1 * FR;
-    var pauses = findPauses(an, 0.12), nb = chunks.length - 1, starts = [], seen = {}, matchedLines = 0, lineCount = 0;
-    var res = nb > 0 ? alignChunks(chunks, pauses, s0, s1) : { match: [], pred: [], pp: 0.6 };
+    var chunks = chunkify(lines), s0 = an.f0 * FR;
+    var pauses = findPauses(an, 0.1), nb = chunks.length - 1, starts = [], seen = {}, matchedLines = 0, lineCount = 0;
+    var res = nb > 0 ? alignChunks(chunks, pauses, an) : { match: [], pred: [] };
     chunks.forEach(function (c, i) {
       if (seen[c.line]) return;
       seen[c.line] = true; lineCount++;
       if (i === 0) { starts[c.line] = Math.max(0, s0 - 0.12); matchedLines++; return; }
       var mj = res.match[i - 1];
       if (mj >= 0) { starts[c.line] = Math.max(0, pauses[mj].end - 0.12); matchedLines++; }
-      else starts[c.line] = Math.max(0, res.pred[i - 1] + res.pp / 2 - 0.12);
+      else starts[c.line] = Math.max(0, timeAtVoiced(an.cumV, res.pred[i - 1]) - 0.12);
     });
     return { starts: starts, matched: matchedLines, lines: lineCount, pauses: pauses.length };
   }
@@ -882,11 +886,12 @@
     try {
       var an = await analyzeVoice(st.voiceFile);
       var r = computeStarts(lines, an);
-      if (!r || r.matched < Math.ceil(r.lines * 0.6)) {
-        setStatus('Auto-sync could not find enough pauses in this audio. Rough timing is used. Try Sync by tapping.', 'warn');
+      if (!r) {
+        setStatus('Auto-sync could not read this audio. Rough timing is used. Try Sync by tapping.', 'warn');
       } else {
         st.taps = r.starts; st.tapsKey = keyOf(lines); st.tapsVer++;
-        if (r.matched < r.lines) setStatus('Auto-synced, but ' + (r.lines - r.matched) + ' line(s) were estimated. Open "Check line timing" to fix them.', 'warn');
+        var est = r.lines - r.matched;
+        if (est > r.lines * 0.4) setStatus('Auto-synced. ' + est + ' lines had no clear pause and were estimated from the voice speed. Preview, and fix any in "Check line timing".', 'warn');
         else setStatus('Auto-synced ' + lines.length + ' lines. Preview it, or open "Check line timing" to fix any line.', 'good');
       }
     } catch (e) {

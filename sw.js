@@ -1,5 +1,5 @@
 // Caches the app so it opens without data after the first visit.
-const CACHE = 'jve-v3';
+const CACHE = 'jve-v4';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
