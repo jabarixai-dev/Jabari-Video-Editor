@@ -1,0 +1,744 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e0b1f">
+<meta name="description" content="Free video maker: turn a Spanish script and a voiceover into a finished video with animated backgrounds and English subtitles.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Jabari Video Editor</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&display=swap">
+<style>
+  html { background: var(--bg); }
+  body { margin: 0; }
+  /* Layout: sticky preview stage on the left, step-by-step controls on the right; stacked on phones. */
+  :root {
+    --bg: #f4f3fb;
+    --surface: #ffffff;
+    --ink: #17142b;
+    --muted: #5b5877;
+    --line: #dcd8ef;
+    --field: #faf9ff;
+    --accent: #f2a31b;
+    --accent-ink: #1d1300;
+    --good: #18794e;
+    --warn: #9a5a00;
+    --focus: #5b4bdb;
+    --display: "Bricolage Grotesque", Inter, system-ui, sans-serif;
+    --body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e0b1f;
+      --surface: #17132e;
+      --ink: #efecff;
+      --muted: #a8a5c9;
+      --line: #2d2852;
+      --field: #110e26;
+      --accent: #f6b13a;
+      --accent-ink: #1d1300;
+      --good: #4fd08f;
+      --warn: #f3b255;
+      --focus: #9a8dff;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e0b1f;
+    --surface: #17132e;
+    --ink: #efecff;
+    --muted: #a8a5c9;
+    --line: #2d2852;
+    --field: #110e26;
+    --accent: #f6b13a;
+    --accent-ink: #1d1300;
+    --good: #4fd08f;
+    --warn: #f3b255;
+    --focus: #9a8dff;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 15px;
+    line-height: 1.5;
+    padding-block: 20px 40px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 20px; }
+  h1, h2 { font-family: var(--display); margin: 0; text-wrap: balance; }
+  h1 { font-size: clamp(1.7rem, 5vw, 2.4rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+  h2 { font-size: 1.1rem; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+  .head p { margin: 8px 0 0; color: var(--muted); max-width: 60ch; }
+
+  .grid { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @media (min-width: 920px) {
+    .grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+    .stage { position: sticky; top: 20px; }
+  }
+
+  .stage { display: grid; gap: 12px; min-width: 0; }
+  .screen { width: 100%; margin-inline: auto; background: #000; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+  .screen.v { max-width: min(100%, 340px); }
+  .screen canvas { display: block; width: 100%; height: auto; max-width: 100%; }
+  .meter { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .meter span { display: block; height: 100%; width: 0%; background: var(--accent); }
+  .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .row span { min-width: 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  #status { margin: 0; min-height: 1.5em; font-size: 14px; }
+  #status.warn { color: var(--warn); }
+  #status.good { color: var(--good); }
+
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button {
+    cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    padding: 11px 16px; border-radius: 8px; font-weight: 600; min-height: 44px;
+  }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  button.primary:hover:not(:disabled) { filter: brightness(1.05); border-color: transparent; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.link { border: 0; background: none; padding: 4px 0; min-height: 0; color: var(--focus); text-decoration: underline; font-weight: 500; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  .result { display: grid; gap: 10px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+  .result video { width: 100%; max-height: 360px; background: #000; border-radius: 8px; }
+  .result p { margin: 0; font-size: 14px; color: var(--muted); }
+
+  .panel { display: grid; gap: 16px; min-width: 0; }
+  .step { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
+  .badge { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 13px; }
+  .hint { margin: 0; font-size: 13px; color: var(--muted); }
+  label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; min-width: 0; }
+  textarea, select, input[type="number"] {
+    width: 100%; background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 44px;
+  }
+  textarea { min-height: 200px; resize: vertical; line-height: 1.45; }
+  input[type="file"] { width: 100%; font-size: 14px; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .two { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .check { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+  .check input { width: 20px; height: 20px; accent-color: var(--accent); }
+  .syncbox { border: 1px dashed var(--line); border-radius: 8px; padding: 12px; display: grid; gap: 10px; }
+  .syncline { font-family: var(--display); font-weight: 800; font-size: 1.25rem; line-height: 1.25; overflow-wrap: anywhere; }
+  .tapbtn { min-height: 72px; font-size: 1.1rem; }
+  .meta { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<main class="wrap">
+  <header class="head">
+    <h1>Jabari Video Editor</h1>
+    <p>Paste your Spanish script, add your voiceover and get a finished video with English subtitles. Everything runs in this page, so it costs nothing and nothing is uploaded.</p>
+  </header>
+
+  <div class="grid">
+    <section class="stage" aria-label="Video preview">
+      <div class="screen" id="screen"><canvas id="cv" width="1280" height="720"></canvas></div>
+      <div class="meter" aria-hidden="true"><span id="prog"></span></div>
+      <div class="row"><span id="clock">0:00 / 0:00</span><span id="summary"></span></div>
+      <div class="actions">
+        <button id="btnPreview" type="button">Preview</button>
+        <button id="btnRecord" type="button" class="primary">Record video</button>
+        <button id="btnStop" type="button" hidden>Stop</button>
+      </div>
+      <p id="status" role="status" aria-live="polite">Ready. Preview first, then record.</p>
+      <div id="result" class="result" hidden>
+        <video id="resultVideo" controls playsinline></video>
+        <p id="resultInfo"></p>
+        <div class="actions">
+          <button id="btnSave" type="button" class="primary">Save video</button>
+        </div>
+        <p id="saveNote"></p>
+      </div>
+    </section>
+
+    <div class="panel">
+      <section class="step">
+        <h2><span class="badge">1</span>Script</h2>
+        <label for="script"><span>One quote per line. Add the English subtitle after a | sign.</span>
+          <textarea id="script" spellcheck="false"></textarea>
+        </label>
+        <p class="hint"><span id="lineCount">0 lines</span>. The lines shown first are examples, replace them with your own.</p>
+      </section>
+
+      <section class="step">
+        <h2><span class="badge">2</span>Voiceover</h2>
+        <label for="voiceFile">MP3 from ElevenLabs (optional)
+          <input id="voiceFile" type="file" accept="audio/*">
+        </label>
+        <p class="hint" id="voiceInfo">No voiceover. The video will be silent and as long as you set in step 3.</p>
+        <div id="voiceTools" hidden>
+          <div class="syncbox">
+            <div class="meta" id="syncState">Timing: automatic, based on line length.</div>
+            <div class="actions">
+              <button id="btnSync" type="button">Sync by tapping</button>
+              <button id="btnUnsync" type="button" class="link" hidden>Back to automatic</button>
+            </div>
+            <div id="syncPanel" hidden>
+              <div class="meta" id="syncCount"></div>
+              <div class="syncline" id="syncLine"></div>
+              <button id="btnTap" type="button" class="primary tapbtn">Tap when this line starts</button>
+            </div>
+          </div>
+          <label for="offset" style="margin-top:12px">Text timing nudge: <span id="offsetVal">0.00 s</span>
+            <input id="offset" type="range" min="-1" max="1" step="0.05" value="0">
+          </label>
+          <p class="hint">Move right if the text shows too early, left if it shows late.</p>
+        </div>
+      </section>
+
+      <section class="step">
+        <h2><span class="badge">3</span>Look</h2>
+        <div class="two">
+          <label for="format">Format
+            <select id="format">
+              <option value="1280x720">Horizontal 720p</option>
+              <option value="854x480">Horizontal 480p (smaller file)</option>
+              <option value="720x1280">Vertical 720p</option>
+              <option value="480x854">Vertical 480p (smaller file)</option>
+            </select>
+          </label>
+          <label for="quality">File size
+            <select id="quality">
+              <option value="450">Small</option>
+              <option value="800" selected>Balanced</option>
+              <option value="1500">Sharp</option>
+            </select>
+          </label>
+          <label for="palette">Colors
+            <select id="palette">
+              <option value="amanecer">Amanecer (dawn)</option>
+              <option value="medianoche">Medianoche (night blue)</option>
+              <option value="bosque">Bosque (forest)</option>
+              <option value="brasa">Brasa (ember)</option>
+            </select>
+          </label>
+          <label for="motion">Background motion
+            <select id="motion">
+              <option value="aurora">Aurora glow</option>
+              <option value="particles">Floating light</option>
+              <option value="rays">Light rays</option>
+            </select>
+          </label>
+        </div>
+        <div id="noAudioOpts" class="two">
+          <label for="mins">Video length (minutes)
+            <input id="mins" type="number" min="0.5" max="180" step="0.5" value="10" inputmode="decimal">
+          </label>
+          <label for="per">Seconds per quote
+            <input id="per" type="number" min="3" max="60" step="1" value="8" inputmode="numeric">
+          </label>
+          <label class="check" for="shuffle" style="grid-column: 1 / -1"><input id="shuffle" type="checkbox"> Shuffle the order each round</label>
+        </div>
+        <p class="hint" id="lengthHint">With a voiceover, the video is exactly as long as the audio.</p>
+      </section>
+
+      <section class="step">
+        <h2><span class="badge">4</span>Record</h2>
+        <p class="hint">Recording runs in real time: a 10 minute video takes 10 minutes. Keep this screen on and this tab open. Your phone stays silent while recording, the voiceover is still captured in the file.</p>
+        <p class="hint">For a long livestream, record 10 to 20 minutes once, upload it, and set the playlist to repeat.</p>
+      </section>
+    </div>
+  </div>
+</main>
+<audio id="voice" preload="auto" hidden></audio>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
+  var DISPLAY = '"Bricolage Grotesque", Inter, system-ui, sans-serif';
+  var TEXT = 'Inter, system-ui, sans-serif';
+
+  var SAMPLE = [
+    'Hoy es un buen día para empezar de nuevo. | Today is a good day to start again.',
+    'No tienes que ser perfecto, solo constante. | You do not have to be perfect, only consistent.',
+    'Cada pequeño paso te acerca a tu sueño. | Every small step brings you closer to your dream.',
+    'Tu futuro se construye con lo que haces hoy. | Your future is built by what you do today.',
+    'Cae siete veces, levántate ocho. | Fall seven times, stand up eight.',
+    'La disciplina te lleva donde la motivación no llega. | Discipline takes you where motivation cannot.',
+    'Eres más fuerte de lo que crees. | You are stronger than you think.',
+    'Respira, confía y sigue adelante. | Breathe, trust and keep going.'
+  ].join('\n');
+
+  var PAL = {
+    amanecer:   { bg: ['#1b1038', '#4a1d5c'], blobs: ['#ff9a3c', '#ff5e7e', '#ffd36b'], bar: '#ffb347' },
+    medianoche: { bg: ['#050b1f', '#0d2150'], blobs: ['#3a7bff', '#7a5cff', '#26c6da'], bar: '#6fb1ff' },
+    bosque:     { bg: ['#04140f', '#0b3b2b'], blobs: ['#2ecc8f', '#a3e635', '#14b8a6'], bar: '#7be0a8' },
+    brasa:      { bg: ['#1a0505', '#4a0f0f'], blobs: ['#ff4d2e', '#ff9f1c', '#ffd166'], bar: '#ff9f1c' }
+  };
+
+  var cv = $('cv'), g = cv.getContext('2d');
+  var audioEl = $('voice');
+  var actx = null, msrc = null, speakers = null, dest = null;
+
+  var st = {
+    hasAudio: false, dur: 0, audioUrl: null, audioName: '',
+    taps: null, tapsKey: '',
+    running: false, mode: '', raf: 0, t0: 0, plan: null,
+    recorder: null, chunks: [], mime: '', wake: null,
+    tapList: [], resultBlob: null, resultUrl: null, resultExt: 'webm'
+  };
+
+  /* ---------- helpers ---------- */
+  function fmt(s) {
+    s = Math.max(0, Math.round(s));
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    var mm = (h ? String(m).padStart(2, '0') : String(m)), ss = String(x).padStart(2, '0');
+    return (h ? h + ':' : '') + mm + ':' + ss;
+  }
+  function rgba(hex, a) {
+    var n = parseInt(hex.slice(1), 16);
+    return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+  function rng(seed) {
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function num(id, d) { var v = parseFloat($(id).value); return isFinite(v) ? v : d; }
+  function setStatus(msg, kind) { var s = $('status'); s.textContent = msg; s.className = kind || ''; }
+  function ease(x) { x = clamp(x, 0, 1); return 1 - Math.pow(1 - x, 3); }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  function parseScript() {
+    return $('script').value.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) {
+      var i = l.indexOf('|');
+      return i < 0 ? { es: l, en: '' } : { es: l.slice(0, i).trim(), en: l.slice(i + 1).trim() };
+    }).filter(function (l) { return l.es; });
+  }
+  function keyOf(lines) { return lines.map(function (l) { return l.es; }).join('\n'); }
+
+  /* ---------- timeline ---------- */
+  function buildPlan() {
+    var lines = parseScript(), n = lines.length, scenes = [], total = 0;
+    if (!n) return { lines: lines, scenes: scenes, total: 0 };
+    var off = num('offset', 0);
+    if (st.hasAudio && isFinite(st.dur) && st.dur > 0) {
+      var dur = st.dur, starts;
+      total = dur;
+      if (st.taps && st.taps.length === n && st.tapsKey === keyOf(lines)) {
+        starts = st.taps.map(function (x) { return Math.max(0, x - 0.2); });
+      } else {
+        var w = lines.map(function (l) { return Math.max(14, l.es.length); });
+        var sum = w.reduce(function (a, b) { return a + b; }, 0);
+        var lead = Math.min(0.5, dur * 0.05), tail = Math.min(1, dur * 0.05);
+        var avail = Math.max(1, dur - lead - tail), acc = lead;
+        starts = w.map(function (x) { var s = acc; acc += avail * x / sum; return s; });
+      }
+      starts = starts.map(function (s) { return clamp(s + off, 0, Math.max(0, total - 0.3)); });
+      for (var i = 1; i < n; i++) if (starts[i] < starts[i - 1] + 0.2) starts[i] = Math.min(total, starts[i - 1] + 0.2);
+      scenes = lines.map(function (l, i) {
+        return { es: l.es, en: l.en, start: starts[i], end: i < n - 1 ? starts[i + 1] : total };
+      });
+    } else {
+      var per = clamp(num('per', 8), 3, 60);
+      var target = clamp(num('mins', 10), 0.1, 180) * 60;
+      var count = Math.max(1, Math.ceil(target / per));
+      var rand = rng(7), seq = [], last = -1, shuffle = $('shuffle').checked;
+      while (seq.length < count) {
+        var perm = []; for (var k = 0; k < n; k++) perm.push(k);
+        if (shuffle) {
+          for (var j = n - 1; j > 0; j--) { var r = Math.floor(rand() * (j + 1)); var tmp = perm[j]; perm[j] = perm[r]; perm[r] = tmp; }
+          if (n > 1 && perm[0] === last) { var q = 1 + Math.floor(rand() * (n - 1)); var t2 = perm[0]; perm[0] = perm[q]; perm[q] = t2; }
+        }
+        seq = seq.concat(perm); last = perm[perm.length - 1];
+      }
+      seq.length = count;
+      scenes = seq.map(function (idx, i) { return { es: lines[idx].es, en: lines[idx].en, start: i * per, end: (i + 1) * per }; });
+      total = count * per;
+    }
+    return { lines: lines, scenes: scenes, total: total };
+  }
+
+  function sceneAt(scenes, t) {
+    var lo = 0, hi = scenes.length - 1, ans = -1;
+    while (lo <= hi) { var mid = (lo + hi) >> 1; if (scenes[mid].start <= t) { ans = mid; lo = mid + 1; } else hi = mid - 1; }
+    return ans < 0 ? null : scenes[ans];
+  }
+
+  /* ---------- drawing ---------- */
+  var particles = (function () {
+    var r = rng(21), a = [];
+    for (var i = 0; i < 90; i++) a.push({ x: r(), y: r(), s: 0.004 + r() * 0.012, r: 1 + r() * 2.6, ph: r() * 6.28 });
+    return a;
+  })();
+
+  function blobs(t, n, k, P, W, H) {
+    for (var i = 0; i < n; i++) {
+      var col = P.blobs[i % 3];
+      var cx = W * (0.5 + 0.38 * Math.sin(t * (0.05 + 0.013 * i) + i * 2.1));
+      var cy = H * (0.5 + 0.32 * Math.cos(t * (0.04 + 0.011 * i) + i * 1.3));
+      var r = Math.max(W, H) * (0.38 + 0.08 * Math.sin(t * 0.06 + i));
+      var rg = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+      rg.addColorStop(0, rgba(col, 0.55 * k));
+      rg.addColorStop(1, rgba(col, 0));
+      g.fillStyle = rg; g.fillRect(0, 0, W, H);
+    }
+  }
+
+  function drawBg(t) {
+    var P = PAL[$('palette').value] || PAL.amanecer, style = $('motion').value, W = cv.width, H = cv.height;
+    var lg = g.createLinearGradient(0, 0, W * 0.3, H);
+    lg.addColorStop(0, P.bg[0]); lg.addColorStop(1, P.bg[1]);
+    g.globalAlpha = 1; g.fillStyle = lg; g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'screen';
+    if (style === 'aurora') {
+      blobs(t, 5, 1, P, W, H);
+    } else if (style === 'particles') {
+      blobs(t, 2, 0.6, P, W, H);
+      for (var i = 0; i < particles.length; i++) {
+        var p = particles[i];
+        var y = (1 - ((p.y + t * p.s) % 1)) * H;
+        var x = p.x * W + Math.sin(t * 0.3 + p.ph) * 22;
+        var al = 0.18 + 0.4 * Math.pow(Math.sin(t * 1.1 + p.ph), 2);
+        g.fillStyle = 'rgba(255,240,210,' + al.toFixed(3) + ')';
+        g.beginPath(); g.arc(x, y, p.r * H / 720 * 1.3, 0, 6.2832); g.fill();
+      }
+    } else {
+      var ox = W * 0.5, oy = -H * 0.15, glow = g.createRadialGradient(ox, oy, 0, ox, oy, H * 0.9);
+      glow.addColorStop(0, rgba(P.blobs[2], 0.5)); glow.addColorStop(1, rgba(P.blobs[2], 0));
+      g.fillStyle = glow; g.fillRect(0, 0, W, H);
+      var L = H * 1.8;
+      for (var j = 0; j < 9; j++) {
+        var a = Math.PI / 2 + (j - 4) * 0.24 + Math.sin(t * 0.08 + j) * 0.06;
+        var hw = 0.05 + 0.03 * Math.sin(t * 0.1 + j * 1.7);
+        g.fillStyle = rgba(P.blobs[j % 2], 0.1);
+        g.beginPath(); g.moveTo(ox, oy);
+        g.lineTo(ox + L * Math.cos(a - hw), oy + L * Math.sin(a - hw));
+        g.lineTo(ox + L * Math.cos(a + hw), oy + L * Math.sin(a + hw));
+        g.closePath(); g.fill();
+      }
+    }
+    g.globalCompositeOperation = 'source-over';
+    var vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
+    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  }
+
+  function wrap(text, maxW) {
+    var words = text.split(/\s+/), lines = [], cur = '';
+    for (var i = 0; i < words.length; i++) {
+      var test = cur ? cur + ' ' + words[i] : words[i];
+      if (g.measureText(test).width > maxW && cur) { lines.push(cur); cur = words[i]; } else cur = test;
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
+  function drawScene(sc, a) {
+    var W = cv.width, H = cv.height, vertical = H > W, P = PAL[$('palette').value] || PAL.amanecer;
+    var maxW = W * (vertical ? 0.86 : 0.8);
+    var size = vertical ? W * 0.085 : W * 0.05, lines;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (var guard = 0; guard < 30; guard++) {
+      g.font = '800 ' + size + 'px ' + DISPLAY;
+      lines = wrap(sc.es, maxW);
+      if (lines.length * size * 1.22 <= H * 0.34 || size <= 20) break;
+      size -= 2;
+    }
+    var lh = size * 1.22, cy = H * 0.38 + (1 - a) * H * 0.025;
+    g.globalAlpha = a;
+    g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = size * 0.25; g.fillStyle = '#ffffff';
+    var y0 = cy - (lines.length - 1) * lh / 2, i;
+    for (i = 0; i < lines.length; i++) g.fillText(lines[i], W / 2, y0 + i * lh);
+    g.shadowBlur = 0; g.shadowColor = 'transparent';
+    var barY = cy + (lines.length * lh) / 2 + H * 0.025;
+    g.fillStyle = P.bar; g.fillRect(W / 2 - W * 0.07 * a, barY, W * 0.14 * a, Math.max(3, H * 0.005));
+    if (sc.en) {
+      var es = size * 0.5;
+      g.font = '600 ' + es + 'px ' + TEXT;
+      var el = wrap(sc.en, maxW), elh = es * 1.3, ey0 = H * 0.68 - (el.length - 1) * elh / 2;
+      g.lineJoin = 'round'; g.lineWidth = Math.max(3, es * 0.2); g.strokeStyle = 'rgba(0,0,0,0.85)'; g.fillStyle = '#ffffff';
+      for (i = 0; i < el.length; i++) {
+        g.strokeText(el[i], W / 2, ey0 + i * elh);
+        g.fillText(el[i], W / 2, ey0 + i * elh);
+      }
+    }
+    g.globalAlpha = 1;
+  }
+
+  function drawFrame(t, forceScene) {
+    drawBg(t);
+    if (forceScene) { drawScene(forceScene, 1); return; }
+    if (!st.plan || st.mode === 'sync') return;
+    var sc = sceneAt(st.plan.scenes, t);
+    if (!sc || t > sc.end + 0.05) return;
+    var a = Math.min(ease((t - sc.start) / 0.6), ease((sc.end - t) / 0.45));
+    if (a > 0.01) drawScene(sc, a);
+  }
+
+  function renderStill() {
+    var p = buildPlan();
+    var sc = p.scenes.length ? p.scenes[0] : null;
+    drawFrame(2, sc);
+  }
+
+  /* ---------- audio graph ---------- */
+  function ensureAudio() {
+    if (!actx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      actx = new AC();
+      dest = actx.createMediaStreamDestination();
+      speakers = actx.createGain();
+      speakers.connect(actx.destination);
+      msrc = actx.createMediaElementSource(audioEl);
+      msrc.connect(speakers);
+      msrc.connect(dest);
+    }
+    if (actx.state === 'suspended') actx.resume();
+  }
+
+  function clock() {
+    if (st.hasAudio) return audioEl.currentTime;
+    return actx.currentTime - st.t0;
+  }
+
+  /* ---------- run engine ---------- */
+  function pickMime() {
+    if (typeof MediaRecorder === 'undefined') return '';
+    var list = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    for (var i = 0; i < list.length; i++) { try { if (MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {} }
+    return '';
+  }
+
+  function setUi(running) {
+    $('btnPreview').hidden = running; $('btnRecord').hidden = running; $('btnStop').hidden = !running;
+    $('btnSync').disabled = running;
+    $('script').disabled = running;
+  }
+
+  async function run(mode) {
+    if (st.running) return;
+    var plan = buildPlan();
+    if (!plan.scenes.length && mode !== 'sync') { setStatus('Add at least one line to the script first.', 'warn'); return; }
+    if (mode === 'sync' && !plan.lines.length) { setStatus('Add at least one line to the script first.', 'warn'); return; }
+    if (mode === 'record' && !pickMime()) { setStatus('This browser cannot record video. Try Chrome on Android or a computer.', 'warn'); return; }
+    try { ensureAudio(); } catch (e) { setStatus('Audio could not start in this browser.', 'warn'); return; }
+    st.plan = plan; st.mode = mode; st.running = true; st.tapList = [];
+    hideResult();
+    setUi(true);
+    if (st.hasAudio) { audioEl.currentTime = 0; speakers.gain.value = (mode === 'record') ? 0 : 1; }
+    if (mode === 'record') {
+      var stream = cv.captureStream(30);
+      var tr = dest.stream.getAudioTracks()[0]; if (tr) stream.addTrack(tr);
+      st.mime = pickMime(); st.chunks = [];
+      var kbps = parseInt($('quality').value, 10) || 800;
+      try {
+        st.recorder = new MediaRecorder(stream, { mimeType: st.mime, videoBitsPerSecond: kbps * 1000, audioBitsPerSecond: 96000 });
+      } catch (e) { st.recorder = new MediaRecorder(stream); st.mime = st.recorder.mimeType || st.mime; }
+      st.recorder.ondataavailable = function (e) { if (e.data && e.data.size) st.chunks.push(e.data); };
+      st.recorder.onstop = onRecorderStop;
+      st.recorder.start(1000);
+      setStatus('Recording. Keep this screen on and this tab open.');
+    } else if (mode === 'sync') {
+      $('syncPanel').hidden = false; updateSync();
+      setStatus('Listen, and tap each time a new line begins.');
+    } else {
+      setStatus('Previewing.');
+    }
+    try { if (navigator.wakeLock) st.wake = await navigator.wakeLock.request('screen'); } catch (e) { st.wake = null; }
+    try {
+      if (st.hasAudio) { await audioEl.play(); } else { st.t0 = actx.currentTime; }
+    } catch (e) { finishRun(false, 'The voiceover could not play. Tap Preview again.'); return; }
+    if (!st.hasAudio) st.t0 = actx.currentTime;
+    frame();
+  }
+
+  function frame() {
+    if (!st.running) return;
+    var t = clock(), total = st.plan ? st.plan.total : 0;
+    if (st.mode === 'sync') { drawFrame(t); } else { drawFrame(t); }
+    var shown = st.mode === 'sync' ? st.dur : total;
+    $('prog').style.width = (shown ? clamp(t / shown, 0, 1) * 100 : 0) + '%';
+    $('clock').textContent = fmt(t) + ' / ' + fmt(shown);
+    if ((st.hasAudio && audioEl.ended) || (!st.hasAudio && st.mode !== 'sync' && t >= total) || (st.hasAudio && st.mode !== 'sync' && t >= total - 0.02)) {
+      finishRun(true); return;
+    }
+    st.raf = requestAnimationFrame(frame);
+  }
+
+  function finishRun(completed, msg) {
+    if (!st.running) return;
+    st.running = false; cancelAnimationFrame(st.raf);
+    try { audioEl.pause(); } catch (e) {}
+    if (st.wake) { try { st.wake.release(); } catch (e) {} st.wake = null; }
+    var mode = st.mode;
+    if (mode === 'record' && st.recorder && st.recorder.state !== 'inactive') {
+      try { st.recorder.stop(); } catch (e) {}
+    }
+    if (mode === 'sync') {
+      $('syncPanel').hidden = true;
+      var lines = st.plan.lines;
+      if (st.tapList.length === lines.length) {
+        st.taps = st.tapList.slice(); st.tapsKey = keyOf(lines);
+        setStatus('Synced ' + lines.length + ' lines. Preview to check the timing.', 'good');
+      } else if (!msg) {
+        setStatus('Sync cancelled: ' + st.tapList.length + ' of ' + lines.length + ' lines tapped. Your earlier timing is kept.', 'warn');
+      }
+    } else if (mode === 'preview') {
+      if (!msg) setStatus(completed ? 'Preview finished.' : 'Preview stopped.');
+    }
+    if (msg) setStatus(msg, 'warn');
+    setUi(false); updateAll(true);
+    try { audioEl.currentTime = 0; } catch (e) {}
+    $('prog').style.width = '0%';
+    renderStill();
+  }
+
+  /* ---------- recording result ---------- */
+  function onRecorderStop() {
+    var type = (st.mime || 'video/webm').split(';')[0];
+    var blob = new Blob(st.chunks, { type: type });
+    st.chunks = [];
+    if (!blob.size) { setStatus('Nothing was recorded. Try again.', 'warn'); return; }
+    st.resultBlob = blob; st.resultExt = type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+    if (st.resultUrl) URL.revokeObjectURL(st.resultUrl);
+    st.resultUrl = URL.createObjectURL(blob);
+    $('resultVideo').src = st.resultUrl;
+    $('resultInfo').textContent = 'Finished: ' + (blob.size / 1048576).toFixed(1) + ' MB, ' + st.resultExt.toUpperCase() + ' file. Check it here, then save it.';
+    $('saveNote').textContent = '';
+    $('btnSave').disabled = false;
+    $('result').hidden = false;
+    setStatus('Recording complete.', 'good');
+    $('result').scrollIntoView({ block: 'nearest' });
+  }
+  function hideResult() { $('result').hidden = true; }
+
+  function saveResult() {
+    if (!st.resultBlob) return;
+    var d = new Date(), pad = function (n) { return String(n).padStart(2, '0'); };
+    var name = 'motivacion-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.' + st.resultExt;
+    var a = document.createElement('a');
+    a.href = st.resultUrl; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    $('saveNote').textContent = 'Download started: ' + name + '. If nothing happens, press and hold the video above and choose Download.';
+  }
+
+  /* ---------- tap sync ---------- */
+  function updateSync() {
+    var lines = st.plan ? st.plan.lines : parseScript(), i = st.tapList.length;
+    $('syncCount').textContent = 'Line ' + Math.min(i + 1, lines.length) + ' of ' + lines.length;
+    $('syncLine').textContent = lines[i] ? lines[i].es : '';
+  }
+  function tap() {
+    if (!st.running || st.mode !== 'sync') return;
+    st.tapList.push(clock());
+    if (st.tapList.length >= st.plan.lines.length) { finishRun(true); return; }
+    updateSync();
+  }
+
+  /* ---------- UI state ---------- */
+  function updateAll(skipStill) {
+    var lines = parseScript();
+    $('lineCount').textContent = lines.length + (lines.length === 1 ? ' line' : ' lines');
+    var tapsOk = st.taps && st.tapsKey === keyOf(lines) && st.taps.length === lines.length;
+    $('btnUnsync').hidden = !tapsOk;
+    $('syncState').textContent = tapsOk ? 'Timing: your taps (' + st.taps.length + ' lines).' : 'Timing: automatic, based on line length.';
+    $('noAudioOpts').hidden = st.hasAudio;
+    $('lengthHint').textContent = st.hasAudio
+      ? 'With a voiceover, the video is exactly as long as the audio.'
+      : 'Without a voiceover the quotes repeat until the video reaches this length.';
+    $('voiceTools').hidden = !st.hasAudio;
+    $('btnSync').disabled = !st.hasAudio || !lines.length || st.running;
+    $('offsetVal').textContent = num('offset', 0).toFixed(2) + ' s';
+    var p = buildPlan();
+    var kbps = (parseInt($('quality').value, 10) || 800) + 96;
+    var mb = p.total * kbps / 8 / 1000;
+    $('summary').textContent = p.total ? 'Length ' + fmt(p.total) + ', about ' + (mb < 10 ? mb.toFixed(1) : Math.round(mb)) + ' MB' : '';
+    $('clock').textContent = st.running ? $('clock').textContent : '0:00 / ' + fmt(p.total);
+    if (!st.running) {
+      if (mb > 300 && p.total) setStatus('That file will be large (' + Math.round(mb) + ' MB). Record 10 to 20 minutes and loop it in your playlist.', 'warn');
+      else if ($('status').className === 'warn' && /large/.test($('status').textContent)) setStatus('Ready. Preview first, then record.');
+    }
+    if (!skipStill && !st.running) renderStill();
+  }
+
+  function applyFormat() {
+    var v = $('format').value.split('x'), w = +v[0], h = +v[1];
+    cv.width = w; cv.height = h;
+    $('screen').className = 'screen' + (h > w ? ' v' : '');
+    renderStill();
+  }
+
+  async function loadVoice(file) {
+    if (st.audioUrl) URL.revokeObjectURL(st.audioUrl);
+    st.audioUrl = URL.createObjectURL(file); st.audioName = file.name;
+    audioEl.src = st.audioUrl;
+    $('voiceInfo').textContent = 'Reading ' + file.name + '...';
+    await new Promise(function (res) {
+      var done = function () { audioEl.removeEventListener('loadedmetadata', done); audioEl.removeEventListener('error', done); res(); };
+      audioEl.addEventListener('loadedmetadata', done); audioEl.addEventListener('error', done);
+    });
+    if (isFinite(audioEl.duration) && audioEl.duration > 0) {
+      st.hasAudio = true; st.dur = audioEl.duration; st.taps = null; st.tapsKey = '';
+      $('voiceInfo').textContent = file.name + ', ' + fmt(st.dur) + '. Remove it by choosing no file.';
+      setStatus('Voiceover loaded. Preview to check how the text lines up.');
+    } else {
+      st.hasAudio = false; st.dur = 0;
+      $('voiceInfo').textContent = 'That file could not be read as audio. Try the MP3 again.';
+    }
+    updateAll();
+  }
+
+  function clearVoice() {
+    st.hasAudio = false; st.dur = 0; st.taps = null; st.tapsKey = '';
+    $('voiceInfo').textContent = 'No voiceover. The video will be silent and as long as you set in step 3.';
+    updateAll();
+  }
+
+  /* ---------- wiring ---------- */
+  $('script').value = lsGet('ms_script') || SAMPLE;
+  var saveT = 0;
+  $('script').addEventListener('input', function () {
+    clearTimeout(saveT); saveT = setTimeout(function () { lsSet('ms_script', $('script').value); }, 400);
+    updateAll();
+  });
+  ['palette', 'motion', 'quality', 'mins', 'per', 'shuffle', 'offset'].forEach(function (id) {
+    $(id).addEventListener('input', function () { updateAll(); });
+    $(id).addEventListener('change', function () { updateAll(); });
+  });
+  $('format').addEventListener('change', function () { applyFormat(); updateAll(true); });
+  $('voiceFile').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (f) loadVoice(f); else clearVoice();
+  });
+  $('btnPreview').addEventListener('click', function () { run('preview'); });
+  $('btnRecord').addEventListener('click', function () { run('record'); });
+  $('btnStop').addEventListener('click', function () { finishRun(false); });
+  $('btnSave').addEventListener('click', saveResult);
+  $('btnSync').addEventListener('click', function () { run('sync'); });
+  $('btnTap').addEventListener('click', tap);
+  $('btnUnsync').addEventListener('click', function () { st.taps = null; st.tapsKey = ''; updateAll(); setStatus('Back to automatic timing.'); });
+  document.addEventListener('keydown', function (e) {
+    if (e.code === 'Space' && st.running && st.mode === 'sync') { e.preventDefault(); tap(); }
+  });
+
+  window.__studio = { st: st, run: run, buildPlan: buildPlan };
+
+  (async function init() {
+    if (typeof MediaRecorder === 'undefined') { $('btnRecord').disabled = true; setStatus('This browser cannot record video. Preview still works.', 'warn'); }
+    try { if (document.fonts && document.fonts.load) { await Promise.all([document.fonts.load('800 40px "Bricolage Grotesque"'), document.fonts.load('600 20px Inter')]); } } catch (e) {}
+    applyFormat(); updateAll();
+  })();
+  applyFormat(); updateAll();
+})();
+  if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
+</script>
+</body>
+</html>
+
