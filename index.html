@@ -132,6 +132,23 @@
   .syncline { font-family: var(--display); font-weight: 800; font-size: 1.25rem; line-height: 1.25; overflow-wrap: anywhere; }
   .tapbtn { min-height: 72px; font-size: 1.1rem; }
   .meta { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 10px; }
+  legend { font-size: 13px; font-weight: 600; padding: 0; margin-bottom: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 99px; padding: 8px 14px; min-height: 40px; font-weight: 500; background: var(--field); cursor: pointer; }
+  .chip input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+  .bglist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .bgitem { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-width: 0; background: var(--field); }
+  .bgitem input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+  .bgitem img, .bgitem .vid { width: 52px; height: 34px; object-fit: cover; border-radius: 4px; background: #000; flex: none; display: grid; place-items: center; color: #fff; font-size: 11px; }
+  .bgitem .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .bgitem button { min-height: 36px; padding: 6px 10px; font-size: 13px; }
+  details summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+  #timingList { max-height: 320px; overflow: auto; margin-top: 6px; }
+  .trow { display: grid; grid-template-columns: auto 5.5em minmax(0, 1fr); gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); }
+  .trow span { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .trow button { min-height: 36px; padding: 6px 10px; font-size: 13px; }
+  .trow input { min-height: 36px; padding: 6px 8px; }
   @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 </style>
 
@@ -179,18 +196,25 @@
         <p class="hint" id="voiceInfo">No voiceover. The video will be silent and as long as you set in step 3.</p>
         <div id="voiceTools" hidden>
           <div class="syncbox">
-            <div class="meta" id="syncState">Timing: automatic, based on line length.</div>
+            <div class="meta" id="syncState">Timing: rough, based on line length.</div>
             <div class="actions">
+              <button id="btnAuto" type="button" class="primary">Auto-sync</button>
               <button id="btnSync" type="button">Sync by tapping</button>
-              <button id="btnUnsync" type="button" class="link" hidden>Back to automatic</button>
+              <button id="btnUnsync" type="button" class="link" hidden>Back to rough timing</button>
             </div>
+            <p class="hint">Auto-sync listens to the pauses in your voiceover and places every line, so short and long quotes both line up. No tapping needed.</p>
             <div id="syncPanel" hidden>
               <div class="meta" id="syncCount"></div>
               <div class="syncline" id="syncLine"></div>
               <button id="btnTap" type="button" class="primary tapbtn">Tap when this line starts</button>
             </div>
           </div>
-          <label for="offset" style="margin-top:12px">Text timing nudge: <span id="offsetVal">0.00 s</span>
+          <details id="timingBox" hidden>
+            <summary>Check line timing</summary>
+            <div id="timingList"></div>
+            <p class="hint">Press Play to hear from one second before that line. Change the time if a line shows early or late.</p>
+          </details>
+          <label for="offset" style="margin-top:12px">Text timing nudge for all lines: <span id="offsetVal">0.00 s</span>
             <input id="offset" type="range" min="-1" max="1" step="0.05" value="0">
           </label>
           <p class="hint">Move right if the text shows too early, left if it shows late.</p>
@@ -199,6 +223,29 @@
 
       <section class="step">
         <h2><span class="badge">3</span>Look</h2>
+        <fieldset>
+          <legend>Backgrounds to use (pick several)</legend>
+          <div id="styleChips" class="chips"></div>
+          <label for="bgFiles">Add your own photos or videos
+            <input id="bgFiles" type="file" accept="image/*,video/*" multiple>
+          </label>
+          <ul id="bgList" class="bglist"></ul>
+          <p class="hint" id="bgHint">With more than one background, the video changes between them. When the list runs out it reshuffles and keeps going until the recording ends. Short video clips of a few MB work best. Their own sound is not used.</p>
+        </fieldset>
+        <div class="two">
+          <label for="bgEvery">Change background every (seconds)
+            <input id="bgEvery" type="number" min="5" max="900" step="5" value="30" inputmode="numeric">
+          </label>
+          <label for="bgOrder">Order
+            <select id="bgOrder">
+              <option value="listed">As listed, then shuffled</option>
+              <option value="shuffle">Shuffled from the start</option>
+            </select>
+          </label>
+          <label for="dim" style="grid-column: 1 / -1">Darken your photos and videos: <span id="dimVal">40%</span>
+            <input id="dim" type="range" min="0" max="80" step="5" value="40">
+          </label>
+        </div>
         <div class="two">
           <label for="format">Format
             <select id="format">
@@ -215,35 +262,15 @@
               <option value="1500">Sharp</option>
             </select>
           </label>
-          <label for="palette">Colors
+          <label for="palette">Colors of the animated backgrounds
             <select id="palette">
+              <option value="mix">Mix all colors</option>
               <option value="amanecer">Amanecer (dawn)</option>
               <option value="medianoche">Medianoche (night blue)</option>
               <option value="bosque">Bosque (forest)</option>
               <option value="brasa">Brasa (ember)</option>
             </select>
           </label>
-          <label for="motion">Background motion
-            <select id="motion">
-              <option value="aurora">Aurora glow</option>
-              <option value="particles">Floating light</option>
-              <option value="rays">Light rays</option>
-              <option value="stars">Starry sky</option>
-              <option value="waves">Ocean waves</option>
-              <option value="bokeh">Soft bokeh lights</option>
-              <option value="sunrise">Sunrise mountains</option>
-              <option value="media">My own photo or video</option>
-            </select>
-          </label>
-        </div>
-        <div id="mediaOpts" class="two" hidden>
-          <label for="mediaFile" style="grid-column: 1 / -1">Your photo or video
-            <input id="mediaFile" type="file" accept="image/*,video/*">
-          </label>
-          <label for="dim" style="grid-column: 1 / -1">Darken background: <span id="dimVal">40%</span>
-            <input id="dim" type="range" min="0" max="80" step="5" value="40">
-          </label>
-          <p class="hint" id="mediaHint" style="grid-column: 1 / -1">Free stock videos are on pexels.com and pixabay.com. Short clips of a few MB work best, and a video loops by itself. Its own sound is not used.</p>
         </div>
         <div id="noAudioOpts" class="two">
           <label for="mins">Video length (minutes)
@@ -252,7 +279,7 @@
           <label for="per">Seconds per quote
             <input id="per" type="number" min="3" max="60" step="1" value="8" inputmode="numeric">
           </label>
-          <label class="check" for="shuffle" style="grid-column: 1 / -1"><input id="shuffle" type="checkbox"> Shuffle the order each round</label>
+          <label class="check" for="shuffle" style="grid-column: 1 / -1"><input id="shuffle" type="checkbox"> Shuffle the order of quotes each round</label>
         </div>
         <p class="hint" id="lengthHint">With a voiceover, the video is exactly as long as the audio.</p>
       </section>
@@ -292,17 +319,23 @@
     bosque:     { bg: ['#04140f', '#0b3b2b'], blobs: ['#2ecc8f', '#a3e635', '#14b8a6'], bar: '#7be0a8' },
     brasa:      { bg: ['#1a0505', '#4a0f0f'], blobs: ['#ff4d2e', '#ff9f1c', '#ffd166'], bar: '#ff9f1c' }
   };
+  var BUILTIN = [
+    ['aurora', 'Aurora glow', true], ['particles', 'Floating light', false], ['rays', 'Light rays', false],
+    ['stars', 'Starry sky', true], ['waves', 'Ocean waves', true], ['bokeh', 'Soft bokeh', true], ['sunrise', 'Sunrise mountains', true]
+  ];
+  var palOf = function (key) { return PAL[key] || PAL.amanecer; };
 
   var cv = $('cv'), g = cv.getContext('2d');
   var audioEl = $('voice');
   var actx = null, msrc = null, speakers = null, dest = null;
 
   var st = {
-    hasAudio: false, dur: 0, audioUrl: null, audioName: '',
-    taps: null, tapsKey: '',
-    running: false, mode: '', raf: 0, t0: 0, plan: null,
+    hasAudio: false, dur: 0, audioUrl: null, audioName: '', voiceFile: null,
+    taps: null, tapsKey: '', tapsVer: 0, timingKey: '',
+    running: false, mode: '', raf: 0, t0: 0, plan: null, startAt: 0,
     recorder: null, chunks: [], mime: '', wake: null,
-    tapList: [], resultBlob: null, resultUrl: null, resultExt: 'webm'
+    tapList: [], resultBlob: null, resultUrl: null, resultExt: 'webm',
+    bgItems: [], bgCount: 0
   };
 
   /* ---------- helpers ---------- */
@@ -337,17 +370,64 @@
     }).filter(function (l) { return l.es; });
   }
   function keyOf(lines) { return lines.map(function (l) { return l.es; }).join('\n'); }
+  function tapsValid(lines) { return !!(st.taps && st.taps.length === lines.length && st.tapsKey === keyOf(lines)); }
+
+  /* ---------- background playlist ---------- */
+  function activeItems() {
+    var out = [];
+    var boxes = document.querySelectorAll('#styleChips input');
+    for (var i = 0; i < boxes.length; i++) if (boxes[i].checked) out.push({ type: 'style', id: 's:' + boxes[i].value, style: boxes[i].value });
+    st.bgItems.forEach(function (it) { if (it.on && !it.failed) out.push(it); });
+    return out;
+  }
+
+  function buildBg(total) {
+    if (!total) return [];
+    var items = activeItems();
+    if (!items.length) items = [{ type: 'style', id: 's:aurora', style: 'aurora' }];
+    var rand = rng(11), segLen = clamp(num('bgEvery', 30), 5, 900), palSel = $('palette').value;
+    var pals = Object.keys(PAL), lastPal = '';
+    function pickPal() {
+      if (palSel !== 'mix') return palSel;
+      var p; do { p = pals[Math.floor(rand() * pals.length)]; } while (p === lastPal && pals.length > 1);
+      lastPal = p; return p;
+    }
+    function shuffled(a) {
+      var b = a.slice();
+      for (var i = b.length - 1; i > 0; i--) { var j = Math.floor(rand() * (i + 1)); var t = b[i]; b[i] = b[j]; b[j] = t; }
+      return b;
+    }
+    if (items.length === 1) return [{ item: items[0], palette: pickPal(), start: 0, end: total }];
+    var order = $('bgOrder').value === 'shuffle' ? shuffled(items) : items.slice(), last = null, t = 0, segs = [];
+    while (t < total - 0.01) {
+      if (!order.length) {
+        order = shuffled(items);
+        if (order.length > 1 && order[0] === last) { var k = 1 + Math.floor(rand() * (order.length - 1)); var tmp = order[0]; order[0] = order[k]; order[k] = tmp; }
+      }
+      var it = order.shift(); last = it;
+      var end = Math.min(total, t + segLen);
+      segs.push({ item: it, palette: pickPal(), start: t, end: end });
+      t = end;
+    }
+    return segs;
+  }
+  function fadeLen(seg) { return Math.min(1.5, (seg.end - seg.start) / 3); }
+  function segIndex(segs, t) {
+    var lo = 0, hi = segs.length - 1, ans = 0;
+    while (lo <= hi) { var mid = (lo + hi) >> 1; if (segs[mid].start <= t) { ans = mid; lo = mid + 1; } else hi = mid - 1; }
+    return ans;
+  }
 
   /* ---------- timeline ---------- */
   function buildPlan() {
     var lines = parseScript(), n = lines.length, scenes = [], total = 0;
-    if (!n) return { lines: lines, scenes: scenes, total: 0 };
+    if (!n) return { lines: lines, scenes: scenes, total: 0, bg: [] };
     var off = num('offset', 0);
     if (st.hasAudio && isFinite(st.dur) && st.dur > 0) {
       var dur = st.dur, starts;
       total = dur;
-      if (st.taps && st.taps.length === n && st.tapsKey === keyOf(lines)) {
-        starts = st.taps.map(function (x) { return Math.max(0, x - 0.2); });
+      if (tapsValid(lines)) {
+        starts = st.taps.slice();
       } else {
         var w = lines.map(function (l) { return Math.max(14, l.es.length); });
         var sum = w.reduce(function (a, b) { return a + b; }, 0);
@@ -377,7 +457,7 @@
       scenes = seq.map(function (idx, i) { return { es: lines[idx].es, en: lines[idx].en, start: i * per, end: (i + 1) * per }; });
       total = count * per;
     }
-    return { lines: lines, scenes: scenes, total: total };
+    return { lines: lines, scenes: scenes, total: total, bg: buildBg(total) };
   }
 
   function sceneAt(scenes, t) {
@@ -392,7 +472,6 @@
     for (var i = 0; i < 90; i++) a.push({ x: r(), y: r(), s: 0.004 + r() * 0.012, r: 1 + r() * 2.6, ph: r() * 6.28 });
     return a;
   })();
-
   var stars = (function () {
     var r = rng(33), a = [];
     for (var i = 0; i < 170; i++) a.push({ x: r(), y: r() * 0.8, r: 0.6 + r() * 1.8, ph: r() * 6.28, sp: 0.8 + r() * 2 });
@@ -415,56 +494,6 @@
       rg.addColorStop(1, rgba(col, 0));
       g.fillStyle = rg; g.fillRect(0, 0, W, H);
     }
-  }
-
-  function drawBg(t) {
-    var P = PAL[$('palette').value] || PAL.amanecer, style = $('motion').value, W = cv.width, H = cv.height;
-    if (style === 'media') { if (drawMedia()) return; style = 'aurora'; }
-    var post = null;
-    var lg = g.createLinearGradient(0, 0, W * 0.3, H);
-    lg.addColorStop(0, P.bg[0]); lg.addColorStop(1, P.bg[1]);
-    g.globalAlpha = 1; g.fillStyle = lg; g.fillRect(0, 0, W, H);
-    g.globalCompositeOperation = 'screen';
-    if (style === 'aurora') {
-      blobs(t, 5, 1, P, W, H);
-    } else if (style === 'stars') {
-      drawStars(t, P, W, H);
-    } else if (style === 'bokeh') {
-      drawBokeh(t, P, W, H);
-    } else if (style === 'waves') {
-      blobs(t, 3, 0.7, P, W, H); post = drawWaves;
-    } else if (style === 'sunrise') {
-      post = drawSunrise;
-    } else if (style === 'particles') {
-      blobs(t, 2, 0.6, P, W, H);
-      for (var i = 0; i < particles.length; i++) {
-        var p = particles[i];
-        var y = (1 - ((p.y + t * p.s) % 1)) * H;
-        var x = p.x * W + Math.sin(t * 0.3 + p.ph) * 22;
-        var al = 0.18 + 0.4 * Math.pow(Math.sin(t * 1.1 + p.ph), 2);
-        g.fillStyle = 'rgba(255,240,210,' + al.toFixed(3) + ')';
-        g.beginPath(); g.arc(x, y, p.r * H / 720 * 1.3, 0, 6.2832); g.fill();
-      }
-    } else {
-      var ox = W * 0.5, oy = -H * 0.15, glow = g.createRadialGradient(ox, oy, 0, ox, oy, H * 0.9);
-      glow.addColorStop(0, rgba(P.blobs[2], 0.5)); glow.addColorStop(1, rgba(P.blobs[2], 0));
-      g.fillStyle = glow; g.fillRect(0, 0, W, H);
-      var L = H * 1.8;
-      for (var j = 0; j < 9; j++) {
-        var a = Math.PI / 2 + (j - 4) * 0.24 + Math.sin(t * 0.08 + j) * 0.06;
-        var hw = 0.05 + 0.03 * Math.sin(t * 0.1 + j * 1.7);
-        g.fillStyle = rgba(P.blobs[j % 2], 0.1);
-        g.beginPath(); g.moveTo(ox, oy);
-        g.lineTo(ox + L * Math.cos(a - hw), oy + L * Math.sin(a - hw));
-        g.lineTo(ox + L * Math.cos(a + hw), oy + L * Math.sin(a + hw));
-        g.closePath(); g.fill();
-      }
-    }
-    g.globalCompositeOperation = 'source-over';
-    if (post) post(t, P, W, H);
-    var vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
-    g.fillStyle = vg; g.fillRect(0, 0, W, H);
   }
 
   function drawStars(t, P, W, H) {
@@ -521,17 +550,98 @@
     }
   }
 
-  function drawMedia() {
-    var m = st.media;
-    if (!m || !m.ready) return false;
-    var W = cv.width, H = cv.height, el = m.el;
-    var vw = m.kind === 'video' ? el.videoWidth : el.naturalWidth, vh = m.kind === 'video' ? el.videoHeight : el.naturalHeight;
+  function drawStyleBg(style, palKey, t, alpha) {
+    var P = palOf(palKey), W = cv.width, H = cv.height, post = null;
+    g.globalAlpha = alpha;
+    var lg = g.createLinearGradient(0, 0, W * 0.3, H);
+    lg.addColorStop(0, P.bg[0]); lg.addColorStop(1, P.bg[1]);
+    g.fillStyle = lg; g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'screen';
+    if (style === 'aurora') {
+      blobs(t, 5, 1, P, W, H);
+    } else if (style === 'stars') {
+      drawStars(t, P, W, H);
+    } else if (style === 'bokeh') {
+      drawBokeh(t, P, W, H);
+    } else if (style === 'waves') {
+      blobs(t, 3, 0.7, P, W, H); post = drawWaves;
+    } else if (style === 'sunrise') {
+      post = drawSunrise;
+    } else if (style === 'particles') {
+      blobs(t, 2, 0.6, P, W, H);
+      for (var i = 0; i < particles.length; i++) {
+        var p = particles[i];
+        var y = (1 - ((p.y + t * p.s) % 1)) * H;
+        var x = p.x * W + Math.sin(t * 0.3 + p.ph) * 22;
+        var al = 0.18 + 0.4 * Math.pow(Math.sin(t * 1.1 + p.ph), 2);
+        g.fillStyle = 'rgba(255,240,210,' + al.toFixed(3) + ')';
+        g.beginPath(); g.arc(x, y, p.r * H / 720 * 1.3, 0, 6.2832); g.fill();
+      }
+    } else {
+      var ox = W * 0.5, oy = -H * 0.15, glow = g.createRadialGradient(ox, oy, 0, ox, oy, H * 0.9);
+      glow.addColorStop(0, rgba(P.blobs[2], 0.5)); glow.addColorStop(1, rgba(P.blobs[2], 0));
+      g.fillStyle = glow; g.fillRect(0, 0, W, H);
+      var L = H * 1.8;
+      for (var j = 0; j < 9; j++) {
+        var a = Math.PI / 2 + (j - 4) * 0.24 + Math.sin(t * 0.08 + j) * 0.06;
+        var hw = 0.05 + 0.03 * Math.sin(t * 0.1 + j * 1.7);
+        g.fillStyle = rgba(P.blobs[j % 2], 0.1);
+        g.beginPath(); g.moveTo(ox, oy);
+        g.lineTo(ox + L * Math.cos(a - hw), oy + L * Math.sin(a - hw));
+        g.lineTo(ox + L * Math.cos(a + hw), oy + L * Math.sin(a + hw));
+        g.closePath(); g.fill();
+      }
+    }
+    g.globalCompositeOperation = 'source-over';
+    if (post) post(t, P, W, H);
+    var vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
+    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    g.globalAlpha = 1;
+  }
+
+  function drawMediaItem(it, alpha) {
+    if (!it.ready) return false;
+    var W = cv.width, H = cv.height, el = it.el, vw, vh;
+    if (it.kind === 'video') { if (el.readyState < 2) return false; vw = el.videoWidth; vh = el.videoHeight; }
+    else { vw = el.naturalWidth; vh = el.naturalHeight; }
     if (!vw || !vh) return false;
     var sc = Math.max(W / vw, H / vh), w = vw * sc, h = vh * sc;
-    g.globalAlpha = 1;
-    try { g.drawImage(el, (W - w) / 2, (H - h) / 2, w, h); } catch (e) { return false; }
+    g.globalAlpha = alpha;
+    try { g.drawImage(el, (W - w) / 2, (H - h) / 2, w, h); } catch (e) { g.globalAlpha = 1; return false; }
     g.fillStyle = 'rgba(0,0,0,' + (num('dim', 40) / 100) + ')'; g.fillRect(0, 0, W, H);
+    g.globalAlpha = 1;
     return true;
+  }
+
+  function drawItemBg(seg, t, alpha) {
+    if (seg.item.type === 'media') {
+      if (!drawMediaItem(seg.item, alpha)) drawStyleBg('aurora', seg.palette, t, alpha);
+    } else {
+      drawStyleBg(seg.item.style, seg.palette, t, alpha);
+    }
+  }
+
+  /* play only the videos that are on screen (or about to be) */
+  function manageMedia(segs, i, t) {
+    var active = {}, cur = segs[i], nx = segs[i + 1];
+    if (cur.item.type === 'media') active[cur.item.id] = true;
+    if (nx && nx.item.type === 'media' && t > cur.end - fadeLen(cur) - 0.6) active[nx.item.id] = true;
+    st.bgItems.forEach(function (it) {
+      if (it.kind !== 'video' || !it.ready) return;
+      if (active[it.id]) {
+        if (it.el.paused) {
+          if (!it.started) { try { it.el.currentTime = 0; } catch (e) {} it.started = true; }
+          var p = it.el.play(); if (p && p.catch) p.catch(function () {});
+        }
+      } else if (!it.el.paused || it.started) {
+        try { it.el.pause(); } catch (e) {}
+        it.started = false;
+      }
+    });
+  }
+  function pauseAllMedia() {
+    st.bgItems.forEach(function (it) { if (it.kind === 'video') { try { it.el.pause(); } catch (e) {} it.started = false; } });
   }
 
   function wrap(text, maxW) {
@@ -544,8 +654,8 @@
     return lines;
   }
 
-  function drawScene(sc, a) {
-    var W = cv.width, H = cv.height, vertical = H > W, P = PAL[$('palette').value] || PAL.amanecer;
+  function drawScene(sc, a, palKey) {
+    var W = cv.width, H = cv.height, vertical = H > W, P = palOf(palKey);
     var maxW = W * (vertical ? 0.86 : 0.8);
     var size = vertical ? W * 0.085 : W * 0.05, lines;
     g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -557,7 +667,7 @@
     }
     var lh = size * 1.22, cy = H * 0.38 + (1 - a) * H * 0.025;
     g.globalAlpha = a;
-    g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = size * 0.25; g.fillStyle = '#ffffff';
+    g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = size * 0.3; g.fillStyle = '#ffffff';
     var y0 = cy - (lines.length - 1) * lh / 2, i;
     for (i = 0; i < lines.length; i++) g.fillText(lines[i], W / 2, y0 + i * lh);
     g.shadowBlur = 0; g.shadowColor = 'transparent';
@@ -577,19 +687,213 @@
   }
 
   function drawFrame(t, forceScene) {
-    drawBg(t);
-    if (forceScene) { drawScene(forceScene, 1); return; }
-    if (!st.plan || st.mode === 'sync') return;
-    var sc = sceneAt(st.plan.scenes, t);
+    var plan = st.plan, segs = plan ? plan.bg : null, pal = 'amanecer';
+    if (!segs || !segs.length) {
+      var ps = $('palette').value; pal = ps === 'mix' ? 'amanecer' : ps;
+      drawStyleBg('aurora', pal, t, 1);
+    } else {
+      var i = segIndex(segs, t), seg = segs[i];
+      pal = seg.palette;
+      drawItemBg(seg, t, 1);
+      if (st.running) manageMedia(segs, i, t);
+      if (i < segs.length - 1) {
+        var fl = fadeLen(seg);
+        if (t > seg.end - fl) drawItemBg(segs[i + 1], t, clamp((t - (seg.end - fl)) / fl, 0, 1));
+      }
+    }
+    if (forceScene) { drawScene(forceScene, 1, pal); return; }
+    if (!plan || st.mode === 'sync') return;
+    var sc = sceneAt(plan.scenes, t);
     if (!sc || t > sc.end + 0.05) return;
-    var a = Math.min(ease((t - sc.start) / 0.6), ease((sc.end - t) / 0.45));
-    if (a > 0.01) drawScene(sc, a);
+    var a = Math.min(ease((t - sc.start) / 0.4), ease((sc.end - t) / 0.4));
+    if (a > 0.01) drawScene(sc, a, pal);
   }
 
   function renderStill() {
+    if (st.running) return;
     var p = buildPlan();
-    var sc = p.scenes.length ? p.scenes[0] : null;
-    drawFrame(2, sc);
+    st.plan = p;
+    drawFrame(p.bg.length ? p.bg[0].start + 2 : 2, p.scenes.length ? p.scenes[0] : null);
+  }
+
+  /* ---------- audio analysis: find the pauses, place each line ---------- */
+  var FR = 0.02;
+  function fixRuns(arr, val, minLen) {
+    var i = 0;
+    while (i < arr.length) {
+      if (arr[i] === val) {
+        var j = i; while (j < arr.length && arr[j] === val) j++;
+        if (j - i < minLen) for (var k = i; k < j; k++) arr[k] = val ? 0 : 1;
+        i = j;
+      } else i++;
+    }
+  }
+  async function analyzeVoice(file) {
+    var AC = window.AudioContext || window.webkitAudioContext, ac;
+    try { ac = new AC({ sampleRate: 16000 }); } catch (e) { ac = new AC(); }
+    var buf = await file.arrayBuffer();
+    var audio = await new Promise(function (res, rej) { ac.decodeAudioData(buf, res, rej); });
+    var sr = audio.sampleRate, ch = audio.getChannelData(0), fl = Math.round(sr * FR), nf = Math.floor(ch.length / fl);
+    var db = new Float32Array(nf), i, k;
+    for (i = 0; i < nf; i++) {
+      var s = 0, o = i * fl;
+      for (k = 0; k < fl; k++) { var v = ch[o + k]; s += v * v; }
+      db[i] = 10 * Math.log10(s / fl + 1e-12);
+    }
+    var dur = audio.duration;
+    try { ac.close(); } catch (e) {}
+    var sorted = new Float32Array(db).sort();
+    var p90 = sorted[Math.floor(nf * 0.9)], thr = p90 - 26;
+    var sp = new Uint8Array(nf);
+    for (i = 0; i < nf; i++) sp[i] = db[i] > thr ? 1 : 0;
+    fixRuns(sp, 1, 3);
+    fixRuns(sp, 0, 5);
+    var f0 = 0, f1 = nf;
+    while (f0 < nf && !sp[f0]) f0++;
+    while (f1 > f0 && !sp[f1 - 1]) f1--;
+    return { sp: sp, f0: f0, f1: f1, dur: dur };
+  }
+  function findPauses(an, minPause) {
+    var res = [], minF = Math.round(minPause / FR), i = an.f0;
+    while (i < an.f1) {
+      if (!an.sp[i]) {
+        var j = i; while (j < an.f1 && !an.sp[j]) j++;
+        if (j - i >= minF) res.push({ start: i * FR, end: j * FR, mid: (i + j) * FR / 2, dur: (j - i) * FR });
+        i = j;
+      } else i++;
+    }
+    return res;
+  }
+  /* split the script into chunks at punctuation; each chunk is followed by a pause: short after a comma, long after a full stop or line end */
+  function chunkify(lines) {
+    var chunks = [];
+    lines.forEach(function (l, li) {
+      var txt = l.es, buf = '';
+      function push(text, type) {
+        var n = text.replace(/[\s¿¡"'()\-—.,;:!?…]/g, '').length;
+        if (n < 2 && chunks.length && chunks[chunks.length - 1].line === li) { chunks[chunks.length - 1].chars += n; chunks[chunks.length - 1].type = type; }
+        else chunks.push({ line: li, chars: Math.max(1, n), type: type });
+      }
+      for (var i = 0; i < txt.length; i++) {
+        var ch = txt.charAt(i); buf += ch;
+        var isP = /[.!?…]/.test(ch), isC = /[,;:]/.test(ch);
+        var nextIsP = i + 1 < txt.length && /[.!?…]/.test(txt.charAt(i + 1));
+        if ((isP && !nextIsP) || isC) { push(buf, isP ? 'p' : 'c'); buf = ''; }
+      }
+      if (buf.trim()) push(buf, 'p');
+      if (chunks.length) chunks[chunks.length - 1].type = 'p';
+    });
+    return chunks;
+  }
+
+  /* match every expected pause to a detected pause, in order; an expected pause may stay unmatched */
+  function alignChunks(chunks, pauses, s0, s1) {
+    var S = chunks.length, nb = S - 1, m = pauses.length, k, j;
+    var PP = 0.6, PC = 0.25, totalChars = 0, nP = 0, nC = 0;
+    chunks.forEach(function (c, i) { totalChars += c.chars; if (i < nb) { if (c.type === 'p') nP++; else nC++; } });
+    /* learn how long this voice pauses after a full stop and after a comma */
+    var durs = pauses.map(function (p) { return p.dur; }).sort(function (a, b) { return b - a; });
+    if (nP > 0 && durs.length >= nP) PP = Math.max(0.25, durs.slice(0, nP)[Math.floor(nP / 2)]);
+    if (nC > 0 && durs.length >= nP + nC) PC = durs.slice(nP, nP + nC)[Math.floor(nC / 2)];
+    PC = Math.min(PC, PP * 0.8);
+    var rate = Math.max(0.02, ((s1 - s0) - nP * PP - nC * PC) / totalChars);
+    var pred = [], cum = 0, pause = 0;
+    for (k = 0; k < nb; k++) {
+      cum += chunks[k].chars;
+      var pd = chunks[k].type === 'p' ? PP : PC;
+      pred.push(s0 + rate * cum + pause + pd / 2);
+      pause += pd;
+    }
+    function runDP(pr, sigT) {
+      var choice = new Uint8Array((nb + 1) * (m + 1));
+      var prev = new Float32Array(m + 1), curr = new Float32Array(m + 1);
+      function skipCost(kk) { return chunks[kk].type === 'p' ? 9.0 : 1.5; }
+      function matchCost(kk, jj) {
+        var p = pauses[jj], zt = (p.mid - pr[kk]) / sigT, mu = chunks[kk].type === 'p' ? PP : PC, zd = (p.dur - mu) / Math.max(0.08, 0.3 * mu);
+        return Math.min(0.5 * zt * zt, 12) + Math.min(0.5 * zd * zd, 6);
+      }
+      for (j = 0; j <= m; j++) prev[j] = 0;
+      for (k = 1; k <= nb; k++) {
+        curr[0] = prev[0] + skipCost(k - 1); choice[k * (m + 1)] = 2;
+        for (j = 1; j <= m; j++) {
+          var cu = curr[j - 1], ch = 0;
+          var cm = prev[j - 1] + matchCost(k - 1, j - 1);
+          if (cm < cu) { cu = cm; ch = 1; }
+          var cs = prev[j] + skipCost(k - 1);
+          if (cs < cu) { cu = cs; ch = 2; }
+          curr[j] = cu; choice[k * (m + 1) + j] = ch;
+        }
+        var tmp = prev; prev = curr; curr = tmp;
+      }
+      var match = new Array(nb), kk = nb, jj = m;
+      while (kk > 0) {
+        var c = choice[kk * (m + 1) + jj];
+        if (c === 1) { match[kk - 1] = jj - 1; kk--; jj--; }
+        else if (c === 2) { match[kk - 1] = -1; kk--; }
+        else jj--;
+      }
+      return match;
+    }
+    var match = runDP(pred, 2.0);
+    /* refine: predict each pause from the nearest confidently matched neighbours on both sides, which fixes slips and drift */
+    var cums = [], c0 = 0;
+    for (k = 0; k < nb; k++) { c0 += chunks[k].chars; cums.push(c0); }
+    for (var pass = 0; pass < 3; pass++) {
+      var pred2 = pred.slice();
+      var isAnchor = function (x) { return match[x] >= 0 && chunks[x].type === 'p' && pauses[match[x]].dur >= 0.75 * PP; };
+      for (k = 0; k < nb; k++) {
+        var pk = -1, nk = -1, x;
+        for (x = k - 1; x >= 0; x--) if (isAnchor(x)) { pk = x; break; }
+        for (x = k + 1; x < nb; x++) if (isAnchor(x)) { nk = x; break; }
+        if (pk >= 0 && nk >= 0) {
+          var ta = pauses[match[pk]].mid, tb = pauses[match[nk]].mid;
+          pred2[k] = ta + (tb - ta) * (cums[k] - cums[pk]) / (cums[nk] - cums[pk]);
+        } else if (pk >= 0) pred2[k] = pauses[match[pk]].mid + rate * (cums[k] - cums[pk]) + (k - pk) * PC;
+        else if (nk >= 0) pred2[k] = pauses[match[nk]].mid - rate * (cums[nk] - cums[k]) - (nk - k) * PC;
+      }
+      match = runDP(pred2, 0.8);
+      pred = pred2;
+    }
+    return { match: match, pred: pred, pp: PP };
+  }
+
+  function computeStarts(lines, an) {
+    var chunks = chunkify(lines), s0 = an.f0 * FR, s1 = an.f1 * FR;
+    var pauses = findPauses(an, 0.12), nb = chunks.length - 1, starts = [], seen = {}, matchedLines = 0, lineCount = 0;
+    var res = nb > 0 ? alignChunks(chunks, pauses, s0, s1) : { match: [], pred: [], pp: 0.6 };
+    chunks.forEach(function (c, i) {
+      if (seen[c.line]) return;
+      seen[c.line] = true; lineCount++;
+      if (i === 0) { starts[c.line] = Math.max(0, s0 - 0.12); matchedLines++; return; }
+      var mj = res.match[i - 1];
+      if (mj >= 0) { starts[c.line] = Math.max(0, pauses[mj].end - 0.12); matchedLines++; }
+      else starts[c.line] = Math.max(0, res.pred[i - 1] + res.pp / 2 - 0.12);
+    });
+    return { starts: starts, matched: matchedLines, lines: lineCount, pauses: pauses.length };
+  }
+
+  async function autoSync() {
+    if (!st.voiceFile || !st.hasAudio) return;
+    var lines = parseScript();
+    if (!lines.length) { setStatus('Add the script first, then press Auto-sync.', 'warn'); return; }
+    if (st.running) return;
+    $('btnAuto').disabled = true;
+    setStatus('Listening to the voiceover to place each line...');
+    try {
+      var an = await analyzeVoice(st.voiceFile);
+      var r = computeStarts(lines, an);
+      if (!r || r.matched < Math.ceil(r.lines * 0.6)) {
+        setStatus('Auto-sync could not find enough pauses in this audio. Rough timing is used. Try Sync by tapping.', 'warn');
+      } else {
+        st.taps = r.starts; st.tapsKey = keyOf(lines); st.tapsVer++;
+        if (r.matched < r.lines) setStatus('Auto-synced, but ' + (r.lines - r.matched) + ' line(s) were estimated. Open "Check line timing" to fix them.', 'warn');
+        else setStatus('Auto-synced ' + lines.length + ' lines. Preview it, or open "Check line timing" to fix any line.', 'good');
+      }
+    } catch (e) {
+      setStatus('This audio could not be analysed in this browser. Rough timing is used. Try Sync by tapping.', 'warn');
+    }
+    $('btnAuto').disabled = false;
+    updateAll();
   }
 
   /* ---------- audio graph ---------- */
@@ -606,7 +910,6 @@
     }
     if (actx.state === 'suspended') actx.resume();
   }
-
   function clock() {
     if (st.hasAudio) return audioEl.currentTime;
     return actx.currentTime - st.t0;
@@ -619,24 +922,23 @@
     for (var i = 0; i < list.length; i++) { try { if (MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {} }
     return '';
   }
-
   function setUi(running) {
     $('btnPreview').hidden = running; $('btnRecord').hidden = running; $('btnStop').hidden = !running;
-    $('btnSync').disabled = running;
+    $('btnSync').disabled = running; $('btnAuto').disabled = running;
     $('script').disabled = running;
   }
 
-  async function run(mode) {
+  async function run(mode, startAt) {
     if (st.running) return;
     var plan = buildPlan();
     if (!plan.scenes.length && mode !== 'sync') { setStatus('Add at least one line to the script first.', 'warn'); return; }
     if (mode === 'sync' && !plan.lines.length) { setStatus('Add at least one line to the script first.', 'warn'); return; }
     if (mode === 'record' && !pickMime()) { setStatus('This browser cannot record video. Try Chrome on Android or a computer.', 'warn'); return; }
     try { ensureAudio(); } catch (e) { setStatus('Audio could not start in this browser.', 'warn'); return; }
-    st.plan = plan; st.mode = mode; st.running = true; st.tapList = [];
+    st.plan = plan; st.mode = mode; st.running = true; st.tapList = []; st.startAt = (st.hasAudio && startAt) ? startAt : 0;
     hideResult();
     setUi(true);
-    if (st.hasAudio) { audioEl.currentTime = 0; speakers.gain.value = (mode === 'record') ? 0 : 1; }
+    if (st.hasAudio) { try { audioEl.currentTime = st.startAt; } catch (e) {} speakers.gain.value = (mode === 'record') ? 0 : 1; }
     if (mode === 'record') {
       var stream = cv.captureStream(30);
       var tr = dest.stream.getAudioTracks()[0]; if (tr) stream.addTrack(tr);
@@ -656,9 +958,6 @@
       setStatus('Previewing.');
     }
     try { if (navigator.wakeLock) st.wake = await navigator.wakeLock.request('screen'); } catch (e) { st.wake = null; }
-    if (st.media && st.media.kind === 'video' && st.media.ready && $('motion').value === 'media') {
-      try { st.media.el.currentTime = 0; await st.media.el.play(); } catch (e) {}
-    }
     try {
       if (st.hasAudio) { await audioEl.play(); } else { st.t0 = actx.currentTime; }
     } catch (e) { finishRun(false, 'The voiceover could not play. Tap Preview again.'); return; }
@@ -669,7 +968,7 @@
   function frame() {
     if (!st.running) return;
     var t = clock(), total = st.plan ? st.plan.total : 0;
-    if (st.mode === 'sync') { drawFrame(t); } else { drawFrame(t); }
+    drawFrame(t);
     var shown = st.mode === 'sync' ? st.dur : total;
     $('prog').style.width = (shown ? clamp(t / shown, 0, 1) * 100 : 0) + '%';
     $('clock').textContent = fmt(t) + ' / ' + fmt(shown);
@@ -683,7 +982,7 @@
     if (!st.running) return;
     st.running = false; cancelAnimationFrame(st.raf);
     try { audioEl.pause(); } catch (e) {}
-    if (st.media && st.media.kind === 'video') { try { st.media.el.pause(); } catch (e) {} }
+    pauseAllMedia();
     if (st.wake) { try { st.wake.release(); } catch (e) {} st.wake = null; }
     var mode = st.mode;
     if (mode === 'record' && st.recorder && st.recorder.state !== 'inactive') {
@@ -693,7 +992,7 @@
       $('syncPanel').hidden = true;
       var lines = st.plan.lines;
       if (st.tapList.length === lines.length) {
-        st.taps = st.tapList.slice(); st.tapsKey = keyOf(lines);
+        st.taps = st.tapList.map(function (x) { return Math.max(0, x - 0.2); }); st.tapsKey = keyOf(lines); st.tapsVer++;
         setStatus('Synced ' + lines.length + ' lines. Preview to check the timing.', 'good');
       } else if (!msg) {
         setStatus('Sync cancelled: ' + st.tapList.length + ' of ' + lines.length + ' lines tapped. Your earlier timing is kept.', 'warn');
@@ -702,10 +1001,10 @@
       if (!msg) setStatus(completed ? 'Preview finished.' : 'Preview stopped.');
     }
     if (msg) setStatus(msg, 'warn');
-    setUi(false); updateAll(true);
+    setUi(false);
     try { audioEl.currentTime = 0; } catch (e) {}
     $('prog').style.width = '0%';
-    renderStill();
+    updateAll();
   }
 
   /* ---------- recording result ---------- */
@@ -750,22 +1049,96 @@
     updateSync();
   }
 
+  /* ---------- timing list ---------- */
+  function renderTiming(lines) {
+    var box = $('timingBox'), list = $('timingList'), ok = tapsValid(lines);
+    box.hidden = !ok || !st.hasAudio;
+    if (!ok) { st.timingKey = ''; return; }
+    var key = st.tapsVer + '|' + keyOf(lines);
+    if (key === st.timingKey) return;
+    st.timingKey = key;
+    list.textContent = '';
+    lines.forEach(function (l, i) {
+      var row = document.createElement('div'); row.className = 'trow';
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Play';
+      b.setAttribute('aria-label', 'Play from line ' + (i + 1));
+      b.addEventListener('click', function () { run('preview', Math.max(0, st.taps[i] - 1)); });
+      var inp = document.createElement('input'); inp.type = 'number'; inp.step = '0.1'; inp.min = '0';
+      inp.value = st.taps[i].toFixed(1);
+      inp.setAttribute('aria-label', 'Start time of line ' + (i + 1) + ' in seconds');
+      inp.addEventListener('change', function () {
+        var v = parseFloat(inp.value);
+        if (isFinite(v)) { st.taps[i] = Math.max(0, v); updateAll(); }
+      });
+      var sp = document.createElement('span'); sp.textContent = (i + 1) + '. ' + l.es;
+      row.appendChild(b); row.appendChild(inp); row.appendChild(sp);
+      list.appendChild(row);
+    });
+  }
+
+  /* ---------- background list UI ---------- */
+  function renderBgList() {
+    var ul = $('bgList'); ul.textContent = '';
+    st.bgItems.forEach(function (it) {
+      var li = document.createElement('li'); li.className = 'bgitem';
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = it.on; cb.id = 'bg_' + it.id.replace(/\W/g, '_');
+      cb.setAttribute('aria-label', 'Use ' + it.name);
+      cb.addEventListener('change', function () { it.on = cb.checked; updateAll(); });
+      var th;
+      if (it.kind === 'image') { th = document.createElement('img'); th.src = it.url; th.alt = ''; }
+      else { th = document.createElement('div'); th.className = 'vid'; th.textContent = 'Video'; }
+      var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = it.name + (it.failed ? ' (could not open)' : '');
+      var rm = document.createElement('button'); rm.type = 'button'; rm.textContent = 'Remove';
+      rm.addEventListener('click', function () { removeBg(it); });
+      li.appendChild(cb); li.appendChild(th); li.appendChild(nm); li.appendChild(rm);
+      ul.appendChild(li);
+    });
+  }
+  function addBgFiles(files) {
+    for (var i = 0; i < files.length; i++) (function (file) {
+      var isVid = /^video\//.test(file.type), isImg = /^image\//.test(file.type);
+      if (!isVid && !isImg) return;
+      var url = URL.createObjectURL(file), el = isVid ? document.createElement('video') : new Image();
+      var it = { type: 'media', id: 'm:' + (++st.bgCount), name: file.name, kind: isVid ? 'video' : 'image', el: el, url: url, ready: false, on: true, failed: false, started: false };
+      if (isVid) {
+        el.muted = true; el.loop = true; el.playsInline = true; el.preload = 'auto';
+        el.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+        document.body.appendChild(el);
+        el.onloadeddata = function () { it.ready = true; renderStill(); };
+      } else {
+        el.onload = function () { it.ready = true; renderStill(); };
+      }
+      el.onerror = function () { it.failed = true; it.on = false; renderBgList(); setStatus('One file could not be opened: ' + file.name, 'warn'); updateAll(); };
+      el.src = url;
+      st.bgItems.push(it);
+    })(files[i]);
+    renderBgList(); updateAll();
+    setStatus('Added to your background list.');
+  }
+  function removeBg(it) {
+    try { if (it.kind === 'video') { it.el.pause(); if (it.el.parentNode) it.el.parentNode.removeChild(it.el); } } catch (e) {}
+    URL.revokeObjectURL(it.url);
+    st.bgItems = st.bgItems.filter(function (x) { return x !== it; });
+    renderBgList(); updateAll();
+  }
+
   /* ---------- UI state ---------- */
   function updateAll(skipStill) {
     var lines = parseScript();
     $('lineCount').textContent = lines.length + (lines.length === 1 ? ' line' : ' lines');
-    var tapsOk = st.taps && st.tapsKey === keyOf(lines) && st.taps.length === lines.length;
-    $('btnUnsync').hidden = !tapsOk;
-    $('syncState').textContent = tapsOk ? 'Timing: your taps (' + st.taps.length + ' lines).' : 'Timing: automatic, based on line length.';
+    var ok = tapsValid(lines);
+    $('btnUnsync').hidden = !ok;
+    $('syncState').textContent = ok ? 'Timing: placed from your audio (' + st.taps.length + ' lines).' : (lines.length && st.taps ? 'The script changed. Press Auto-sync again.' : 'Timing: rough, based on line length. Press Auto-sync.');
     $('noAudioOpts').hidden = st.hasAudio;
-    $('mediaOpts').hidden = $('motion').value !== 'media';
-    $('dimVal').textContent = Math.round(num('dim', 40)) + '%';
     $('lengthHint').textContent = st.hasAudio
       ? 'With a voiceover, the video is exactly as long as the audio.'
       : 'Without a voiceover the quotes repeat until the video reaches this length.';
     $('voiceTools').hidden = !st.hasAudio;
     $('btnSync').disabled = !st.hasAudio || !lines.length || st.running;
+    $('btnAuto').disabled = !st.hasAudio || !lines.length || st.running;
     $('offsetVal').textContent = num('offset', 0).toFixed(2) + ' s';
+    $('dimVal').textContent = Math.round(num('dim', 40)) + '%';
+    renderTiming(lines);
     var p = buildPlan();
     var kbps = (parseInt($('quality').value, 10) || 800) + 96;
     var mb = p.total * kbps / 8 / 1000;
@@ -787,7 +1160,7 @@
 
   async function loadVoice(file) {
     if (st.audioUrl) URL.revokeObjectURL(st.audioUrl);
-    st.audioUrl = URL.createObjectURL(file); st.audioName = file.name;
+    st.audioUrl = URL.createObjectURL(file); st.audioName = file.name; st.voiceFile = file;
     audioEl.src = st.audioUrl;
     $('voiceInfo').textContent = 'Reading ' + file.name + '...';
     await new Promise(function (res) {
@@ -795,41 +1168,21 @@
       audioEl.addEventListener('loadedmetadata', done); audioEl.addEventListener('error', done);
     });
     if (isFinite(audioEl.duration) && audioEl.duration > 0) {
-      st.hasAudio = true; st.dur = audioEl.duration; st.taps = null; st.tapsKey = '';
+      st.hasAudio = true; st.dur = audioEl.duration; st.taps = null; st.tapsKey = ''; st.tapsVer++;
       $('voiceInfo').textContent = file.name + ', ' + fmt(st.dur) + '. Remove it by choosing no file.';
-      setStatus('Voiceover loaded. Preview to check how the text lines up.');
+      updateAll();
+      if (parseScript().length) autoSync();
+      else setStatus('Voiceover loaded. Add your script, then press Auto-sync.');
     } else {
-      st.hasAudio = false; st.dur = 0;
+      st.hasAudio = false; st.dur = 0; st.voiceFile = null;
       $('voiceInfo').textContent = 'That file could not be read as audio. Try the MP3 again.';
+      updateAll();
     }
-    updateAll();
   }
-
   function clearVoice() {
-    st.hasAudio = false; st.dur = 0; st.taps = null; st.tapsKey = '';
+    st.hasAudio = false; st.dur = 0; st.taps = null; st.tapsKey = ''; st.tapsVer++; st.voiceFile = null;
     $('voiceInfo').textContent = 'No voiceover. The video will be silent and as long as you set in step 3.';
     updateAll();
-  }
-
-  function loadMedia(file) {
-    if (st.mediaUrl) URL.revokeObjectURL(st.mediaUrl);
-    if (st.media && st.media.kind === 'video' && st.media.el.parentNode) st.media.el.parentNode.removeChild(st.media.el);
-    st.mediaUrl = URL.createObjectURL(file);
-    var isVid = /^video\//.test(file.type);
-    var el = isVid ? document.createElement('video') : new Image();
-    var m = { kind: isVid ? 'video' : 'image', el: el, ready: false };
-    st.media = m;
-    var fail = function () { m.ready = false; setStatus('That file could not be opened. Try a different photo or video.', 'warn'); };
-    if (isVid) {
-      el.muted = true; el.loop = true; el.playsInline = true; el.preload = 'auto';
-      el.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
-      document.body.appendChild(el);
-      el.onloadeddata = function () { m.ready = true; renderStill(); setStatus('Background video loaded.'); };
-    } else {
-      el.onload = function () { m.ready = true; renderStill(); setStatus('Background photo loaded.'); };
-    }
-    el.onerror = fail;
-    el.src = st.mediaUrl;
   }
 
   /* ---------- wiring ---------- */
@@ -839,7 +1192,14 @@
     clearTimeout(saveT); saveT = setTimeout(function () { lsSet('ms_script', $('script').value); }, 400);
     updateAll();
   });
-  ['palette', 'motion', 'quality', 'mins', 'per', 'shuffle', 'offset', 'dim'].forEach(function (id) {
+  BUILTIN.forEach(function (b) {
+    var lab = document.createElement('label'); lab.className = 'chip';
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = b[0]; cb.checked = b[2];
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(b[1]));
+    $('styleChips').appendChild(lab);
+  });
+  $('styleChips').addEventListener('change', function () { updateAll(); });
+  ['palette', 'quality', 'mins', 'per', 'shuffle', 'offset', 'dim', 'bgEvery', 'bgOrder'].forEach(function (id) {
     $(id).addEventListener('input', function () { updateAll(); });
     $(id).addEventListener('change', function () { updateAll(); });
   });
@@ -848,22 +1208,23 @@
     var f = e.target.files && e.target.files[0];
     if (f) loadVoice(f); else clearVoice();
   });
-  $('mediaFile').addEventListener('change', function (e) {
-    var f = e.target.files && e.target.files[0];
-    if (f) loadMedia(f);
+  $('bgFiles').addEventListener('change', function (e) {
+    if (e.target.files && e.target.files.length) addBgFiles(e.target.files);
+    e.target.value = '';
   });
   $('btnPreview').addEventListener('click', function () { run('preview'); });
   $('btnRecord').addEventListener('click', function () { run('record'); });
   $('btnStop').addEventListener('click', function () { finishRun(false); });
   $('btnSave').addEventListener('click', saveResult);
+  $('btnAuto').addEventListener('click', autoSync);
   $('btnSync').addEventListener('click', function () { run('sync'); });
   $('btnTap').addEventListener('click', tap);
-  $('btnUnsync').addEventListener('click', function () { st.taps = null; st.tapsKey = ''; updateAll(); setStatus('Back to automatic timing.'); });
+  $('btnUnsync').addEventListener('click', function () { st.taps = null; st.tapsKey = ''; st.tapsVer++; updateAll(); setStatus('Back to rough timing.'); });
   document.addEventListener('keydown', function (e) {
     if (e.code === 'Space' && st.running && st.mode === 'sync') { e.preventDefault(); tap(); }
   });
 
-  window.__studio = { st: st, run: run, buildPlan: buildPlan };
+  window.__studio = { st: st, run: run, buildPlan: buildPlan, analyzeVoice: analyzeVoice, computeStarts: computeStarts, autoSync: autoSync };
 
   (async function init() {
     if (typeof MediaRecorder === 'undefined') { $('btnRecord').disabled = true; setStatus('This browser cannot record video. Preview still works.', 'warn'); }
@@ -871,8 +1232,8 @@
     applyFormat(); updateAll();
   })();
   applyFormat(); updateAll();
-})();
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
+})();
 </script>
 </body>
 </html>
