@@ -230,7 +230,7 @@
             <input id="bgFiles" type="file" accept="image/*,video/*" multiple>
           </label>
           <ul id="bgList" class="bglist"></ul>
-          <p class="hint" id="bgHint">With more than one background, the video changes between them. When the list runs out it reshuffles and keeps going until the recording ends. Short video clips of a few MB work best. Their own sound is not used.</p>
+          <p class="hint" id="bgHint">With more than one background, the video changes between them. When the list runs out it reshuffles and keeps going until the recording ends. Short video clips of a few MB work best. Their own sound is not used. What you add here is saved on this phone, so it is still here next time, even offline.</p>
         </fieldset>
         <div class="two">
           <label for="bgEvery">Change background every (seconds)
@@ -1015,7 +1015,7 @@
       var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = s.name;
       var rm = document.createElement('button'); rm.type = 'button'; rm.textContent = 'Remove';
       rm.addEventListener('click', function () {
-        st.sounds = st.sounds.filter(function (x) { return x !== s; }); URL.revokeObjectURL(s.url); renderSounds();
+        st.sounds = st.sounds.filter(function (x) { return x !== s; }); URL.revokeObjectURL(s.url); if (s.dbId != null) LIB.del(s.dbId).catch(function () {}); renderSounds();
       });
       li.appendChild(nm); li.appendChild(rm); ul.appendChild(li);
     });
@@ -1424,6 +1424,64 @@
     });
   }
 
+  /* ---------- saved library (stays on this phone, works offline) ---------- */
+  var LIB = (function () {
+    var dbp = null;
+    function open() {
+      if (dbp) return dbp;
+      dbp = new Promise(function (res, rej) {
+        try {
+          var r = indexedDB.open('jve-library', 1);
+          r.onupgradeneeded = function () { r.result.createObjectStore('files', { keyPath: 'id', autoIncrement: true }); };
+          r.onsuccess = function () { res(r.result); };
+          r.onerror = function () { rej(r.error); };
+        } catch (e) { rej(e); }
+      });
+      return dbp;
+    }
+    function tx(mode, fn) {
+      return open().then(function (db) {
+        return new Promise(function (res, rej) {
+          var t = db.transaction('files', mode), out = fn(t.objectStore('files'));
+          t.oncomplete = function () { res(out && out.result); };
+          t.onerror = t.onabort = function () { rej(t.error || new Error('storage failed')); };
+        });
+      });
+    }
+    return {
+      put: function (rec) { return tx('readwrite', function (os) { return os.put(rec); }); },
+      del: function (id) { return tx('readwrite', function (os) { return os.delete(id); }); },
+      all: function () { return tx('readonly', function (os) { return os.getAll(); }); }
+    };
+  })();
+  function libSave(kind, file, on) {
+    return LIB.put({ kind: kind, name: file.name, type: file.type, blob: file, on: on, at: Date.now() }).catch(function () {
+      setStatus('Could not save ' + file.name + ' on this phone (storage may be full). You can still use it now.', 'warn'); return null;
+    });
+  }
+  function libUpdate(it, kind, file) {
+    if (it.dbId == null) return;
+    LIB.put({ id: it.dbId, kind: kind, name: it.name, type: file.type, blob: file, on: it.on, at: Date.now() }).catch(function () {});
+  }
+  async function restoreLibrary() {
+    var recs = [];
+    try { recs = await LIB.all(); } catch (e) { return; }
+    recs.sort(function (a, b) { return a.id - b.id; });
+    var bgFiles = [], bgRecs = [];
+    recs.forEach(function (r) {
+      var f = new File([r.blob], r.name, { type: r.type });
+      if (r.kind === 'bg') { bgFiles.push(f); bgRecs.push(r); }
+      else if (r.kind === 'snd') st.sounds.push({ name: r.name, url: URL.createObjectURL(f), dbId: r.id, file: f });
+    });
+    if (bgFiles.length) addBgFiles(bgFiles, bgRecs);
+    renderSounds(); updateAll();
+    if (recs.length) setStatus('Your saved backgrounds and sounds are back (' + recs.length + ').');
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  }
+  var KEEP = ['tsize', 'sndMode', 'sndVol', 'dim', 'bgEvery', 'bgOrder', 'palette', 'format', 'quality'];
+  function loadPrefs() { KEEP.forEach(function (id) { var v = lsGet('jve_' + id); if (v !== null && $(id)) { $(id).value = v; if ($(id).value !== v) $(id).selectedIndex = 0; } }); }
+  function savePrefs() { KEEP.forEach(function (id) { lsSet('jve_' + id, $(id).value); }); }
+
   /* ---------- background list UI ---------- */
   function renderBgList() {
     var ul = $('bgList'); ul.textContent = '';
@@ -1431,7 +1489,7 @@
       var li = document.createElement('li'); li.className = 'bgitem';
       var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = it.on; cb.id = 'bg_' + it.id.replace(/\W/g, '_');
       cb.setAttribute('aria-label', 'Use ' + it.name);
-      cb.addEventListener('change', function () { it.on = cb.checked; updateAll(); });
+      cb.addEventListener('change', function () { it.on = cb.checked; libUpdate(it, 'bg', it.file); updateAll(); });
       var th;
       if (it.kind === 'image') { th = document.createElement('img'); th.src = it.url; th.alt = ''; }
       else { th = document.createElement('div'); th.className = 'vid'; th.textContent = 'Video'; }
@@ -1442,12 +1500,13 @@
       ul.appendChild(li);
     });
   }
-  function addBgFiles(files) {
-    for (var i = 0; i < files.length; i++) (function (file) {
+  function addBgFiles(files, recs) {
+    for (var i = 0; i < files.length; i++) (function (file, rec) {
       var isVid = /^video\//.test(file.type), isImg = /^image\//.test(file.type);
       if (!isVid && !isImg) return;
       var url = URL.createObjectURL(file), el = isVid ? document.createElement('video') : new Image();
-      var it = { type: 'media', id: 'm:' + (++st.bgCount), name: file.name, kind: isVid ? 'video' : 'image', el: el, url: url, ready: false, on: true, failed: false, started: false };
+      var it = { type: 'media', id: 'm:' + (++st.bgCount), name: file.name, kind: isVid ? 'video' : 'image', el: el, url: url, ready: false, on: rec ? rec.on !== false : true, failed: false, started: false, file: file, dbId: rec ? rec.id : null };
+      if (!rec) libSave('bg', file, true).then(function (id) { it.dbId = id; });
       if (isVid) {
         el.muted = true; el.loop = true; el.playsInline = true; el.preload = 'auto';
         el.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
@@ -1459,13 +1518,14 @@
       el.onerror = function () { it.failed = true; it.on = false; renderBgList(); setStatus('One file could not be opened: ' + file.name, 'warn'); updateAll(); };
       el.src = url;
       st.bgItems.push(it);
-    })(files[i]);
+    })(files[i], recs ? recs[i] : null);
     renderBgList(); updateAll();
-    setStatus('Added to your background list.');
+    if (!recs) setStatus('Added and saved on this phone.');
   }
   function removeBg(it) {
     try { if (it.kind === 'video') { it.el.pause(); if (it.el.parentNode) it.el.parentNode.removeChild(it.el); } } catch (e) {}
     URL.revokeObjectURL(it.url);
+    if (it.dbId != null) LIB.del(it.dbId).catch(function () {});
     st.bgItems = st.bgItems.filter(function (x) { return x !== it; });
     renderBgList(); updateAll();
   }
@@ -1552,10 +1612,10 @@
   });
   $('styleChips').addEventListener('change', function () { updateAll(); });
   ['palette', 'quality', 'mins', 'per', 'shuffle', 'offset', 'dim', 'bgEvery', 'bgOrder', 'tsize', 'sndMode', 'sndVol'].forEach(function (id) {
-    $(id).addEventListener('input', function () { updateAll(); });
-    $(id).addEventListener('change', function () { updateAll(); });
+    $(id).addEventListener('input', function () { updateAll(); savePrefs(); });
+    $(id).addEventListener('change', function () { updateAll(); savePrefs(); });
   });
-  $('format').addEventListener('change', function () { applyFormat(); updateAll(true); });
+  $('format').addEventListener('change', function () { applyFormat(); updateAll(true); savePrefs(); });
   $('voiceFile').addEventListener('change', function (e) {
     var f = e.target.files && e.target.files[0];
     if (f) loadVoice(f); else clearVoice();
@@ -1565,7 +1625,7 @@
     e.target.value = '';
   });
   $('sndFiles').addEventListener('change', function (e) {
-    Array.prototype.forEach.call(e.target.files || [], function (f) { st.sounds.push({ name: f.name, url: URL.createObjectURL(f) }); });
+    Array.prototype.forEach.call(e.target.files || [], function (f) { var o = { name: f.name, url: URL.createObjectURL(f), file: f, dbId: null }; st.sounds.push(o); libSave('snd', f, true).then(function (id) { o.dbId = id; }); });
     e.target.value = ''; renderSounds(); updateAll();
   });
   $('btnPreview').addEventListener('click', function () { run('preview'); });
@@ -1585,7 +1645,8 @@
   (async function init() {
     if (typeof MediaRecorder === 'undefined') { $('btnRecord').disabled = true; setStatus('This browser cannot record video. Preview still works.', 'warn'); }
     try { if (document.fonts && document.fonts.load) { await Promise.all([document.fonts.load('800 40px "Bricolage Grotesque"'), document.fonts.load('600 20px Inter')]); } } catch (e) {}
-    applyFormat(); updateAll();
+    loadPrefs(); applyFormat(); updateAll();
+    await restoreLibrary();
   })();
   applyFormat(); updateAll();
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
