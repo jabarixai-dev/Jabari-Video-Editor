@@ -242,6 +242,9 @@
               <option value="shuffle">Shuffled from the start</option>
             </select>
           </label>
+          <label for="tsize" style="grid-column: 1 / -1">Text size: <span id="tsizeVal">100%</span>
+            <input id="tsize" type="range" min="60" max="130" step="5" value="100">
+          </label>
           <label for="dim" style="grid-column: 1 / -1">Darken your photos and videos: <span id="dimVal">40%</span>
             <input id="dim" type="range" min="0" max="80" step="5" value="40">
           </label>
@@ -285,7 +288,29 @@
       </section>
 
       <section class="step">
-        <h2><span class="badge">4</span>Record</h2>
+        <h2><span class="badge">4</span>Background sound</h2>
+        <label for="sndMode">Sound under the voice
+          <select id="sndMode">
+            <option value="none">None</option>
+            <option value="ambient">Soft calm music (built in, free)</option>
+            <option value="own">My own music or sounds</option>
+          </select>
+        </label>
+        <div id="sndOwn" hidden>
+          <label for="sndFiles">Add your own audio files (MP3, M4A, WAV)
+            <input id="sndFiles" type="file" accept="audio/*" multiple>
+          </label>
+          <ul id="sndList" class="bglist"></ul>
+          <p class="hint">With several files they play one after another in a random order and start over when they run out. Use music you are allowed to use, for example free tracks from the YouTube Audio Library.</p>
+        </div>
+        <label for="sndVol" id="sndVolBox">Sound volume: <span id="sndVolVal">12%</span>
+          <input id="sndVol" type="range" min="0" max="50" step="1" value="12">
+        </label>
+        <p class="hint">Keep it low so the voice stays clear. It fades in at the start and out at the end, and it is recorded into the video. Press Preview to hear it.</p>
+      </section>
+
+      <section class="step">
+        <h2><span class="badge">5</span>Record</h2>
         <p class="hint">Recording runs in real time: a 10 minute video takes 10 minutes. Keep this screen on and this tab open. Your phone stays silent while recording, the voiceover is still captured in the file.</p>
         <p class="hint">For a long livestream, record 10 to 20 minutes once, upload it, and set the playlist to repeat.</p>
       </section>
@@ -327,7 +352,8 @@
 
   var cv = $('cv'), g = cv.getContext('2d');
   var audioEl = $('voice');
-  var actx = null, msrc = null, speakers = null, dest = null;
+  var actx = null, msrc = null, speakers = null, dest = null, bgSrc = null, bgGain = null, amb = null;
+  var bgAudio = new Audio(); bgAudio.preload = 'auto';
 
   var st = {
     hasAudio: false, dur: 0, audioUrl: null, audioName: '', voiceFile: null,
@@ -335,7 +361,7 @@
     running: false, mode: '', raf: 0, t0: 0, plan: null, startAt: 0,
     recorder: null, chunks: [], mime: '', wake: null,
     tapList: [], resultBlob: null, resultUrl: null, resultExt: 'webm',
-    bgItems: [], bgCount: 0
+    bgItems: [], bgCount: 0, sounds: [], sndOrder: [], sndPos: 0
   };
 
   /* ---------- helpers ---------- */
@@ -656,27 +682,30 @@
 
   function drawScene(sc, a, palKey) {
     var W = cv.width, H = cv.height, vertical = H > W, P = palOf(palKey);
-    var maxW = W * (vertical ? 0.86 : 0.8);
-    var size = vertical ? W * 0.085 : W * 0.05, lines;
+    var scale = num('tsize', 100) / 100;
+    /* Keep clear of the Shorts buttons on the right and the title at the bottom. */
+    var maxW = W * (vertical ? 0.72 : 0.78);
+    var size = (vertical ? W * 0.066 : W * 0.04) * scale, lines;
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (var guard = 0; guard < 30; guard++) {
+    for (var guard = 0; guard < 40; guard++) {
       g.font = '800 ' + size + 'px ' + DISPLAY;
       lines = wrap(sc.es, maxW);
-      if (lines.length * size * 1.22 <= H * 0.34 || size <= 20) break;
-      size -= 2;
+      if (lines.length * size * 1.2 <= H * (vertical ? 0.24 : 0.3) || size <= 14) break;
+      size -= 1.5;
     }
-    var lh = size * 1.22, cy = H * 0.38 + (1 - a) * H * 0.025;
+    var lh = size * 1.2, cy = H * (vertical ? 0.30 : 0.36) + (1 - a) * H * 0.02;
     g.globalAlpha = a;
     g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = size * 0.3; g.fillStyle = '#ffffff';
     var y0 = cy - (lines.length - 1) * lh / 2, i;
     for (i = 0; i < lines.length; i++) g.fillText(lines[i], W / 2, y0 + i * lh);
     g.shadowBlur = 0; g.shadowColor = 'transparent';
-    var barY = cy + (lines.length * lh) / 2 + H * 0.025;
-    g.fillStyle = P.bar; g.fillRect(W / 2 - W * 0.07 * a, barY, W * 0.14 * a, Math.max(3, H * 0.005));
+    var barY = cy + (lines.length * lh) / 2 + H * 0.02;
+    g.fillStyle = P.bar; g.fillRect(W / 2 - W * 0.06 * a, barY, W * 0.12 * a, Math.max(3, H * 0.004));
     if (sc.en) {
       var es = size * 0.5;
       g.font = '600 ' + es + 'px ' + TEXT;
-      var el = wrap(sc.en, maxW), elh = es * 1.3, ey0 = H * 0.68 - (el.length - 1) * elh / 2;
+      var el = wrap(sc.en, maxW), elh = es * 1.3, half = (el.length * elh) / 2;
+      var ecy = Math.max(H * (vertical ? 0.55 : 0.64), barY + H * 0.035 + half), ey0 = ecy - (el.length - 1) * elh / 2;
       g.lineJoin = 'round'; g.lineWidth = Math.max(3, es * 0.2); g.strokeStyle = 'rgba(0,0,0,0.85)'; g.fillStyle = '#ffffff';
       for (i = 0; i < el.length; i++) {
         g.strokeText(el[i], W / 2, ey0 + i * elh);
@@ -912,9 +941,86 @@
       msrc = actx.createMediaElementSource(audioEl);
       msrc.connect(speakers);
       msrc.connect(dest);
+      bgSrc = actx.createMediaElementSource(bgAudio);
+      bgGain = actx.createGain(); bgGain.gain.value = 0;
+      bgSrc.connect(bgGain); bgGain.connect(speakers); bgGain.connect(dest);
     }
     if (actx.state === 'suspended') actx.resume();
   }
+  /* ---------- background sound ---------- */
+  var CHORDS = [[110, 164.81, 220, 277.18, 329.63], [92.5, 138.59, 185, 220, 277.18], [73.42, 146.83, 220, 293.66, 369.99], [82.41, 164.81, 246.94, 329.63, 415.3]];
+  function startAmbient() {
+    var bus = actx.createGain(), lp = actx.createBiquadFilter(), oscs = [], lfos = [], ci = 0;
+    bus.gain.value = 0.9; lp.type = 'lowpass'; lp.frequency.value = 900; bus.connect(lp); lp.connect(bgGain);
+    for (var i = 0; i < 5; i++) {
+      var vg = actx.createGain(); vg.gain.value = 0.09; vg.connect(bus);
+      var lfo = actx.createOscillator(), lg = actx.createGain(); lfo.frequency.value = 0.05 + i * 0.017; lg.gain.value = 0.05;
+      lfo.connect(lg); lg.connect(vg.gain); lfo.start(); lfos.push(lfo);
+      for (var k = 0; k < 2; k++) {
+        var o = actx.createOscillator(); o.type = 'sine'; o.frequency.value = CHORDS[0][i]; o.detune.value = k ? 6 : -6;
+        o.connect(vg); o.start(); oscs.push({ o: o, i: i });
+      }
+    }
+    amb = { bus: bus, lp: lp, oscs: oscs, lfos: lfos, timer: setInterval(function () {
+      ci = (ci + 1) % CHORDS.length;
+      oscs.forEach(function (x) { x.o.frequency.setTargetAtTime(CHORDS[ci][x.i], actx.currentTime, 2.5); });
+    }, 12000) };
+  }
+  function stopAmbient() {
+    if (!amb) return;
+    clearInterval(amb.timer);
+    amb.oscs.forEach(function (x) { try { x.o.stop(); } catch (e) {} });
+    amb.lfos.forEach(function (x) { try { x.stop(); } catch (e) {} });
+    try { amb.bus.disconnect(); amb.lp.disconnect(); } catch (e) {}
+    amb = null;
+  }
+  function shuffleSounds() {
+    var a = st.sounds.map(function (_, i) { return i; });
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
+    st.sndOrder = a; st.sndPos = 0;
+  }
+  function playSnd() {
+    var s = st.sounds[st.sndOrder[st.sndPos]]; if (!s) return;
+    bgAudio.src = s.url; var pr = bgAudio.play(); if (pr && pr.catch) pr.catch(function () {});
+  }
+  bgAudio.addEventListener('ended', function () {
+    if (!st.running || $('sndMode').value !== 'own' || !st.sounds.length) return;
+    st.sndPos++; if (st.sndPos >= st.sndOrder.length) shuffleSounds();
+    playSnd();
+  });
+  bgAudio.addEventListener('error', function () {
+    if (!st.running || $('sndMode').value !== 'own' || st.sounds.length < 2) return;
+    st.sndPos = (st.sndPos + 1) % st.sndOrder.length; playSnd();
+  });
+  function startBgSound() {
+    stopBgSound();
+    var mode = $('sndMode').value;
+    if (mode === 'ambient') startAmbient();
+    else if (mode === 'own' && st.sounds.length) { shuffleSounds(); playSnd(); }
+  }
+  function stopBgSound() {
+    try { bgAudio.pause(); } catch (e) {}
+    stopAmbient();
+    if (bgGain) bgGain.gain.value = 0;
+  }
+  function setBgLevel(t, total) {
+    if (!bgGain) return;
+    var v = num('sndVol', 12) / 100, fi = Math.min(1, t / 1.5), fo = total ? clamp((total - t) / 2.5, 0, 1) : 1;
+    bgGain.gain.value = v * fi * fo;
+  }
+  function renderSounds() {
+    var ul = $('sndList'); ul.textContent = '';
+    st.sounds.forEach(function (s) {
+      var li = document.createElement('li'); li.className = 'bgitem';
+      var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = s.name;
+      var rm = document.createElement('button'); rm.type = 'button'; rm.textContent = 'Remove';
+      rm.addEventListener('click', function () {
+        st.sounds = st.sounds.filter(function (x) { return x !== s; }); URL.revokeObjectURL(s.url); renderSounds();
+      });
+      li.appendChild(nm); li.appendChild(rm); ul.appendChild(li);
+    });
+  }
+
   function clock() {
     if (st.hasAudio) return audioEl.currentTime;
     return actx.currentTime - st.t0;
@@ -968,6 +1074,7 @@
       if (st.hasAudio) { await audioEl.play(); } else { st.t0 = actx.currentTime; }
     } catch (e) { finishRun(false, 'The voiceover could not play. Tap Preview again.'); return; }
     if (!st.hasAudio) st.t0 = actx.currentTime;
+    if (mode !== 'sync') startBgSound();
     frame();
   }
 
@@ -975,6 +1082,7 @@
     if (!st.running) return;
     var t = clock(), total = st.plan ? st.plan.total : 0;
     drawFrame(t);
+    setBgLevel(t, st.mode === 'sync' ? 0 : total);
     var shown = st.mode === 'sync' ? st.dur : total;
     $('prog').style.width = (shown ? clamp(t / shown, 0, 1) * 100 : 0) + '%';
     $('clock').textContent = fmt(t) + ' / ' + fmt(shown);
@@ -988,7 +1096,7 @@
     if (!st.running) return;
     st.running = false; cancelAnimationFrame(st.raf);
     try { audioEl.pause(); } catch (e) {}
-    pauseAllMedia();
+    pauseAllMedia(); stopBgSound();
     if (st.wake) { try { st.wake.release(); } catch (e) {} st.wake = null; }
     var mode = st.mode;
     if (mode === 'record' && st.recorder && st.recorder.state !== 'inactive') {
@@ -1378,6 +1486,10 @@
     $('btnAuto').disabled = !st.hasAudio || !lines.length || st.running;
     $('offsetVal').textContent = num('offset', 0).toFixed(2) + ' s';
     $('dimVal').textContent = Math.round(num('dim', 40)) + '%';
+    $('tsizeVal').textContent = Math.round(num('tsize', 100)) + '%';
+    $('sndVolVal').textContent = Math.round(num('sndVol', 12)) + '%';
+    $('sndOwn').hidden = $('sndMode').value !== 'own';
+    $('sndVolBox').hidden = $('sndMode').value === 'none';
     renderTiming(lines);
     var p = buildPlan();
     var kbps = (parseInt($('quality').value, 10) || 800) + 96;
@@ -1439,7 +1551,7 @@
     $('styleChips').appendChild(lab);
   });
   $('styleChips').addEventListener('change', function () { updateAll(); });
-  ['palette', 'quality', 'mins', 'per', 'shuffle', 'offset', 'dim', 'bgEvery', 'bgOrder'].forEach(function (id) {
+  ['palette', 'quality', 'mins', 'per', 'shuffle', 'offset', 'dim', 'bgEvery', 'bgOrder', 'tsize', 'sndMode', 'sndVol'].forEach(function (id) {
     $(id).addEventListener('input', function () { updateAll(); });
     $(id).addEventListener('change', function () { updateAll(); });
   });
@@ -1451,6 +1563,10 @@
   $('bgFiles').addEventListener('change', function (e) {
     if (e.target.files && e.target.files.length) addBgFiles(e.target.files);
     e.target.value = '';
+  });
+  $('sndFiles').addEventListener('change', function (e) {
+    Array.prototype.forEach.call(e.target.files || [], function (f) { st.sounds.push({ name: f.name, url: URL.createObjectURL(f) }); });
+    e.target.value = ''; renderSounds(); updateAll();
   });
   $('btnPreview').addEventListener('click', function () { run('preview'); });
   $('btnRecord').addEventListener('click', function () { run('record'); });
