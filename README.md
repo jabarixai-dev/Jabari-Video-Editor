@@ -18,3 +18,20 @@ Static files only, no build step: GitHub Pages, Vercel, Cloudflare Pages or Netl
 - `index.html` the whole app
 - `manifest.webmanifest`, `icon-*.png`, `icon.svg` install as an app
 - `sw.js` offline cache
+
+## Long-Video Factory (cloud, 1 to 120 minutes)
+Makes a full Spanish motivational video in GitHub's cloud. Your phone only presses **Run**: no downloads, no uploads.
+
+1. Gemini writes the script chapter by chapter, with an English translation of every sentence.
+2. A free Microsoft Edge neural voice (Dalia, Paloma, Elvira, Salomé or Elena) reads it, sentence by sentence, so captions stay in sync.
+3. Free HD stock footage from Pexels is matched to each paragraph. Without a Pexels key, it uses animated gradients.
+4. ffmpeg renders 720p with Spanish captions and English subtitles about 70% down the frame.
+5. The video is published as a GitHub Release, and the job summary shows a direct `.mp4` link for your playout service.
+
+**One-time setup:** Settings → Secrets and variables → Actions → New repository secret
+- `GEMINI_API_KEY` (free from aistudio.google.com/apikey)
+- `PEXELS_API_KEY` (free from pexels.com/api)
+
+**Make a video:** Actions → **Make long video** → Run workflow → enter the topic and minutes. Expect about 1 hour of cloud time per hour of video. Try 2 minutes first.
+
+Files: `factory/make_video.py` (pipeline), `.github/workflows/long-video.yml` (Run button). Local test without internet: `python factory/make_video.py --topic Prueba --minutes 1 --offline-test`.

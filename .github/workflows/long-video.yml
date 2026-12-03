@@ -1,0 +1,91 @@
+name: Make long video
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Topic (Spanish or English), e.g. Superar la ansiedad y confiar en Dios"
+        required: true
+        type: string
+      minutes:
+        description: "Length in minutes (2 for a test, up to 120)"
+        required: true
+        default: "60"
+        type: string
+      voice:
+        description: "Female Spanish voice"
+        required: true
+        default: dalia
+        type: choice
+        options: [dalia, paloma, elvira, salome, elena]
+      english_subtitles:
+        description: "Show English subtitles under the Spanish"
+        required: true
+        default: true
+        type: boolean
+      channel_name:
+        description: "Channel name shown small in the corner (optional)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: long-video-${{ github.run_id }}
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-montserrat || sudo apt-get install -y -qq ffmpeg
+          pip install -q -r factory/requirements.txt
+
+      - name: Make the video
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          TOPIC: ${{ inputs.topic }}
+          MINUTES: ${{ inputs.minutes }}
+          VOICE: ${{ inputs.voice }}
+          ENGLISH: ${{ inputs.english_subtitles }}
+          CHANNEL: ${{ inputs.channel_name }}
+        run: |
+          python factory/make_video.py --topic "$TOPIC" --minutes "$MINUTES" \
+            --voice "$VOICE" --english "$ENGLISH" --channel "$CHANNEL" \
+            --out out --work "$RUNNER_TEMP/work"
+
+      - name: Publish the link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="video-$(date -u +%Y%m%d-%H%M)-${{ github.run_number }}"
+          TITLE=$(python -c "import json;print(json.load(open('out/summary.json'))['title_es'])")
+          MIN=$(python -c "import json;print(json.load(open('out/summary.json'))['minutes'])")
+          gh release create "$TAG" out/video.mp4 out/subtitles_es.srt out/subtitles_en.srt out/youtube.txt \
+            --title "$TITLE ($MIN min)" --notes-file out/youtube.txt --latest=false
+          URL="https://github.com/${{ github.repository }}/releases/download/$TAG/video.mp4"
+          {
+            echo "## Your video is ready"
+            echo ""
+            echo "**$TITLE** - $MIN minutes"
+            echo ""
+            echo "Paste this link into your playout service:"
+            echo ""
+            echo '```'
+            echo "$URL"
+            echo '```'
+            echo ""
+            echo "Subtitles and YouTube title/description: https://github.com/${{ github.repository }}/releases/tag/$TAG"
+          } >> "$GITHUB_STEP_SUMMARY"
