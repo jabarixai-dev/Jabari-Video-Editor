@@ -5,7 +5,7 @@ Jabari Long-Video Factory
 Makes a long (1 to 120 minute) Spanish motivational video completely in the
 cloud, with no work on the phone:
 
-  1. Script   - Gemini (free API) writes the Spanish script chapter by chapter,
+  1. Script   - Groq, OpenRouter or Gemini (free APIs) write the Spanish script chapter by chapter,
                 with an English translation of every sentence.
   2. Voice    - Microsoft Edge neural voices (free, no character limit),
                 generated sentence by sentence so subtitles are frame-accurate.
@@ -17,7 +17,10 @@ cloud, with no work on the phone:
                 out/youtube.txt (title + description).
 
 Environment variables:
-  GEMINI_API_KEY   required for real runs (free key from aistudio.google.com)
+  GROQ_API_KEY       free key from console.groq.com (tried first)
+  OPENROUTER_API_KEY free key from openrouter.ai (tried second)
+  GEMINI_API_KEY     free key from aistudio.google.com (tried third)
+                     At least one of the three is required.
   PEXELS_API_KEY   optional but recommended (free key from pexels.com/api)
 
 Run `python make_video.py --help` for options.
@@ -44,9 +47,16 @@ PARAGRAPH_GAP = 0.9   # extra silence at the end of each paragraph
 CHAPTER_MINUTES = 5   # length of one generated chapter
 WORDS_PER_MINUTE = 135  # rough Edge-TTS Spanish pace incl. pauses
 
-GEMINI_MODELS = [
-    m for m in [os.environ.get("GEMINI_MODEL", "").strip()] if m
-] + ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
+def _env_models(name, defaults):
+    custom = [m.strip() for m in os.environ.get(name, "").split(",") if m.strip()]
+    return custom + [m for m in defaults if m not in custom]
+
+
+GROQ_MODELS = _env_models("GROQ_MODEL", ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b"])
+OPENROUTER_MODELS = _env_models("OPENROUTER_MODEL", [
+    "meta-llama/llama-3.3-70b-instruct:free", "openai/gpt-oss-120b:free",
+    "qwen/qwen3-235b-a22b:free", "deepseek/deepseek-chat-v3-0324:free"])
+GEMINI_MODELS = _env_models("GEMINI_MODEL", ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"])
 
 VOICES = {
     "dalia": "es-MX-DaliaNeural",
@@ -73,45 +83,121 @@ def run(cmd, quiet=True):
 # 1. SCRIPT (Gemini)
 # --------------------------------------------------------------------------
 
-def gemini_json(prompt, api_key, temperature=0.9):
+def parse_json_text(text):
+    text = re.sub(r"^```(json)?|```$", "", (text or "").strip(), flags=re.M).strip()
+    try:
+        return json.loads(text)
+    except Exception:
+        a, b = text.find("{"), text.rfind("}")
+        if a >= 0 and b > a:
+            return json.loads(text[a:b + 1])
+        raise
+
+
+def _retry_wait(r, attempt):
+    try:
+        return min(90, max(3, float(r.headers.get("retry-after", 0))))
+    except Exception:
+        return min(60, 10 * (attempt + 1))
+
+
+def _call_openai_style(url, key, models, prompt, temperature, provider, extra_headers=None, json_mode=True):
+    import requests
+    last_err = None
+    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json", **(extra_headers or {})}
+    for model in models:
+        body = {"model": model, "temperature": temperature, "max_tokens": 6000,
+                "messages": [
+                    {"role": "system", "content": "You are a professional Spanish scriptwriter. Reply with valid JSON only."},
+                    {"role": "user", "content": prompt}]}
+        if json_mode:
+            body["response_format"] = {"type": "json_object"}
+        if "gpt-oss" in model:
+            body["reasoning_effort"] = "low"
+        for attempt in range(4):
+            try:
+                r = requests.post(url, headers=headers, json=body, timeout=240)
+            except Exception as e:
+                last_err = f"{provider} {model}: {e}"
+                time.sleep(5 * (attempt + 1))
+                continue
+            if r.status_code == 429 or r.status_code >= 500:
+                last_err = f"{provider} {model}: HTTP {r.status_code}"
+                wait = _retry_wait(r, attempt)
+                log(f"  {last_err}, waiting {wait:.0f}s")
+                time.sleep(wait)
+                continue
+            if r.status_code != 200:
+                last_err = f"{provider} {model}: HTTP {r.status_code} {r.text[:200]}"
+                break  # model missing or not allowed: try the next one
+            try:
+                return parse_json_text(r.json()["choices"][0]["message"]["content"])
+            except Exception as e:
+                last_err = f"{provider} {model}: bad JSON ({e})"
+                time.sleep(2)
+                continue
+        log(f"  {last_err}")
+    raise RuntimeError(last_err or f"{provider} failed")
+
+
+def _call_gemini(key, prompt, temperature):
     import requests
     last_err = None
     for model in GEMINI_MODELS:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        body = {
-            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "temperature": temperature,
-                "responseMimeType": "application/json",
-                "maxOutputTokens": 8192,
-            },
-        }
-        for attempt in range(5):
+        body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": {"temperature": temperature, "responseMimeType": "application/json",
+                                     "maxOutputTokens": 8192}}
+        for attempt in range(4):
             try:
-                r = requests.post(url, params={"key": api_key}, json=body, timeout=180)
-            except Exception as e:  # network hiccup
-                last_err = e
+                r = requests.post(url, params={"key": key}, json=body, timeout=180)
+            except Exception as e:
+                last_err = f"gemini {model}: {e}"
                 time.sleep(5 * (attempt + 1))
                 continue
-            if r.status_code == 404:
-                last_err = f"{model} not available"
-                break  # try next model
             if r.status_code in (429, 500, 503):
-                last_err = f"{model}: HTTP {r.status_code}"
-                time.sleep(min(60, 10 * (attempt + 1)))
+                last_err = f"gemini {model}: HTTP {r.status_code}"
+                time.sleep(_retry_wait(r, attempt))
                 continue
             if r.status_code != 200:
-                last_err = f"{model}: HTTP {r.status_code} {r.text[:300]}"
+                last_err = f"gemini {model}: HTTP {r.status_code} {r.text[:200]}"
                 break
             try:
-                text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                text = re.sub(r"^```(json)?|```$", "", text.strip(), flags=re.M).strip()
-                return json.loads(text)
+                return parse_json_text(r.json()["candidates"][0]["content"]["parts"][0]["text"])
             except Exception as e:
-                last_err = f"{model}: bad JSON ({e})"
-                time.sleep(3)
-                continue
-    raise RuntimeError(f"Gemini failed: {last_err}")
+                last_err = f"gemini {model}: bad JSON ({e})"
+                time.sleep(2)
+        log(f"  {last_err}")
+    raise RuntimeError(last_err or "gemini failed")
+
+
+def available_writers():
+    """Script writers in order of preference, based on which free keys are set."""
+    order = [p.strip().lower() for p in os.environ.get("AI_ORDER", "groq,openrouter,gemini").split(",")]
+    keys = {"groq": os.environ.get("GROQ_API_KEY", "").strip(),
+            "openrouter": os.environ.get("OPENROUTER_API_KEY", "").strip(),
+            "gemini": os.environ.get("GEMINI_API_KEY", "").strip()}
+    return [(p, keys[p]) for p in order if keys.get(p)]
+
+
+def ai_json(prompt, temperature=0.9):
+    errors = []
+    for provider, key in available_writers():
+        try:
+            if provider == "groq":
+                return _call_openai_style("https://api.groq.com/openai/v1/chat/completions", key,
+                                          GROQ_MODELS, prompt, temperature, "groq")
+            if provider == "openrouter":
+                return _call_openai_style("https://openrouter.ai/api/v1/chat/completions", key,
+                                          OPENROUTER_MODELS, prompt, temperature, "openrouter",
+                                          {"HTTP-Referer": "https://github.com/jabarixai-dev/jabari-video-editor",
+                                           "X-Title": "Jabari Long-Video Factory"}, json_mode=False)
+            if provider == "gemini":
+                return _call_gemini(key, prompt, temperature)
+        except Exception as e:
+            errors.append(str(e))
+            log(f"  {provider} unavailable, trying the next writer")
+    raise RuntimeError("All script writers failed: " + " | ".join(errors))
 
 
 STYLE = (
@@ -122,7 +208,7 @@ STYLE = (
 )
 
 
-def make_outline(topic, n_chapters, api_key):
+def make_outline(topic, n_chapters):
     prompt = f"""Eres guionista de un canal de YouTube motivacional en español.
 Tema del video: "{topic}".
 Crea el plan de un video largo con {n_chapters} capítulos (cada uno de unos {CHAPTER_MINUTES} minutos narrados).
@@ -132,14 +218,14 @@ Devuelve SOLO JSON con esta forma:
   "description_es": "descripción de YouTube de 3 a 5 frases con 5 hashtags al final",
   "chapters": [{{"title_es": "...", "idea": "qué cubre este capítulo, en una frase"}}]}}
 Los capítulos deben avanzar como un viaje: del dolor o la duda, a la comprensión, a la acción y a la esperanza. {STYLE}"""
-    data = gemini_json(prompt, api_key)
+    data = ai_json(prompt)
     chapters = data.get("chapters") or []
     if not chapters:
         raise RuntimeError("Gemini returned an empty outline")
     return data
 
 
-def make_chapter(topic, outline, index, total, done_titles, api_key, words):
+def make_chapter(topic, outline, index, total, done_titles, words):
     ch = outline["chapters"][index] if index < len(outline["chapters"]) else None
     if ch:
         focus = f'Capítulo {index + 1} de {total}: "{ch["title_es"]}" — {ch.get("idea", "")}'
@@ -159,7 +245,7 @@ Longitud: unas {words} palabras en español, repartidas en 5 a 7 párrafos de 4 
 Para cada párrafo da también "search": 2 a 4 palabras EN INGLÉS describiendo una toma de video de stock que encaje (paisajes, personas, naturaleza, ciudad, luz; nada de texto ni logos), por ejemplo "sunrise over mountains", "woman walking on beach", "rain on window".
 Devuelve SOLO JSON:
 {{"paragraphs": [{{"search": "...", "sentences": [{{"es": "frase en español", "en": "natural English translation"}}]}}]}}"""
-    data = gemini_json(prompt, api_key)
+    data = ai_json(prompt)
     paras = []
     for p in data.get("paragraphs", []):
         sents = [s for s in p.get("sentences", []) if s.get("es", "").strip()]
@@ -547,10 +633,12 @@ def main():
     fontsdir = Path(__file__).parent / "fonts"
     fontsdir.mkdir(exist_ok=True)
 
-    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
     pexels_key = os.environ.get("PEXELS_API_KEY", "").strip()
-    if not args.offline_test and not gemini_key:
-        sys.exit("GEMINI_API_KEY is missing. Add it under Settings > Secrets and variables > Actions.")
+    if not args.offline_test and not available_writers():
+        sys.exit("No script-writer key found. Add GROQ_API_KEY, OPENROUTER_API_KEY or GEMINI_API_KEY "
+                 "under Settings > Secrets and variables > Actions.")
+    if not args.offline_test:
+        log("Script writers: " + ", ".join(p for p, _ in available_writers()))
     pexels = Pexels(pexels_key, work / "clips") if (pexels_key and not args.offline_test) else None
     if not pexels:
         log("No Pexels key: using animated gradient backgrounds.")
@@ -561,7 +649,7 @@ def main():
                    "chapters": [{"title_es": f"Capítulo {i + 1}"} for i in range(n_planned)]}
     else:
         log(f"Writing outline: {n_planned} chapters for {target / 60:.0f} minutes")
-        outline = make_outline(args.topic, n_planned, gemini_key)
+        outline = make_outline(args.topic, n_planned)
     log(f"Title: {outline.get('title_es')}")
 
     chapter_words = int(min(CHAPTER_MINUTES, target / 60) * WORDS_PER_MINUTE)
@@ -575,8 +663,8 @@ def main():
             paras = offline_chapter(ch_index)
         else:
             log(f"Chapter {ch_index + 1}: writing ~{words} words")
-            paras = make_chapter(args.topic, outline, ch_index, total_chapters, done_titles, gemini_key, words)
-            time.sleep(4)  # stay inside the free-tier request rate
+            paras = make_chapter(args.topic, outline, ch_index, total_chapters, done_titles, words)
+            time.sleep(8)  # stay inside free-tier per-minute limits
         title_ch = (outline["chapters"][ch_index]["title_es"]
                     if ch_index < len(outline["chapters"]) else f"Extra {ch_index + 1}")
         done_titles.append(title_ch)
