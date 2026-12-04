@@ -24,6 +24,17 @@ on:
         required: true
         default: true
         type: boolean
+      backgrounds:
+        description: "Backgrounds"
+        required: true
+        default: stock
+        type: choice
+        options: [stock, own, mix]
+      clips_folder:
+        description: "Your clips: Google Drive folder link shared as 'Anyone with the link' (for own or mix)"
+        required: false
+        default: ""
+        type: string
       channel_name:
         description: "Channel name shown small in the corner (optional)"
         required: false
@@ -65,9 +76,13 @@ jobs:
           VOICE: ${{ inputs.voice }}
           ENGLISH: ${{ inputs.english_subtitles }}
           CHANNEL: ${{ inputs.channel_name }}
+          BACKGROUNDS: ${{ inputs.backgrounds || 'stock' }}
+          CLIPS_FOLDER: ${{ inputs.clips_folder }}
+          GDRIVE_API_KEY: ${{ secrets.GDRIVE_API_KEY }}
         run: |
           python factory/make_video.py --topic "$TOPIC" --minutes "$MINUTES" \
             --voice "$VOICE" --english "$ENGLISH" --channel "$CHANNEL" \
+            --backgrounds "$BACKGROUNDS" --clips-folder "$CLIPS_FOLDER" \
             --out out --work "$RUNNER_TEMP/work"
 
       - name: Publish the link

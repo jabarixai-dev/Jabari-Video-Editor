@@ -458,6 +458,139 @@ class StockFootage:
         return plan
 
 
+class OwnClips:
+    """The user's own background videos and photos, from a public Google Drive
+    folder (needs GDRIVE_API_KEY) or a local folder (for testing). Clips are
+    downloaded once and reused; each use starts at a random point."""
+
+    VIDEO_EXT = (".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi", ".3gp")
+    IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp")
+
+    def __init__(self, cache_dir, folder_link="", api_key="", local_dir=""):
+        self.cache = cache_dir
+        self.cache.mkdir(parents=True, exist_ok=True)
+        self.items = []      # dicts: name, kind, path or id
+        self.durations = {}
+        self.api_key = api_key
+        self.order = []
+        self.last = None
+        if local_dir:
+            for f in sorted(Path(local_dir).iterdir()):
+                kind = self._kind(f.name, "")
+                if kind:
+                    self.items.append({"name": f.name, "kind": kind, "path": f})
+        elif folder_link and api_key:
+            fid = self._folder_id(folder_link)
+            if fid:
+                self._list_drive(fid)
+        log(f"Own clips: {len(self.items)} file(s) found")
+
+    def __bool__(self):
+        return bool(self.items)
+
+    @classmethod
+    def _kind(cls, name, mime):
+        n = name.lower()
+        if mime.startswith("video/") or n.endswith(cls.VIDEO_EXT):
+            return "video"
+        if mime.startswith("image/") or n.endswith(cls.IMAGE_EXT):
+            return "image"
+        return None
+
+    @staticmethod
+    def _folder_id(link):
+        m = re.search(r"/folders/([A-Za-z0-9_-]{10,})", link) or re.search(r"[?&]id=([A-Za-z0-9_-]{10,})", link)
+        if m:
+            return m.group(1)
+        return link.strip() if re.fullmatch(r"[A-Za-z0-9_-]{10,}", link.strip()) else None
+
+    def _list_drive(self, folder_id):
+        import requests
+        token = None
+        while True:
+            params = {"q": f"'{folder_id}' in parents and trashed=false", "pageSize": 1000,
+                      "fields": "nextPageToken,files(id,name,mimeType,size)", "key": self.api_key,
+                      "supportsAllDrives": "true", "includeItemsFromAllDrives": "true"}
+            if token:
+                params["pageToken"] = token
+            r = requests.get("https://www.googleapis.com/drive/v3/files", params=params, timeout=60)
+            if r.status_code != 200:
+                log(f"  Could not read your Drive folder ({r.status_code}): {r.text[:300]}")
+                log("  Check the folder is shared as 'Anyone with the link' and GDRIVE_API_KEY is correct.")
+                return
+            data = r.json()
+            for f in data.get("files", []):
+                kind = self._kind(f.get("name", ""), f.get("mimeType", ""))
+                if kind:
+                    self.items.append({"name": f["name"], "kind": kind, "id": f["id"]})
+            token = data.get("nextPageToken")
+            if not token:
+                return
+
+    def _fetch(self, item):
+        if "path" in item:
+            return item["path"]
+        import requests
+        ext = Path(item["name"]).suffix.lower() or (".mp4" if item["kind"] == "video" else ".jpg")
+        path = self.cache / f"{item['id']}{ext}"
+        if not path.exists():
+            log(f"  downloading your clip '{item['name']}'")
+            with requests.get(f"https://www.googleapis.com/drive/v3/files/{item['id']}",
+                              params={"alt": "media", "key": self.api_key, "acknowledgeAbuse": "true",
+                                      "supportsAllDrives": "true"},
+                              stream=True, timeout=300) as r:
+                r.raise_for_status()
+                with open(path, "wb") as fh:
+                    for chunk in r.iter_content(1 << 20):
+                        fh.write(chunk)
+        item["path"] = path
+        return path
+
+    def _duration(self, path):
+        if path not in self.durations:
+            try:
+                out = run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)])
+                self.durations[path] = float(out.strip() or 0)
+            except Exception:
+                self.durations[path] = 0.0
+        return self.durations[path]
+
+    def _next(self):
+        if not self.order:
+            self.order = list(range(len(self.items)))
+            random.shuffle(self.order)
+            if len(self.order) > 1 and self.order[0] == self.last:
+                self.order.append(self.order.pop(0))
+        i = self.order.pop(0)
+        self.last = i
+        return self.items[i]
+
+    def clips_for(self, query, seconds):
+        """Returns [(path, use_seconds, start, is_image)] covering `seconds`."""
+        plan, total, tries = [], 0.0, 0
+        while total < seconds and tries < len(self.items) * 3 + 5:
+            tries += 1
+            item = self._next()
+            try:
+                path = self._fetch(item)
+            except Exception as e:
+                log(f"  could not download '{item['name']}': {e}")
+                continue
+            remaining = seconds - total + 0.5
+            if item["kind"] == "image":
+                use = min(random.uniform(6, 9), remaining)
+                plan.append((path, max(use, 2.0), 0.0, True))
+            else:
+                d = self._duration(path)
+                if d < 1.5:
+                    continue
+                use = min(random.uniform(7, 11), remaining, max(d - 0.3, 1.5))
+                start = random.uniform(0, max(0.0, d - use - 0.2))
+                plan.append((path, max(use, 1.5), start, False))
+            total += plan[-1][1]
+        return plan
+
+
 GRADIENTS = [
     ("0x0f2027", "0x2c5364"), ("0x41295a", "0x2f0743"), ("0x1e3c72", "0x2a5298"),
     ("0x3a1c71", "0xd76d77"), ("0x134e5e", "0x71b280"), ("0x232526", "0x414345"),
@@ -574,11 +707,24 @@ def render_scene(scene, clips, out_mp4, ass_path, gradient, fontsdir):
     cmd = ["ffmpeg", "-y", "-v", "error"]
     filters = []
     if clips:
-        for i, (path, use) in enumerate(clips):
-            cmd += ["-stream_loop", "-1", "-t", f"{use + 0.2:.2f}", "-i", str(path)]
-            filters.append(
-                f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
-                f"fps={FPS},setsar=1,trim=0:{use:.3f},setpts=PTS-STARTPTS[v{i}]")
+        for i, clip in enumerate(clips):
+            path, use = clip[0], clip[1]
+            start = clip[2] if len(clip) > 2 else 0.0
+            is_image = clip[3] if len(clip) > 3 else False
+            if is_image:
+                frames = int(use * FPS) + 6
+                cmd += ["-loop", "1", "-framerate", str(FPS), "-t", f"{use + 0.2:.2f}", "-i", str(path)]
+                filters.append(
+                    f"[{i}:v]scale={W * 2}:{H * 2}:force_original_aspect_ratio=increase,crop={W * 2}:{H * 2},"
+                    f"zoompan=z='min(zoom+0.0006,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+                    f"d={frames}:s={W}x{H}:fps={FPS},setsar=1,trim=0:{use:.3f},setpts=PTS-STARTPTS[v{i}]")
+            else:
+                if start > 0:
+                    cmd += ["-ss", f"{start:.2f}"]
+                cmd += ["-stream_loop", "-1", "-t", f"{use + 0.2:.2f}", "-i", str(path)]
+                filters.append(
+                    f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+                    f"fps={FPS},setsar=1,trim=0:{use:.3f},setpts=PTS-STARTPTS[v{i}]")
         n = len(clips)
         filters.append("".join(f"[v{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[bgraw]")
         filters.append(f"[bgraw]tpad=stop_mode=clone:stop_duration={dur + 1:.2f},trim=0:{dur:.3f},"
@@ -649,6 +795,10 @@ def main():
     ap.add_argument("--voice", default="dalia", help="dalia, elvira, paloma, salome, elena or a full Edge voice name")
     ap.add_argument("--rate", default="-6%", help="speaking speed, e.g. -6%% (calmer) or +0%%")
     ap.add_argument("--english", default="true", help="burn English subtitles under the Spanish (true/false)")
+    ap.add_argument("--backgrounds", default="stock", choices=["stock", "own", "mix"],
+                    help="stock footage, your own clips (Drive folder), or a mix of both")
+    ap.add_argument("--clips-folder", default="", help="link to a Google Drive folder shared as 'anyone with the link'")
+    ap.add_argument("--clips-dir", default="", help="local folder of your own clips (testing)")
     ap.add_argument("--channel", default="", help="channel name shown small in the top-left corner")
     ap.add_argument("--font", default="Montserrat")
     ap.add_argument("--out", default="out")
@@ -675,12 +825,21 @@ def main():
     if not args.offline_test:
         log("Script writers: " + ", ".join(p for p, _ in available_writers()))
     pixabay_key = os.environ.get("PIXABAY_API_KEY", "").strip()
-    pexels = None if args.offline_test else StockFootage(work / "clips", pixabay_key, pexels_key)
+    pexels = None
+    if args.backgrounds in ("stock", "mix") and not args.offline_test:
+        pexels = StockFootage(work / "clips", pixabay_key, pexels_key) or None
+    own = None
+    if args.backgrounds in ("own", "mix"):
+        own = OwnClips(work / "own", args.clips_folder or os.environ.get("CLIPS_FOLDER", ""),
+                       os.environ.get("GDRIVE_API_KEY", "").strip(), args.clips_dir) or None
+        if not own:
+            log("Your clips folder is empty or unreadable" + (", using stock footage instead." if pexels or not args.offline_test else "."))
+            if not pexels and not args.offline_test:
+                pexels = StockFootage(work / "clips", pixabay_key, pexels_key) or None
     if pexels:
         log("Stock footage from: " + pexels.names())
-    else:
-        pexels = None
-        log("No Pixabay or Pexels key: using animated gradient backgrounds.")
+    if not pexels and not own:
+        log("No footage source: using animated gradient backgrounds.")
 
     n_planned = max(1, math.ceil(target / 60 / CHAPTER_MINUTES))
     if args.offline_test:
@@ -713,8 +872,13 @@ def main():
 
         for si, sc in enumerate(scenes):
             idx = len(scene_files)
-            clips = pexels.clips_for(sc["search"], sc["duration"]) if pexels else []
-            if pexels and not clips:
+            source = None
+            if own and pexels:
+                source = own if idx % 2 == 0 else pexels
+            else:
+                source = own or pexels
+            clips = source.clips_for(sc["search"], sc["duration"]) if source else []
+            if source and not clips:
                 log(f"  no footage for '{sc['search']}', using gradient")
             cues = caption_cues(sc["lines"])
             ass = work / f"scene_{idx:04d}.ass"
@@ -728,8 +892,9 @@ def main():
             elapsed += sc["duration"]
             sc["wav"].unlink(missing_ok=True)
             ass.unlink(missing_ok=True)
-            for path, _ in clips:  # free disk space; clips are never reused
-                path.unlink(missing_ok=True)
+            if source is pexels:
+                for clip in clips:  # free disk space; stock clips are never reused
+                    clip[0].unlink(missing_ok=True)
             log(f"  scene {idx + 1} done ({sc['duration']:.0f}s) - total {elapsed / 60:.1f} / {target / 60:.0f} min")
         ch_index += 1
 

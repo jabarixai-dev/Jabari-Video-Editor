@@ -224,6 +224,19 @@
             </select>
           </label>
         </div>
+        <label for="fxBg">Backgrounds
+          <select id="fxBg">
+            <option value="stock">Stock footage (Pixabay)</option>
+            <option value="own">Only my own clips and photos</option>
+            <option value="mix">Mix: my clips + stock footage</option>
+          </select>
+        </label>
+        <div id="fxOwnBox" hidden>
+          <label for="fxFolder">Google Drive folder link with your clips
+            <input id="fxFolder" type="text" inputmode="url" spellcheck="false" placeholder="https://drive.google.com/drive/folders/...">
+          </label>
+          <p class="hint">Put your videos and photos in one Drive folder, tap Share, set General access to <b>Anyone with the link</b>, copy the link and paste it here. Landscape clips look best; vertical ones get cropped. Each clip is reused and starts at a different point.</p>
+        </div>
         <label for="fxChannel">Channel name in the corner (optional)
           <input id="fxChannel" type="text" maxlength="60">
         </label>
@@ -1895,12 +1908,17 @@
     var mins = Math.round(Number($('fxMinutes').value) || 0);
     if (!topic) { msg('Type a topic first.', 'warn'); $('fxTopic').focus(); return; }
     if (mins < 2 || mins > 120) { msg('Minutes must be between 2 and 120.', 'warn'); $('fxMinutes').focus(); return; }
+    if ($('fxBg').value !== 'stock' && !/drive\.google\.com\/.*folders\//.test($('fxFolder').value)) {
+      msg('Paste your Google Drive folder link first.', 'warn'); $('fxFolder').focus(); return;
+    }
+    lsSet('jve-fx-bg', $('fxBg').value); lsSet('jve-fx-folder', $('fxFolder').value.trim());
     $('fxStart').disabled = true;
     msg('Starting...');
     gh('/actions/workflows/long-video.yml/dispatches', { method: 'POST', body: {
       ref: 'main',
       inputs: { topic: topic, minutes: String(mins), voice: $('fxVoice').value,
-                english_subtitles: $('fxEnglish').checked ? 'true' : 'false', channel_name: $('fxChannel').value.trim() }
+                english_subtitles: $('fxEnglish').checked ? 'true' : 'false', channel_name: $('fxChannel').value.trim(),
+                backgrounds: $('fxBg').value, clips_folder: $('fxBg').value === 'stock' ? '' : $('fxFolder').value.trim() }
     }}).then(function () {
       msg('Started. It shows in "Your videos" below in a few seconds.', 'good');
       lsSet('jve-fx-channel', $('fxChannel').value.trim());
@@ -1910,6 +1928,10 @@
     }).then(function () { $('fxStart').disabled = false; });
   });
   $('fxChannel').value = lsGet('jve-fx-channel') || '';
+  $('fxBg').value = lsGet('jve-fx-bg') || 'stock';
+  $('fxFolder').value = lsGet('jve-fx-folder') || '';
+  function bgUI() { $('fxOwnBox').hidden = $('fxBg').value === 'stock'; }
+  $('fxBg').addEventListener('change', bgUI); bgUI();
   $('fxRefresh').addEventListener('click', function () { loadRuns(); });
 
   function ago(iso) {

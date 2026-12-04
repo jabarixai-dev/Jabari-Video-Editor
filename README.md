@@ -57,3 +57,6 @@ To send an existing video: Actions → **Send video to Drive** → Run (empty bo
 
 ### Long video tab in the app
 The editor app has a **Long video (cloud)** tab: type a topic and minutes, tap Start, and later tap **Copy link** to get the Google Drive link. It needs a one-time fine-grained GitHub token (this repo only, Actions: Read and write), which is stored only in that phone's browser.
+
+### Your own clips instead of stock footage
+Choose **Backgrounds: own** (only your clips) or **mix** (alternates your clips and stock footage). Put your videos/photos in a Google Drive folder shared as "Anyone with the link" and paste the folder link. One-time: in the same Google Cloud project, APIs & Services → Credentials → Create credentials → **API key** (restrict it to Google Drive API) → save it as repo secret `GDRIVE_API_KEY`. The cloud downloads your clips from Drive itself, so your phone uses no data for this.
