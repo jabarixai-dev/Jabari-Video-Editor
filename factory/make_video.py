@@ -974,9 +974,10 @@ def main():
     chapter_words = int(min(CHAPTER_MINUTES, target / 60) * WORDS_PER_MINUTE)
     scene_files, all_cues = [], []
     elapsed, ch_index, done_titles = 0.0, 0, []
-    while elapsed < target * 0.97 and ch_index < n_planned + 6:
+    # stop once we are within 15 seconds (or 3%) of the target, so short videos don't double in length
+    while elapsed < target - max(15.0, target * 0.03) and ch_index < n_planned + 6:
         remaining_min = (target - elapsed) / 60
-        words = int(min(chapter_words, max(remaining_min, 0.6) * WORDS_PER_MINUTE))
+        words = int(min(chapter_words, max(remaining_min, 0.25) * WORDS_PER_MINUTE))
         total_chapters = max(n_planned, ch_index + 1)
         if args.offline_test:
             paras = offline_chapter(ch_index)
