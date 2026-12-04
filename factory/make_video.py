@@ -556,10 +556,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if title:
         es_t, en_t = title
         ev.append(f"Dialogue: 3,{ass_time(0.2)},{ass_time(5.0)},TITLE,,0,0,0,,"
-                  f"{{\\fad(600,500)\\pos({W // 2},{int(H * 0.40)})}}{ass_text(es_t)}")
+                  f"{{\\fad(600,500)\\pos({W // 2},{int(H * 0.30)})}}{ass_text(es_t)}")
         if english and en_t and en_t.strip().lower() != es_t.strip().lower():
             ev.append(f"Dialogue: 3,{ass_time(0.6)},{ass_time(5.0)},TITLEEN,,0,0,0,,"
-                      f"{{\\fad(600,500)\\pos({W // 2},{int(H * 0.52)})}}{ass_text(en_t)}")
+                      f"{{\\fad(600,500)\\pos({W // 2},{int(H * 0.42)})}}{ass_text(en_t)}")
     for c in cues:
         ev.append(f"Dialogue: 1,{ass_time(c['start'])},{ass_time(c['end'])},ES,,0,0,0,,"
                   f"{{\\fad(120,80)}}{ass_text(c['es'])}")
