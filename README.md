@@ -35,3 +35,6 @@ Makes a full Spanish motivational video in GitHub's cloud. Your phone only press
 **Make a video:** Actions → **Make long video** → Run workflow → enter the topic and minutes. Expect about 1 hour of cloud time per hour of video. Try 2 minutes first.
 
 Files: `factory/make_video.py` (pipeline), `.github/workflows/long-video.yml` (Run button). Local test without internet: `python factory/make_video.py --topic Prueba --minutes 1 --offline-test`.
+
+### Test voice
+Actions → **Test voice** → Run workflow. It makes a ~20-second Spanish sample with an OpenRouter speech model (default: free Fish Audio S3 Pro, needs `OPENROUTER_API_KEY`) plus the current Edge Dalia voice for comparison. The run page shows tap-to-listen links (a few hundred KB each) and the voices the model reports.

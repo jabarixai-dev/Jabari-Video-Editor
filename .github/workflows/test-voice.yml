@@ -1,0 +1,70 @@
+name: Test voice
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "OpenRouter speech model"
+        required: true
+        default: "fish-audio/s3-pro:free"
+        type: string
+      voice:
+        description: "Voice id (leave empty for the model's default)"
+        required: false
+        default: ""
+        type: string
+      instructions:
+        description: "How it should sound"
+        required: false
+        default: "Voz femenina cálida y serena, español latinoamericano, tono motivacional, ritmo pausado."
+        type: string
+      text:
+        description: "Spanish text to read (leave empty for a sample)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -q -r factory/requirements.txt
+
+      - name: Make samples
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          MODEL: ${{ inputs.model }}
+          VOICE: ${{ inputs.voice }}
+          INSTRUCTIONS: ${{ inputs.instructions }}
+          TEXT: ${{ inputs.text }}
+        run: |
+          python factory/test_voice.py --model "$MODEL" --voice "$VOICE" \
+            --instructions "$INSTRUCTIONS" --text "$TEXT" --out out
+
+      - name: Publish play links
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="voice-test-$(date -u +%Y%m%d-%H%M)-${{ github.run_number }}"
+          FILES=$(ls out/*.mp3 2>/dev/null || true)
+          cat out/report.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$FILES" ]; then
+            gh release create "$TAG" $FILES --title "Voice test ${{ github.run_number }}" \
+              --notes "Voice samples (a few hundred KB each)." --prerelease --latest=false
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "### Tap to listen" >> "$GITHUB_STEP_SUMMARY"
+            for f in $FILES; do
+              n=$(basename "$f")
+              echo "- [$n](https://github.com/${{ github.repository }}/releases/download/$TAG/$n)" >> "$GITHUB_STEP_SUMMARY"
+            done
+          fi
