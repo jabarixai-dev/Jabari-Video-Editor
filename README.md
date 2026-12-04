@@ -24,13 +24,13 @@ Makes a full Spanish motivational video in GitHub's cloud. Your phone only press
 
 1. Groq, OpenRouter or Gemini (whichever keys you add; tried in that order, falling back if one is busy) writes the script chapter by chapter, with an English translation of every sentence.
 2. A free Microsoft Edge neural voice (Dalia, Paloma, Elvira, Salomé or Elena) reads it, sentence by sentence, so captions stay in sync.
-3. Free HD stock footage from Pexels is matched to each paragraph. Without a Pexels key, it uses animated gradients.
+3. Free HD stock footage from Pixabay (and Pexels, if you have a key) is matched to each paragraph. Without a footage key, it uses animated gradients.
 4. ffmpeg renders 720p with Spanish captions and English subtitles about 70% down the frame.
 5. The video is published as a GitHub Release, and the job summary shows a direct `.mp4` link for your playout service.
 
 **One-time setup:** Settings → Secrets and variables → Actions → New repository secret
 - At least one script writer: `GROQ_API_KEY` (free from console.groq.com/keys), `OPENROUTER_API_KEY` (free from openrouter.ai/keys) or `GEMINI_API_KEY` (free from aistudio.google.com/apikey). Adding two gives a backup.
-- `PEXELS_API_KEY` (free from pexels.com/api)
+- `PIXABAY_API_KEY` for footage (free: sign up at pixabay.com, then copy your key from pixabay.com/api/docs). `PEXELS_API_KEY` is optional if you already have one.
 
 **Make a video:** Actions → **Make long video** → Run workflow → enter the topic and minutes. Expect about 1 hour of cloud time per hour of video. Try 2 minutes first.
 
@@ -43,4 +43,4 @@ Actions → **Test voice** → Run workflow. It makes a ~20-second Spanish sampl
 - The code only ever uses OpenRouter models ending in `:free`; anything else is skipped.
 - OpenRouter: never add credits, and set the API key's credit limit to 0. With no balance, paid models cannot run.
 - Groq: stay on the Free plan (no card added). Gemini: don't enable billing on the Google project. Free tiers just stop with "rate limit" errors when used up; they don't charge.
-- Edge voices, Pexels and GitHub Actions on this public repo are free.
+- Edge voices, Pixabay, Pexels and GitHub Actions on this public repo are free.

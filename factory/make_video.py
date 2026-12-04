@@ -9,7 +9,7 @@ cloud, with no work on the phone:
                 with an English translation of every sentence.
   2. Voice    - Microsoft Edge neural voices (free, no character limit),
                 generated sentence by sentence so subtitles are frame-accurate.
-  3. Visuals  - Free HD stock footage from Pexels, matched to each paragraph.
+  3. Visuals  - Free HD stock footage from Pixabay and/or Pexels, matched to each paragraph.
                 Falls back to animated gradients if Pexels is unavailable.
   4. Render   - ffmpeg: 1280x720, Spanish captions + English subtitles,
                 captions sit about 70% down (bottom 25% kept clear).
@@ -21,7 +21,8 @@ Environment variables:
   OPENROUTER_API_KEY free key from openrouter.ai (tried second)
   GEMINI_API_KEY     free key from aistudio.google.com (tried third)
                      At least one of the three is required.
-  PEXELS_API_KEY   optional but recommended (free key from pexels.com/api)
+  PIXABAY_API_KEY  free key from pixabay.com/api/docs (stock footage)
+  PEXELS_API_KEY   optional second footage source (pexels.com/api)
 
 Run `python make_video.py --help` for options.
 """
@@ -343,49 +344,81 @@ def voice_paragraphs(paras, work, voice, rate, offline, tag):
 # 3. VISUALS (Pexels)
 # --------------------------------------------------------------------------
 
-class Pexels:
-    def __init__(self, key, cache_dir):
-        self.key = key
+class StockFootage:
+    """Free stock video from Pixabay and/or Pexels (whichever keys are set)."""
+
+    def __init__(self, cache_dir, pixabay_key="", pexels_key=""):
+        self.sources = []
+        if pixabay_key:
+            self.sources.append(("pixabay", pixabay_key))
+        if pexels_key:
+            self.sources.append(("pexels", pexels_key))
         self.cache = cache_dir
         self.cache.mkdir(exist_ok=True)
         self.used = set()
         self.search_cache = {}
-        self.last_call = 0.0
+        self.last_call = {}
 
-    def _search(self, query, page=1):
+    def __bool__(self):
+        return bool(self.sources)
+
+    def names(self):
+        return ", ".join(n for n, _ in self.sources)
+
+    def _get(self, name, url, **kw):
         import requests
-        k = (query, page)
-        if k in self.search_cache:
-            return self.search_cache[k]
-        wait = 1.2 - (time.time() - self.last_call)
+        wait = 1.0 - (time.time() - self.last_call.get(name, 0))
         if wait > 0:
             time.sleep(wait)
-        for attempt in range(4):
-            self.last_call = time.time()
-            r = requests.get("https://api.pexels.com/videos/search",
-                             headers={"Authorization": self.key},
-                             params={"query": query, "orientation": "landscape", "size": "medium",
-                                     "per_page": 40, "page": page}, timeout=60)
+        for _ in range(4):
+            self.last_call[name] = time.time()
+            try:
+                r = requests.get(url, timeout=60, **kw)
+            except Exception as e:
+                log(f"  {name} search error: {e}")
+                time.sleep(5)
+                continue
             if r.status_code == 429:
-                log("  Pexels rate limit, waiting 60s")
+                log(f"  {name} rate limit, waiting 60s")
                 time.sleep(60)
                 continue
-            if r.status_code != 200:
-                return []
-            vids = r.json().get("videos", [])
-            self.search_cache[k] = vids
-            return vids
-        return []
+            return r if r.status_code == 200 else None
+        return None
 
-    @staticmethod
-    def _best_file(video):
-        files = [f for f in video.get("video_files", []) if f.get("width") and f.get("link")
-                 and f.get("file_type", "").endswith("mp4")]
-        if not files:
-            return None
-        good = [f for f in files if 1200 <= f["width"] <= 1920]
-        pick = min(good or files, key=lambda f: abs(f["width"] - 1280))
-        return pick["link"]
+    def _search(self, name, key, query, page):
+        k = (name, query, page)
+        if k in self.search_cache:
+            return self.search_cache[k]
+        items = []
+        if name == "pixabay":
+            r = self._get(name, "https://pixabay.com/api/videos/",
+                          params={"key": key, "q": query[:100], "video_type": "film", "safesearch": "true",
+                                  "per_page": 50, "page": page})
+            for v in (r.json().get("hits", []) if r else []):
+                files = v.get("videos", {})
+                pick = None
+                for size in ("small", "medium", "tiny"):
+                    f = files.get(size) or {}
+                    if f.get("url") and (f.get("width") or 0) >= 1200:
+                        pick = f["url"]
+                        break
+                pick = pick or (files.get("medium") or {}).get("url")
+                if pick:
+                    items.append({"id": f"pb{v['id']}", "duration": v.get("duration") or 0, "link": pick})
+        else:
+            r = self._get(name, "https://api.pexels.com/videos/search", headers={"Authorization": key},
+                          params={"query": query, "orientation": "landscape", "size": "medium",
+                                  "per_page": 40, "page": page})
+            for v in (r.json().get("videos", []) if r else []):
+                files = [f for f in v.get("video_files", []) if f.get("width") and f.get("link")
+                         and f.get("file_type", "").endswith("mp4")]
+                if not files:
+                    continue
+                good = [f for f in files if 1200 <= f["width"] <= 1920]
+                pick = min(good or files, key=lambda f: abs(f["width"] - 1280))["link"]
+                items.append({"id": f"px{v['id']}", "duration": v.get("duration") or 0, "link": pick})
+        self.search_cache[k] = items
+        return items
 
     def clips_for(self, query, seconds):
         """Returns [(path, use_seconds)] covering `seconds`, never reusing a clip."""
@@ -394,20 +427,19 @@ class Pexels:
         queries = [query, " ".join(query.split()[:2]), "nature light", "sunrise", "ocean waves"]
         for q in queries:
             for page in (1, 2):
-                vids = self._search(q, page)
-                random.shuffle(vids)
-                for v in vids:
+                items = []
+                for name, key in self.sources:
+                    items += self._search(name, key, q, page)
+                random.shuffle(items)
+                for v in items:
                     if total >= seconds:
                         return plan
-                    if v["id"] in self.used or (v.get("duration") or 0) < 5:
-                        continue
-                    link = self._best_file(v)
-                    if not link:
+                    if v["id"] in self.used or float(v["duration"]) < 5:
                         continue
                     path = self.cache / f"{v['id']}.mp4"
                     try:
                         if not path.exists():
-                            with requests.get(link, stream=True, timeout=120) as resp:
+                            with requests.get(v["link"], stream=True, timeout=120) as resp:
                                 resp.raise_for_status()
                                 with open(path, "wb") as fh:
                                     for chunk in resp.iter_content(1 << 20):
@@ -642,9 +674,13 @@ def main():
                  "under Settings > Secrets and variables > Actions.")
     if not args.offline_test:
         log("Script writers: " + ", ".join(p for p, _ in available_writers()))
-    pexels = Pexels(pexels_key, work / "clips") if (pexels_key and not args.offline_test) else None
-    if not pexels:
-        log("No Pexels key: using animated gradient backgrounds.")
+    pixabay_key = os.environ.get("PIXABAY_API_KEY", "").strip()
+    pexels = None if args.offline_test else StockFootage(work / "clips", pixabay_key, pexels_key)
+    if pexels:
+        log("Stock footage from: " + pexels.names())
+    else:
+        pexels = None
+        log("No Pixabay or Pexels key: using animated gradient backgrounds.")
 
     n_planned = max(1, math.ceil(target / 60 / CHAPTER_MINUTES))
     if args.offline_test:
