@@ -38,3 +38,9 @@ Files: `factory/make_video.py` (pipeline), `.github/workflows/long-video.yml` (R
 
 ### Test voice
 Actions → **Test voice** → Run workflow. It makes a ~20-second Spanish sample with an OpenRouter speech model (default: free Fish Audio S3 Pro, needs `OPENROUTER_API_KEY`) plus the current Edge Dalia voice for comparison. The run page shows tap-to-listen links (a few hundred KB each) and the voices the model reports.
+
+### Free-only safety
+- The code only ever uses OpenRouter models ending in `:free`; anything else is skipped.
+- OpenRouter: never add credits, and set the API key's credit limit to 0. With no balance, paid models cannot run.
+- Groq: stay on the Free plan (no card added). Gemini: don't enable billing on the Google project. Free tiers just stop with "rate limit" errors when used up; they don't charge.
+- Edge voices, Pexels and GitHub Actions on this public repo are free.

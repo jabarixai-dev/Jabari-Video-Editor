@@ -75,7 +75,9 @@ def main():
     key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     lines = ["## Voice test", "", f"**Text:** {text}", ""]
 
-    if key:
+    if key and not args.model.endswith(":free"):
+        lines += [f"**OpenRouter:** skipped, `{args.model}` is not a free model. Only models ending in `:free` are allowed.", ""]
+    elif key:
         ok, info = openrouter_sample(args.model, key, text, args.voice, args.instructions, out / "openrouter.mp3")
         lines += [f"**OpenRouter `{args.model}`** voice=`{args.voice or 'default'}`: "
                   + ("made it, " if ok else "failed, ") + info, ""]

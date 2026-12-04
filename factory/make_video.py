@@ -56,6 +56,9 @@ GROQ_MODELS = _env_models("GROQ_MODEL", ["openai/gpt-oss-120b", "llama-3.3-70b-v
 OPENROUTER_MODELS = _env_models("OPENROUTER_MODEL", [
     "meta-llama/llama-3.3-70b-instruct:free", "openai/gpt-oss-120b:free",
     "qwen/qwen3-235b-a22b:free", "deepseek/deepseek-chat-v3-0324:free"])
+# Free-only guard: OpenRouter models must be ":free" variants, so a typo or a
+# changed default can never pick a paid model.
+OPENROUTER_MODELS = [m for m in OPENROUTER_MODELS if m.endswith(":free")]
 GEMINI_MODELS = _env_models("GEMINI_MODEL", ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"])
 
 VOICES = {
