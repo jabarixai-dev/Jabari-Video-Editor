@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       topic:
-        description: "Topic (Spanish or English), e.g. Superar la ansiedad y confiar en Dios"
+        description: "Topic (any language), e.g. Superar la ansiedad y confiar en Dios"
         required: true
         type: string
       minutes:
@@ -19,17 +19,29 @@ on:
         default: horizontal
         type: choice
         options: [horizontal, vertical]
-      voice:
-        description: "Female Spanish voice"
+      language:
+        description: "Narration language"
         required: true
-        default: dalia
+        default: es
         type: choice
-        options: [dalia, paloma, elvira, salome, elena]
-      english_subtitles:
-        description: "Show English subtitles under the Spanish"
+        options: [es, en, fr, pt, de, it]
+      voice:
+        description: "Voice (auto = best female voice for the language, or e.g. dalia, jenny, ezinne, denise)"
+        required: false
+        default: auto
+        type: string
+      subtitles:
+        description: "Second subtitle line language (none = only the narration language)"
         required: true
-        default: true
-        type: boolean
+        default: en
+        type: choice
+        options: [en, es, fr, pt, de, it, none]
+      text_size:
+        description: "Text size"
+        required: true
+        default: normal
+        type: choice
+        options: [normal, large, xlarge]
       backgrounds:
         description: "Backgrounds"
         required: true
@@ -79,8 +91,10 @@ jobs:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           TOPIC: ${{ inputs.topic }}
           MINUTES: ${{ inputs.minutes }}
-          VOICE: ${{ inputs.voice }}
-          ENGLISH: ${{ inputs.english_subtitles }}
+          VOICE: ${{ inputs.voice || 'auto' }}
+          LANGUAGE: ${{ inputs.language || 'es' }}
+          SUBTITLES: ${{ inputs.subtitles || 'en' }}
+          TEXT_SIZE: ${{ inputs.text_size || 'normal' }}
           CHANNEL: ${{ inputs.channel_name }}
           BACKGROUNDS: ${{ inputs.backgrounds || 'stock' }}
           FORMAT: ${{ inputs.format || 'horizontal' }}
@@ -88,7 +102,8 @@ jobs:
           GDRIVE_API_KEY: ${{ secrets.GDRIVE_API_KEY }}
         run: |
           python factory/make_video.py --topic "$TOPIC" --minutes "$MINUTES" \
-            --voice "$VOICE" --english "$ENGLISH" --channel "$CHANNEL" \
+            --voice "$VOICE" --language "$LANGUAGE" --subtitles "$SUBTITLES" --text-size "$TEXT_SIZE" \
+            --channel "$CHANNEL" \
             --backgrounds "$BACKGROUNDS" --clips-folder "$CLIPS_FOLDER" --format "$FORMAT" \
             --out out --work "$RUNNER_TEMP/work"
 
@@ -100,7 +115,7 @@ jobs:
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           TITLE=$(python -c "import json;print(json.load(open('out/summary.json'))['title_es'])")
           MIN=$(python -c "import json;print(json.load(open('out/summary.json'))['minutes'])")
-          gh release create "$TAG" out/video.mp4 out/subtitles_es.srt out/subtitles_en.srt out/youtube.txt \
+          gh release create "$TAG" out/video.mp4 out/*.srt out/youtube.txt \
             --title "$TITLE ($MIN min)" --notes-file out/youtube.txt --latest=false
           URL="https://github.com/${{ github.repository }}/releases/download/$TAG/video.mp4"
           {

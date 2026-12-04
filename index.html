@@ -207,26 +207,48 @@
 
       <section class="step" id="fxMake" hidden>
         <h2><span class="badge">2</span>Make a long video</h2>
-        <label for="fxTopic">Topic (Spanish or English)
+        <label for="fxTopic">Topic (any language)
           <input id="fxTopic" type="text" maxlength="200" placeholder="Superar la ansiedad y confiar en Dios">
         </label>
         <div class="two">
           <label for="fxFormat">Format
             <select id="fxFormat">
               <option value="horizontal">Horizontal 16:9 (YouTube)</option>
-              <option value="vertical">Vertical 9:16 (Shorts, TikTok, Reels)</option>
+              <option value="vertical">Vertical 9:16 (Shorts, TikTok, Reels, vertical lives)</option>
             </select>
           </label>
           <label for="fxMinutes">Minutes (1 to 120)
             <input id="fxMinutes" type="number" min="1" max="120" step="1" value="60">
           </label>
+          <label for="fxLang">Narration language
+            <select id="fxLang">
+              <option value="es">Spanish</option>
+              <option value="en">English</option>
+              <option value="fr">French</option>
+              <option value="pt">Portuguese</option>
+              <option value="de">German</option>
+              <option value="it">Italian</option>
+            </select>
+          </label>
           <label for="fxVoice">Voice
-            <select id="fxVoice">
-              <option value="dalia">Dalia (Mexico)</option>
-              <option value="paloma">Paloma (US Spanish)</option>
-              <option value="elvira">Elvira (Spain)</option>
-              <option value="salome">Salomé (Colombia)</option>
-              <option value="elena">Elena (Argentina)</option>
+            <select id="fxVoice"></select>
+          </label>
+          <label for="fxSubs">Second subtitle line
+            <select id="fxSubs">
+              <option value="en">English</option>
+              <option value="es">Spanish</option>
+              <option value="fr">French</option>
+              <option value="pt">Portuguese</option>
+              <option value="de">German</option>
+              <option value="it">Italian</option>
+              <option value="none">None</option>
+            </select>
+          </label>
+          <label for="fxSize">Text size
+            <select id="fxSize">
+              <option value="normal">Normal (bigger than before)</option>
+              <option value="large">Large</option>
+              <option value="xlarge">Extra large</option>
             </select>
           </label>
         </div>
@@ -246,7 +268,6 @@
         <label for="fxChannel">Channel name in the corner (optional)
           <input id="fxChannel" type="text" maxlength="60">
         </label>
-        <label class="check"><input id="fxEnglish" type="checkbox" checked> English subtitles under the Spanish</label>
         <div class="actions">
           <button id="fxStart" type="button" class="primary">Start video</button>
         </div>
@@ -1917,13 +1938,16 @@
     if ($('fxBg').value !== 'stock' && !/drive\.google\.com\/.*folders\//.test($('fxFolder').value)) {
       msg('Paste your Google Drive folder link first.', 'warn'); $('fxFolder').focus(); return;
     }
-    lsSet('jve-fx-bg', $('fxBg').value); lsSet('jve-fx-format', $('fxFormat').value); lsSet('jve-fx-folder', $('fxFolder').value.trim());
+    lsSet('jve-fx-bg', $('fxBg').value); lsSet('jve-fx-format', $('fxFormat').value);
+    lsSet('jve-fx-lang', $('fxLang').value); lsSet('jve-fx-voice', $('fxVoice').value);
+    lsSet('jve-fx-subs', $('fxSubs').value); lsSet('jve-fx-size', $('fxSize').value); lsSet('jve-fx-folder', $('fxFolder').value.trim());
     $('fxStart').disabled = true;
     msg('Starting...');
     gh('/actions/workflows/long-video.yml/dispatches', { method: 'POST', body: {
       ref: 'main',
       inputs: { topic: topic, minutes: String(mins), voice: $('fxVoice').value,
-                english_subtitles: $('fxEnglish').checked ? 'true' : 'false', channel_name: $('fxChannel').value.trim(),
+                language: $('fxLang').value, subtitles: $('fxSubs').value, text_size: $('fxSize').value,
+                channel_name: $('fxChannel').value.trim(),
                 backgrounds: $('fxBg').value, format: $('fxFormat').value, clips_folder: $('fxBg').value === 'stock' ? '' : $('fxFolder').value.trim() }
     }}).then(function () {
       msg('Started. It shows in "Your videos" below in a few seconds.', 'good');
@@ -1936,7 +1960,27 @@
   $('fxChannel').value = lsGet('jve-fx-channel') || '';
   $('fxBg').value = lsGet('jve-fx-bg') || 'stock';
   $('fxFormat').value = lsGet('jve-fx-format') || 'horizontal';
-  $('fxFormat').addEventListener('change', function () { if ($('fxFormat').value === 'vertical' && Number($('fxMinutes').value) > 3) $('fxMinutes').value = 1; });
+  var VOICES = {
+    es: [['dalia', 'Dalia (Mexico)'], ['paloma', 'Paloma (US Spanish)'], ['elvira', 'Elvira (Spain)'], ['salome', 'Salomé (Colombia)'], ['elena', 'Elena (Argentina)']],
+    en: [['jenny', 'Jenny (US)'], ['aria', 'Aria (US)'], ['sonia', 'Sonia (UK)'], ['ezinne', 'Ezinne (Nigeria)'], ['natasha', 'Natasha (Australia)']],
+    fr: [['denise', 'Denise (France)'], ['sylvie', 'Sylvie (Canada)']],
+    pt: [['francisca', 'Francisca (Brazil)'], ['raquel', 'Raquel (Portugal)']],
+    de: [['katja', 'Katja (Germany)']],
+    it: [['elsa', 'Elsa (Italy)']]
+  };
+  function fillVoices(keep) {
+    var v = $('fxVoice'); v.textContent = '';
+    (VOICES[$('fxLang').value] || []).forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; v.appendChild(op); });
+    if (keep && Array.prototype.some.call(v.options, function (o) { return o.value === keep; })) v.value = keep;
+  }
+  $('fxLang').value = lsGet('jve-fx-lang') || 'es';
+  fillVoices(lsGet('jve-fx-voice'));
+  $('fxSubs').value = lsGet('jve-fx-subs') || 'en';
+  $('fxSize').value = lsGet('jve-fx-size') || 'normal';
+  $('fxLang').addEventListener('change', function () {
+    fillVoices();
+    if ($('fxSubs').value === $('fxLang').value) $('fxSubs').value = $('fxLang').value === 'en' ? 'none' : 'en';
+  });
   $('fxFolder').value = lsGet('jve-fx-folder') || '';
   function bgUI() { $('fxOwnBox').hidden = $('fxBg').value === 'stock'; }
   $('fxBg').addEventListener('change', bgUI); bgUI();

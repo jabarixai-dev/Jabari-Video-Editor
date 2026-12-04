@@ -63,3 +63,9 @@ Choose **Backgrounds: own** (only your clips) or **mix** (alternates your clips 
 
 ### Vertical videos
 Pick **Format: vertical** for 9:16 videos (720x1280) for Shorts, TikTok and Reels. Captions are resized for the narrow frame, stock footage prefers upright clips, and the Drive file name ends in "vertical". YouTube Shorts must be 3 minutes or less.
+
+### Languages, subtitles and text size
+- **Narration language:** Spanish, English, French, Portuguese, German or Italian, each with free female Edge voices (for example Dalia, Jenny, Ezinne from Nigeria, Denise).
+- **Second subtitle line:** any of those languages, or none.
+- **Text size:** normal (now bigger than the first version), large or extra large. Caption line length adjusts automatically, and the opening title shrinks if needed so it never touches the captions.
+- Every format (including vertical) can be 1 to 120 minutes, so it works for livestreams too.

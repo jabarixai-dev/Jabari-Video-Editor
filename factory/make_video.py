@@ -43,18 +43,32 @@ from pathlib import Path
 
 W, H, FPS = 1280, 720, 30
 VERTICAL = False
-CAP = {"es": 50, "en": 30, "title": 64, "title_en": 34, "words": 7, "chars": 44, "side": 60,
-       "title_y": 0.30, "title_en_y": 0.42}
+# Caption sizes (main language line, subtitle line, title). Bigger than before;
+# --text-size scales them further.
+CAP = {"es": 58, "en": 40, "title": 66, "title_en": 38, "words": 7, "chars": 40, "side": 60,
+       "title_y": 0.28, "title_en_y": 0.42}
+TEXT_SCALES = {"normal": 1.0, "large": 1.2, "xlarge": 1.4}
 
 
-def set_format(vertical):
-    """Switch between 16:9 (1280x720) and 9:16 (720x1280)."""
+def set_format(vertical, text_size="normal"):
+    """Switch between 16:9 (1280x720) and 9:16 (720x1280) and apply the text size."""
     global W, H, VERTICAL
     VERTICAL = vertical
     if vertical:
         W, H = 720, 1280
-        CAP.update({"es": 50, "en": 34, "title": 56, "title_en": 32, "words": 5, "chars": 22, "side": 40,
-                    "title_y": 0.26, "title_en_y": 0.40})
+        CAP.update({"es": 52, "en": 38, "title": 58, "title_en": 34, "words": 5, "chars": 22, "side": 40,
+                    "title_y": 0.24, "title_en_y": 0.40})
+    k = TEXT_SCALES.get(text_size, 1.0)
+    for key in ("es", "en"):
+        CAP[key] = int(round(CAP[key] * k))
+    for key in ("title", "title_en"):  # titles grow less, they are already big
+        CAP[key] = int(round(CAP[key] * (1 + (k - 1) / 2)))
+    # how many characters fit on one caption line at this size (bold font ~0.6 x size per char)
+    usable = W - 2 * CAP["side"]
+    CAP["chars"] = max(12, min(40, int(usable / (CAP["es"] * 0.62))))
+    CAP["words"] = max(3, min(7, CAP["chars"] // 4))
+
+
 SAMPLE_RATE = 24000
 SENTENCE_GAP = 0.35   # seconds of silence after each sentence
 PARAGRAPH_GAP = 0.9   # extra silence at the end of each paragraph
@@ -75,13 +89,37 @@ OPENROUTER_MODELS = _env_models("OPENROUTER_MODEL", [
 OPENROUTER_MODELS = [m for m in OPENROUTER_MODELS if m.endswith(":free")]
 GEMINI_MODELS = _env_models("GEMINI_MODEL", ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"])
 
-VOICES = {
-    "dalia": "es-MX-DaliaNeural",
-    "elvira": "es-ES-ElviraNeural",
-    "paloma": "es-US-PalomaNeural",
-    "salome": "es-CO-SalomeNeural",
-    "elena": "es-AR-ElenaNeural",
+LANGUAGES = {
+    "es": "Spanish (neutral Latin American)", "en": "English", "fr": "French",
+    "pt": "Portuguese (Brazilian)", "de": "German", "it": "Italian",
 }
+# Free Edge neural voices (female), first one per language is the default.
+VOICES = {
+    "dalia": "es-MX-DaliaNeural", "paloma": "es-US-PalomaNeural", "elvira": "es-ES-ElviraNeural",
+    "salome": "es-CO-SalomeNeural", "elena": "es-AR-ElenaNeural",
+    "jenny": "en-US-JennyNeural", "aria": "en-US-AriaNeural", "sonia": "en-GB-SoniaNeural",
+    "ezinne": "en-NG-EzinneNeural", "natasha": "en-AU-NatashaNeural",
+    "denise": "fr-FR-DeniseNeural", "sylvie": "fr-CA-SylvieNeural",
+    "francisca": "pt-BR-FranciscaNeural", "raquel": "pt-PT-RaquelNeural",
+    "katja": "de-DE-KatjaNeural", "elsa": "it-IT-ElsaNeural",
+}
+DEFAULT_VOICE = {"es": "dalia", "en": "jenny", "fr": "denise", "pt": "francisca", "de": "katja", "it": "elsa"}
+LANG = {"main": "es", "sub": "en"}  # set in main()
+
+
+def lang_name(code):
+    return LANGUAGES.get(code, code)
+
+
+def pick_voice(choice, lang):
+    choice = (choice or "").strip()
+    if not choice or choice.lower() == "auto":
+        return VOICES[DEFAULT_VOICE.get(lang, "jenny")]
+    full = VOICES.get(choice.lower(), choice)
+    if not full.lower().startswith(lang + "-"):
+        log(f"Voice '{choice}' does not speak {lang_name(lang)}; using {DEFAULT_VOICE.get(lang)} instead.")
+        return VOICES[DEFAULT_VOICE.get(lang, "jenny")]
+    return full
 
 
 def log(msg):
@@ -217,58 +255,70 @@ def ai_json(prompt, temperature=0.9):
     raise RuntimeError("All script writers failed: " + " | ".join(errors))
 
 
-STYLE = (
-    "Estilo: motivacional, cálido, cercano, en segunda persona (tú), español "
-    "latinoamericano neutro, frases claras de 8 a 22 palabras, ritmo pausado "
-    "para escuchar. Nada de emojis, listas, títulos ni acotaciones. Sin "
-    "promesas médicas ni financieras."
-)
+def style():
+    return (f"Write in {lang_name(LANG['main'])}. Style: motivational, warm, personal, speaking directly to "
+            "the viewer (second person, informal), clear sentences of 8 to 22 words, calm rhythm made for "
+            "listening. No emojis, lists, headings or stage directions. No medical or financial promises.")
+
+
+def sub_rule():
+    if LANG["sub"] and LANG["sub"] != LANG["main"]:
+        return f'"sub" is a natural {lang_name(LANG["sub"])} translation of "text".'
+    return '"sub" must be an empty string.'
 
 
 def make_outline(topic, n_chapters):
-    prompt = f"""Eres guionista de un canal de YouTube motivacional en español.
-Tema del video: "{topic}".
-Crea el plan de un video largo con {n_chapters} capítulos (cada uno de unos {CHAPTER_MINUTES} minutos narrados).
-Devuelve SOLO JSON con esta forma:
-{{"title_es": "título atractivo para YouTube (máx 90 caracteres)",
-  "title_en": "English translation of the title",
-  "description_es": "descripción de YouTube de 3 a 5 frases con 5 hashtags al final",
-  "chapters": [{{"title_es": "...", "idea": "qué cubre este capítulo, en una frase"}}]}}
-Los capítulos deben avanzar como un viaje: del dolor o la duda, a la comprensión, a la acción y a la esperanza. {STYLE}"""
+    prompt = f"""You are the scriptwriter for a motivational YouTube channel. The video is in {lang_name(LANG['main'])}.
+Video topic: "{topic}".
+Plan a long video with {n_chapters} chapters (about {CHAPTER_MINUTES} narrated minutes each).
+Return ONLY JSON in this shape:
+{{"title": "catchy YouTube title in {lang_name(LANG['main'])} (max 90 characters)",
+  "title_sub": "the title translated to {lang_name(LANG['sub'] or LANG['main'])}",
+  "description": "YouTube description in {lang_name(LANG['main'])}, 3 to 5 sentences, 5 hashtags at the end",
+  "chapters": [{{"title": "...", "idea": "what this chapter covers, one sentence"}}]}}
+The chapters should move like a journey: from pain or doubt, to understanding, to action, to hope. {style()}"""
     data = ai_json(prompt)
     chapters = data.get("chapters") or []
     if not chapters:
-        raise RuntimeError("Gemini returned an empty outline")
-    return data
+        raise RuntimeError("The AI returned an empty outline")
+    return {"title_es": data.get("title") or data.get("title_es") or topic,
+            "title_en": data.get("title_sub") or data.get("title_en") or "",
+            "description_es": data.get("description") or data.get("description_es") or "",
+            "chapters": [{"title_es": c.get("title") or c.get("title_es") or f"Chapter {i + 1}",
+                          "idea": c.get("idea", "")} for i, c in enumerate(chapters)]}
 
 
 def make_chapter(topic, outline, index, total, done_titles, words):
     ch = outline["chapters"][index] if index < len(outline["chapters"]) else None
     if ch:
-        focus = f'Capítulo {index + 1} de {total}: "{ch["title_es"]}" — {ch.get("idea", "")}'
+        focus = f'chapter {index + 1} of {total}: "{ch["title_es"]}" - {ch.get("idea", "")}'
     else:
-        focus = (f"Capítulo extra {index + 1}: una reflexión nueva sobre el tema, "
-                 f"distinta de los capítulos ya escritos.")
+        focus = f"bonus chapter {index + 1}: a fresh reflection on the topic, different from the chapters already written."
     is_first = index == 0
     is_last = index >= total - 1
-    prompt = f"""Eres guionista de un canal de YouTube motivacional en español.
-Tema del video: "{topic}". Título: "{outline.get('title_es', topic)}".
-Capítulos ya escritos: {json.dumps(done_titles, ensure_ascii=False)}.
-Escribe ahora el {focus}
-Longitud: unas {words} palabras en español, repartidas en 5 a 7 párrafos de 4 a 7 frases.
-{"Empieza con un gancho fuerte en la primera frase que haga quedarse al espectador." if is_first else "Continúa de forma natural, sin saludar otra vez y sin repetir ideas anteriores."}
-{"Termina con un cierre poderoso, una bendición o deseo de esperanza e invita a suscribirse y escribir AMÉN o SÍ PUEDO en los comentarios." if is_last else "No te despidas todavía."}
-{STYLE}
-Para cada párrafo da también "search": 2 a 4 palabras EN INGLÉS describiendo una toma de video de stock que encaje (paisajes, personas, naturaleza, ciudad, luz; nada de texto ni logos), por ejemplo "sunrise over mountains", "woman walking on beach", "rain on window".
-Devuelve SOLO JSON:
-{{"paragraphs": [{{"search": "...", "sentences": [{{"es": "frase en español", "en": "natural English translation"}}]}}]}}"""
+    prompt = f"""You are the scriptwriter for a motivational YouTube channel. The narration is in {lang_name(LANG['main'])}.
+Video topic: "{topic}". Title: "{outline.get('title_es', topic)}".
+Chapters already written: {json.dumps(done_titles, ensure_ascii=False)}.
+Now write {focus}
+Length: about {words} words of narration, in 5 to 7 paragraphs of 4 to 7 sentences. Do not write more than that.
+{"Open with a strong hook in the first sentence that makes the viewer stay." if is_first else "Continue naturally: do not greet again and do not repeat earlier ideas."}
+{"End with a powerful close, a blessing or wish of hope, and invite viewers to subscribe and to write AMEN or I CAN (in the narration language) in the comments." if is_last else "Do not say goodbye yet."}
+{style()}
+For each paragraph also give "search": 2 to 4 ENGLISH words describing a matching stock video shot (landscapes, people, nature, city, light; no text or logos), e.g. "sunrise over mountains", "woman walking on beach", "rain on window".
+{sub_rule()}
+Return ONLY JSON:
+{{"paragraphs": [{{"search": "...", "sentences": [{{"text": "sentence in {lang_name(LANG['main'])}", "sub": "..."}}]}}]}}"""
     data = ai_json(prompt)
     paras = []
     for p in data.get("paragraphs", []):
-        sents = [s for s in p.get("sentences", []) if s.get("es", "").strip()]
+        sents = []
+        for x in p.get("sentences", []):
+            text = (x.get("text") or x.get("es") or "").strip()
+            sub = (x.get("sub") or x.get("en") or "").strip()
+            if text:
+                sents.append({"es": text, "en": sub if LANG["sub"] and LANG["sub"] != LANG["main"] else ""})
         if sents:
-            paras.append({"search": (p.get("search") or "inspiring nature").strip(),
-                          "sentences": [{"es": s["es"].strip(), "en": (s.get("en") or "").strip()} for s in sents]})
+            paras.append({"search": (p.get("search") or "inspiring nature").strip(), "sentences": sents})
     if not paras:
         raise RuntimeError(f"The AI returned no paragraphs for chapter {index + 1}")
     return trim_to_words(paras, words)
@@ -703,7 +753,7 @@ def caption_cues(lines):
 
 def write_ass(path, cues, english, font, channel, title=None, scene_end=None):
     # Captions sit ~70% down; English line ends at 75% (bottom 25% clear).
-    es_margin = int(H * 0.25) + (46 if english else 0)
+    es_margin = int(H * 0.25) + (int(CAP["en"] * 1.3) + 6 if english else 0)
     en_margin = int(H * 0.25)
     head = f"""[Script Info]
 ScriptType: v4.00+
@@ -730,15 +780,28 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if title:
         es_t, en_t = title
         usable = W - 2 * (CAP["side"] + 20)
-        es_lines = max(1, math.ceil(len(es_t) * CAP["title"] * 0.56 / usable))
-        en_lines = max(1, math.ceil(len(en_t or "") * CAP["title_en"] * 0.52 / usable))
-        es_y = int(H * CAP["title_y"])
-        en_y = es_y + int(es_lines * CAP["title"] * 1.2 / 2 + en_lines * CAP["title_en"] * 1.2 / 2 + 24)
+        has_en = bool(english and en_t and en_t.strip().lower() != es_t.strip().lower())
+        fs_es, fs_en = CAP["title"], CAP["title_en"]
+        cap_top = H - es_margin - CAP["es"] * 1.25 - 20   # where the captions start
+        bottom = min(H * 0.58, cap_top)
+        area = bottom - H * 0.08
+        # shrink the title until the whole block fits between 8% and 58% of the height
+        for _ in range(30):
+            es_lines = max(1, math.ceil(len(es_t) * fs_es * 0.56 / usable))
+            en_lines = max(1, math.ceil(len(en_t or "") * fs_en * 0.52 / usable))
+            es_h = es_lines * fs_es * 1.2
+            en_h = (en_lines * fs_en * 1.2 + 24) if has_en else 0
+            if es_h + en_h <= area or fs_es < 22:
+                break
+            fs_es, fs_en = int(fs_es * 0.93), int(fs_en * 0.93)
+        top = max(H * 0.08, min(H * CAP["title_y"] - es_h / 2, bottom - es_h - en_h))
+        es_y = int(top + es_h / 2)
+        en_y = int(top + es_h + 24 + (en_h - 24) / 2)
         ev.append(f"Dialogue: 3,{ass_time(0.2)},{ass_time(5.0)},TITLE,,0,0,0,,"
-                  f"{{\\fad(600,500)\\pos({W // 2},{es_y})}}{ass_text(es_t)}")
-        if english and en_t and en_t.strip().lower() != es_t.strip().lower():
+                  f"{{\\fad(600,500)\\fs{fs_es}\\pos({W // 2},{es_y})}}{ass_text(es_t)}")
+        if has_en:
             ev.append(f"Dialogue: 3,{ass_time(0.6)},{ass_time(5.0)},TITLEEN,,0,0,0,,"
-                      f"{{\\fad(600,500)\\pos({W // 2},{en_y})}}{ass_text(en_t)}")
+                      f"{{\\fad(600,500)\\fs{fs_en}\\pos({W // 2},{en_y})}}{ass_text(en_t)}")
     for c in cues:
         ev.append(f"Dialogue: 1,{ass_time(c['start'])},{ass_time(c['end'])},ES,,0,0,0,,"
                   f"{{\\fad(120,80)}}{ass_text(c['es'])}")
@@ -838,9 +901,12 @@ def main():
     ap = argparse.ArgumentParser(description="Make a long Spanish motivational video in the cloud.")
     ap.add_argument("--topic", required=True)
     ap.add_argument("--minutes", type=float, default=60)
-    ap.add_argument("--voice", default="dalia", help="dalia, elvira, paloma, salome, elena or a full Edge voice name")
+    ap.add_argument("--language", default="es", help="narration language: " + ", ".join(LANGUAGES))
+    ap.add_argument("--voice", default="auto", help="auto, a short name (" + ", ".join(VOICES) + ") or a full Edge voice name")
     ap.add_argument("--rate", default="-6%", help="speaking speed, e.g. -6%% (calmer) or +0%%")
-    ap.add_argument("--english", default="true", help="burn English subtitles under the Spanish (true/false)")
+    ap.add_argument("--subtitles", default="en", help="second subtitle line language code, or 'none'")
+    ap.add_argument("--english", default=None, help=argparse.SUPPRESS)  # old name: true/false
+    ap.add_argument("--text-size", default="normal", choices=list(TEXT_SCALES))
     ap.add_argument("--backgrounds", default="stock", choices=["stock", "own", "mix"],
                     help="stock footage, your own clips (Drive folder), or a mix of both")
     ap.add_argument("--clips-folder", default="", help="link to a Google Drive folder shared as 'anyone with the link'")
@@ -855,9 +921,15 @@ def main():
                     help="no internet: canned script, tone audio, gradient backgrounds")
     args = ap.parse_args()
 
-    set_format(args.format == "vertical")
-    english = str(args.english).lower() in ("1", "true", "yes", "y", "si", "sí")
-    voice = VOICES.get(args.voice.lower(), args.voice)
+    set_format(args.format == "vertical", args.text_size)
+    LANG["main"] = args.language.lower().strip() or "es"
+    sub = args.subtitles.lower().strip()
+    if args.english is not None and str(args.english).lower() in ("0", "false", "no", "n"):
+        sub = "none"
+    LANG["sub"] = "" if sub in ("", "none", "off", LANG["main"]) else sub
+    english = bool(LANG["sub"])
+    voice = pick_voice(args.voice, LANG["main"])
+    log(f"Language: {lang_name(LANG['main'])}, subtitles: {lang_name(LANG['sub']) if LANG['sub'] else 'none'}, voice: {voice}")
     target = max(0.5, min(args.minutes, 180)) * 60
     out, work = Path(args.out), Path(args.work)
     out.mkdir(parents=True, exist_ok=True)
@@ -956,10 +1028,11 @@ def main():
     for p in scene_files:
         p.unlink(missing_ok=True)
 
-    write_srt(out / "subtitles_es.srt", all_cues, "es")
-    write_srt(out / "subtitles_en.srt", all_cues, "en")
+    write_srt(out / f"subtitles_{LANG['main']}.srt", all_cues, "es")
+    if LANG["sub"]:
+        write_srt(out / f"subtitles_{LANG['sub']}.srt", all_cues, "en")
     (out / "youtube.txt").write_text(
-        f"TITLE (ES): {outline.get('title_es', '')}\nTITLE (EN): {outline.get('title_en', '')}\n\n"
+        f"TITLE: {outline.get('title_es', '')}\nTITLE ({LANG['sub'] or '-'}): {outline.get('title_en', '')}\n\n"
         f"DESCRIPTION:\n{outline.get('description_es', '')}\n", encoding="utf-8")
     size_mb = final.stat().st_size / 1e6
     log(f"Done: {final} - {elapsed / 60:.1f} min, {size_mb:.0f} MB")
