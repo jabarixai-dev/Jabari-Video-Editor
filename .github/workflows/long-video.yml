@@ -1,5 +1,5 @@
 name: Make long video
-run-name: "${{ inputs.topic }} (${{ inputs.minutes }} min)"
+run-name: "${{ inputs.topic }} (${{ inputs.minutes }} min${{ inputs.format == 'vertical' && ', vertical' || '' }})"
 
 on:
   workflow_dispatch:
@@ -9,10 +9,16 @@ on:
         required: true
         type: string
       minutes:
-        description: "Length in minutes (2 for a test, up to 120)"
+        description: "Length in minutes (1 to 120)"
         required: true
         default: "60"
         type: string
+      format:
+        description: "Format"
+        required: true
+        default: horizontal
+        type: choice
+        options: [horizontal, vertical]
       voice:
         description: "Female Spanish voice"
         required: true
@@ -77,12 +83,13 @@ jobs:
           ENGLISH: ${{ inputs.english_subtitles }}
           CHANNEL: ${{ inputs.channel_name }}
           BACKGROUNDS: ${{ inputs.backgrounds || 'stock' }}
+          FORMAT: ${{ inputs.format || 'horizontal' }}
           CLIPS_FOLDER: ${{ inputs.clips_folder }}
           GDRIVE_API_KEY: ${{ secrets.GDRIVE_API_KEY }}
         run: |
           python factory/make_video.py --topic "$TOPIC" --minutes "$MINUTES" \
             --voice "$VOICE" --english "$ENGLISH" --channel "$CHANNEL" \
-            --backgrounds "$BACKGROUNDS" --clips-folder "$CLIPS_FOLDER" \
+            --backgrounds "$BACKGROUNDS" --clips-folder "$CLIPS_FOLDER" --format "$FORMAT" \
             --out out --work "$RUNNER_TEMP/work"
 
       - name: Publish the link
@@ -121,7 +128,7 @@ jobs:
             echo "Google Drive not set up yet, skipping (see README)." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          NAME=$(python -c "import json,re;d=json.load(open('out/summary.json'));print(re.sub(r'[^\w\s-]','',d['title_es'])[:80].strip()+' - '+str(d['minutes'])+' min.mp4')")
+          NAME=$(python -c "import json,re;d=json.load(open('out/summary.json'));print(re.sub(r'[^\w\s-]','',d['title_es'])[:80].strip()+' - '+str(d['minutes'])+' min'+(' vertical' if d.get('format')=='vertical' else '')+'.mp4')")
           python factory/upload_drive.py out/video.mp4 --name "$NAME" --link-file drive_link.txt
           { cat out/youtube.txt; echo ""; echo "DRIVE: $(cat drive_link.txt)"; } > notes.txt
           gh release edit "$TAG" --notes-file notes.txt

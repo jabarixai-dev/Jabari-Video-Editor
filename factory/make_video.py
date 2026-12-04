@@ -42,6 +42,19 @@ import wave
 from pathlib import Path
 
 W, H, FPS = 1280, 720, 30
+VERTICAL = False
+CAP = {"es": 50, "en": 30, "title": 64, "title_en": 34, "words": 7, "chars": 44, "side": 60,
+       "title_y": 0.30, "title_en_y": 0.42}
+
+
+def set_format(vertical):
+    """Switch between 16:9 (1280x720) and 9:16 (720x1280)."""
+    global W, H, VERTICAL
+    VERTICAL = vertical
+    if vertical:
+        W, H = 720, 1280
+        CAP.update({"es": 50, "en": 30, "title": 56, "title_en": 32, "words": 5, "chars": 22, "side": 40,
+                    "title_y": 0.26, "title_en_y": 0.40})
 SAMPLE_RATE = 24000
 SENTENCE_GAP = 0.35   # seconds of silence after each sentence
 PARAGRAPH_GAP = 0.9   # extra silence at the end of each paragraph
@@ -397,26 +410,29 @@ class StockFootage:
             for v in (r.json().get("hits", []) if r else []):
                 files = v.get("videos", {})
                 pick = None
-                for size in ("small", "medium", "tiny"):
+                for size in (("medium", "large", "small") if VERTICAL else ("small", "medium", "tiny")):
                     f = files.get(size) or {}
-                    if f.get("url") and (f.get("width") or 0) >= 1200:
+                    if f.get("url") and min(f.get("width") or 0, f.get("height") or 0) >= (1000 if VERTICAL else 700):
                         pick = f["url"]
                         break
                 pick = pick or (files.get("medium") or {}).get("url")
                 if pick:
-                    items.append({"id": f"pb{v['id']}", "duration": v.get("duration") or 0, "link": pick})
+                    m = (files.get("medium") or files.get("small") or {})
+                    portrait = (m.get("height") or 0) > (m.get("width") or 0)
+                    items.append({"id": f"pb{v['id']}", "duration": v.get("duration") or 0, "link": pick,
+                                  "fit": portrait == VERTICAL})
         else:
             r = self._get(name, "https://api.pexels.com/videos/search", headers={"Authorization": key},
-                          params={"query": query, "orientation": "landscape", "size": "medium",
+                          params={"query": query, "orientation": "portrait" if VERTICAL else "landscape", "size": "medium",
                                   "per_page": 40, "page": page})
             for v in (r.json().get("videos", []) if r else []):
                 files = [f for f in v.get("video_files", []) if f.get("width") and f.get("link")
                          and f.get("file_type", "").endswith("mp4")]
                 if not files:
                     continue
-                good = [f for f in files if 1200 <= f["width"] <= 1920]
-                pick = min(good or files, key=lambda f: abs(f["width"] - 1280))["link"]
-                items.append({"id": f"px{v['id']}", "duration": v.get("duration") or 0, "link": pick})
+                good = [f for f in files if 1200 <= max(f["width"], f.get("height") or 0) <= 1920]
+                pick = min(good or files, key=lambda f: abs(max(f["width"], f.get("height") or 0) - 1280))["link"]
+                items.append({"id": f"px{v['id']}", "duration": v.get("duration") or 0, "link": pick, "fit": True})
         self.search_cache[k] = items
         return items
 
@@ -431,6 +447,7 @@ class StockFootage:
                 for name, key in self.sources:
                     items += self._search(name, key, q, page)
                 random.shuffle(items)
+                items.sort(key=lambda v: not v.get("fit", True))  # matching orientation first
                 for v in items:
                     if total >= seconds:
                         return plan
@@ -613,7 +630,9 @@ def ass_text(s):
     return s.replace("\\", "/").replace("{", "(").replace("}", ")").replace("\n", " ")
 
 
-def chunk_words(text, max_words=7, max_chars=44):
+def chunk_words(text, max_words=None, max_chars=None):
+    max_words = max_words or CAP["words"]
+    max_chars = max_chars or CAP["chars"]
     words = text.split()
     chunks, cur = [], []
     for w in words:
@@ -673,10 +692,10 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: ES,{font},50,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,1,3.4,1.5,2,60,60,{es_margin},1
-Style: EN,{font},30,&H0080E6FF,&H0080E6FF,&H00000000,&H96000000,0,0,0,0,100,100,0,0,1,2.4,1,2,80,80,{en_margin},1
-Style: TITLE,{font},64,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,1,4,2,5,80,80,0,1
-Style: TITLEEN,{font},34,&H0080E6FF,&H0080E6FF,&H00000000,&H96000000,0,0,0,0,100,100,0,0,1,2.5,1,5,80,80,0,1
+Style: ES,{font},{CAP["es"]},&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,1,3.4,1.5,2,{CAP["side"]},{CAP["side"]},{es_margin},1
+Style: EN,{font},{CAP["en"]},&H0080E6FF,&H0080E6FF,&H00000000,&H96000000,0,0,0,0,100,100,0,0,1,2.4,1,2,{CAP["side"] + 20},{CAP["side"] + 20},{en_margin},1
+Style: TITLE,{font},{CAP["title"]},&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,1,4,2,5,{CAP["side"] + 20},{CAP["side"] + 20},0,1
+Style: TITLEEN,{font},{CAP["title_en"]},&H0080E6FF,&H0080E6FF,&H00000000,&H96000000,0,0,0,0,100,100,0,0,1,2.5,1,5,80,80,0,1
 Style: BRAND,{font},24,&H50FFFFFF,&H50FFFFFF,&H64000000,&H00000000,-1,0,0,0,100,100,1,0,1,1.5,0,7,36,36,28,1
 
 [Events]
@@ -688,11 +707,16 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         ev.append(f"Dialogue: 2,{ass_time(0)},{ass_time(end_all + 5)},BRAND,,0,0,0,,{ass_text(channel)}")
     if title:
         es_t, en_t = title
+        usable = W - 2 * (CAP["side"] + 20)
+        es_lines = max(1, math.ceil(len(es_t) * CAP["title"] * 0.56 / usable))
+        en_lines = max(1, math.ceil(len(en_t or "") * CAP["title_en"] * 0.52 / usable))
+        es_y = int(H * CAP["title_y"])
+        en_y = es_y + int(es_lines * CAP["title"] * 1.2 / 2 + en_lines * CAP["title_en"] * 1.2 / 2 + 24)
         ev.append(f"Dialogue: 3,{ass_time(0.2)},{ass_time(5.0)},TITLE,,0,0,0,,"
-                  f"{{\\fad(600,500)\\pos({W // 2},{int(H * 0.30)})}}{ass_text(es_t)}")
+                  f"{{\\fad(600,500)\\pos({W // 2},{es_y})}}{ass_text(es_t)}")
         if english and en_t and en_t.strip().lower() != es_t.strip().lower():
             ev.append(f"Dialogue: 3,{ass_time(0.6)},{ass_time(5.0)},TITLEEN,,0,0,0,,"
-                      f"{{\\fad(600,500)\\pos({W // 2},{int(H * 0.42)})}}{ass_text(en_t)}")
+                      f"{{\\fad(600,500)\\pos({W // 2},{en_y})}}{ass_text(en_t)}")
     for c in cues:
         ev.append(f"Dialogue: 1,{ass_time(c['start'])},{ass_time(c['end'])},ES,,0,0,0,,"
                   f"{{\\fad(120,80)}}{ass_text(c['es'])}")
@@ -800,6 +824,8 @@ def main():
     ap.add_argument("--clips-folder", default="", help="link to a Google Drive folder shared as 'anyone with the link'")
     ap.add_argument("--clips-dir", default="", help="local folder of your own clips (testing)")
     ap.add_argument("--channel", default="", help="channel name shown small in the top-left corner")
+    ap.add_argument("--format", default="horizontal", choices=["horizontal", "vertical"],
+                    help="horizontal 16:9 (YouTube) or vertical 9:16 (Shorts, TikTok, Reels)")
     ap.add_argument("--font", default="Montserrat")
     ap.add_argument("--out", default="out")
     ap.add_argument("--work", default="work")
@@ -807,6 +833,7 @@ def main():
                     help="no internet: canned script, tone audio, gradient backgrounds")
     args = ap.parse_args()
 
+    set_format(args.format == "vertical")
     english = str(args.english).lower() in ("1", "true", "yes", "y", "si", "sí")
     voice = VOICES.get(args.voice.lower(), args.voice)
     target = max(0.5, min(args.minutes, 180)) * 60
@@ -915,6 +942,7 @@ def main():
     size_mb = final.stat().st_size / 1e6
     log(f"Done: {final} - {elapsed / 60:.1f} min, {size_mb:.0f} MB")
     summary = {"title_es": outline.get("title_es"), "title_en": outline.get("title_en"),
+               "format": args.format,
                "minutes": round(elapsed / 60, 1), "size_mb": round(size_mb)}
     (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
 

@@ -60,3 +60,6 @@ The editor app has a **Long video (cloud)** tab: type a topic and minutes, tap S
 
 ### Your own clips instead of stock footage
 Choose **Backgrounds: own** (only your clips) or **mix** (alternates your clips and stock footage). Put your videos/photos in a Google Drive folder shared as "Anyone with the link" and paste the folder link. One-time: in the same Google Cloud project, APIs & Services → Credentials → Create credentials → **API key** (restrict it to Google Drive API) → save it as repo secret `GDRIVE_API_KEY`. The cloud downloads your clips from Drive itself, so your phone uses no data for this.
+
+### Vertical videos
+Pick **Format: vertical** for 9:16 videos (720x1280) for Shorts, TikTok and Reels. Captions are resized for the narrow frame, stock footage prefers upright clips, and the Drive file name ends in "vertical". YouTube Shorts must be 3 minutes or less.

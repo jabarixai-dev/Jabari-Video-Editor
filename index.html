@@ -211,8 +211,14 @@
           <input id="fxTopic" type="text" maxlength="200" placeholder="Superar la ansiedad y confiar en Dios">
         </label>
         <div class="two">
-          <label for="fxMinutes">Minutes (2 to 120)
-            <input id="fxMinutes" type="number" min="2" max="120" step="1" value="60">
+          <label for="fxFormat">Format
+            <select id="fxFormat">
+              <option value="horizontal">Horizontal 16:9 (YouTube)</option>
+              <option value="vertical">Vertical 9:16 (Shorts, TikTok, Reels)</option>
+            </select>
+          </label>
+          <label for="fxMinutes">Minutes (1 to 120)
+            <input id="fxMinutes" type="number" min="1" max="120" step="1" value="60">
           </label>
           <label for="fxVoice">Voice
             <select id="fxVoice">
@@ -235,7 +241,7 @@
           <label for="fxFolder">Google Drive folder link with your clips
             <input id="fxFolder" type="text" inputmode="url" spellcheck="false" placeholder="https://drive.google.com/drive/folders/...">
           </label>
-          <p class="hint">Put your videos and photos in one Drive folder, tap Share, set General access to <b>Anyone with the link</b>, copy the link and paste it here. Landscape clips look best; vertical ones get cropped. Each clip is reused and starts at a different point.</p>
+          <p class="hint">Put your videos and photos in one Drive folder, tap Share, set General access to <b>Anyone with the link</b>, copy the link and paste it here. Use clips shaped like your chosen format (landscape for horizontal, upright for vertical); others get cropped. Each clip is reused and starts at a different point.</p>
         </div>
         <label for="fxChannel">Channel name in the corner (optional)
           <input id="fxChannel" type="text" maxlength="60">
@@ -1907,18 +1913,18 @@
     var topic = $('fxTopic').value.trim();
     var mins = Math.round(Number($('fxMinutes').value) || 0);
     if (!topic) { msg('Type a topic first.', 'warn'); $('fxTopic').focus(); return; }
-    if (mins < 2 || mins > 120) { msg('Minutes must be between 2 and 120.', 'warn'); $('fxMinutes').focus(); return; }
+    if (mins < 1 || mins > 120) { msg('Minutes must be between 1 and 120.', 'warn'); $('fxMinutes').focus(); return; }
     if ($('fxBg').value !== 'stock' && !/drive\.google\.com\/.*folders\//.test($('fxFolder').value)) {
       msg('Paste your Google Drive folder link first.', 'warn'); $('fxFolder').focus(); return;
     }
-    lsSet('jve-fx-bg', $('fxBg').value); lsSet('jve-fx-folder', $('fxFolder').value.trim());
+    lsSet('jve-fx-bg', $('fxBg').value); lsSet('jve-fx-format', $('fxFormat').value); lsSet('jve-fx-folder', $('fxFolder').value.trim());
     $('fxStart').disabled = true;
     msg('Starting...');
     gh('/actions/workflows/long-video.yml/dispatches', { method: 'POST', body: {
       ref: 'main',
       inputs: { topic: topic, minutes: String(mins), voice: $('fxVoice').value,
                 english_subtitles: $('fxEnglish').checked ? 'true' : 'false', channel_name: $('fxChannel').value.trim(),
-                backgrounds: $('fxBg').value, clips_folder: $('fxBg').value === 'stock' ? '' : $('fxFolder').value.trim() }
+                backgrounds: $('fxBg').value, format: $('fxFormat').value, clips_folder: $('fxBg').value === 'stock' ? '' : $('fxFolder').value.trim() }
     }}).then(function () {
       msg('Started. It shows in "Your videos" below in a few seconds.', 'good');
       lsSet('jve-fx-channel', $('fxChannel').value.trim());
@@ -1929,6 +1935,8 @@
   });
   $('fxChannel').value = lsGet('jve-fx-channel') || '';
   $('fxBg').value = lsGet('jve-fx-bg') || 'stock';
+  $('fxFormat').value = lsGet('jve-fx-format') || 'horizontal';
+  $('fxFormat').addEventListener('change', function () { if ($('fxFormat').value === 'vertical' && Number($('fxMinutes').value) > 3) $('fxMinutes').value = 1; });
   $('fxFolder').value = lsGet('jve-fx-folder') || '';
   function bgUI() { $('fxOwnBox').hidden = $('fxBg').value === 'stock'; }
   $('fxBg').addEventListener('change', bgUI); bgUI();
