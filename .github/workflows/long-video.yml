@@ -1,4 +1,5 @@
 name: Make long video
+run-name: "${{ inputs.topic }} (${{ inputs.minutes }} min)"
 
 on:
   workflow_dispatch:
@@ -74,6 +75,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="video-$(date -u +%Y%m%d-%H%M)-${{ github.run_number }}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
           TITLE=$(python -c "import json;print(json.load(open('out/summary.json'))['title_es'])")
           MIN=$(python -c "import json;print(json.load(open('out/summary.json'))['minutes'])")
           gh release create "$TAG" out/video.mp4 out/subtitles_es.srt out/subtitles_en.srt out/youtube.txt \
@@ -95,6 +97,7 @@ jobs:
 
       - name: Upload to Google Drive
         env:
+          GH_TOKEN: ${{ github.token }}
           GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
           GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
           GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
@@ -105,6 +108,8 @@ jobs:
           fi
           NAME=$(python -c "import json,re;d=json.load(open('out/summary.json'));print(re.sub(r'[^\w\s-]','',d['title_es'])[:80].strip()+' - '+str(d['minutes'])+' min.mp4')")
           python factory/upload_drive.py out/video.mp4 --name "$NAME" --link-file drive_link.txt
+          { cat out/youtube.txt; echo ""; echo "DRIVE: $(cat drive_link.txt)"; } > notes.txt
+          gh release edit "$TAG" --notes-file notes.txt
           {
             echo ""
             echo "## Google Drive link (paste this into your playout service)"

@@ -10,7 +10,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   send:
@@ -35,17 +35,22 @@ jobs:
               --jq '[.[] | select(.tag_name | startswith("video-"))][0].tag_name')
           fi
           echo "Using release $TAG"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
           gh release download "$TAG" -R "${{ github.repository }}" -p video.mp4 -D in
           NAME=$(gh api "repos/${{ github.repository }}/releases/tags/$TAG" --jq '.name' | tr -cd '[:alnum:] ()._-')
           echo "VIDEO_NAME=$NAME.mp4" >> "$GITHUB_ENV"
 
       - name: Upload to Google Drive
         env:
+          GH_TOKEN: ${{ github.token }}
           GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
           GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
           GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
         run: |
           python factory/upload_drive.py in/video.mp4 --name "$VIDEO_NAME" --link-file drive_link.txt
+          gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body | grep -v '^DRIVE: ' > notes.txt || true
+          { echo ""; echo "DRIVE: $(cat drive_link.txt)"; } >> notes.txt
+          gh release edit "$TAG" -R "${{ github.repository }}" --notes-file notes.txt
           {
             echo "## Google Drive link (paste this into your playout service)"
             echo '```'

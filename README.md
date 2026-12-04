@@ -54,3 +54,6 @@ The factory uploads each video to a "Jabari Long Videos" folder in your Drive, s
 5. Add repo secrets `GDRIVE_CLIENT_ID`, `GDRIVE_CLIENT_SECRET`, `GDRIVE_REFRESH_TOKEN`.
 
 To send an existing video: Actions → **Send video to Drive** → Run (empty box = newest video). The `drive.file` permission only lets the factory see files it created, not the rest of your Drive.
+
+### Long video tab in the app
+The editor app has a **Long video (cloud)** tab: type a topic and minutes, tap Start, and later tap **Copy link** to get the Google Drive link. It needs a one-time fine-grained GitHub token (this repo only, Actions: Read and write), which is stored only in that phone's browser.

@@ -149,6 +149,28 @@
   .trow span { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .trow button { min-height: 36px; padding: 6px 10px; font-size: 13px; }
   .trow input { min-height: 36px; padding: 6px 8px; }
+  .tabs { display: flex; gap: 6px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; width: fit-content; max-width: 100%; }
+  .tabs button { border: 0; background: none; min-height: 40px; padding: 8px 16px; border-radius: 9px; color: var(--muted); }
+  .tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+  .fx { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @media (min-width: 920px) { .fx { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .fx input[type="text"], .fx input[type="password"] { width: 100%; background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 44px; }
+  .fx ol { margin: 0; padding-left: 20px; font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
+  .fx code { font-size: 12px; background: var(--field); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+  .fxmsg { margin: 0; font-size: 14px; min-height: 1.4em; }
+  .fxmsg.warn { color: var(--warn); }
+  .fxmsg.good { color: var(--good); }
+  .runs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .run { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--field); display: grid; gap: 8px; min-width: 0; }
+  .run .t { font-weight: 600; overflow-wrap: anywhere; }
+  .run .s { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--line); margin-right: 6px; }
+  .pill.ok { color: var(--good); border-color: currentColor; }
+  .pill.bad { color: var(--warn); border-color: currentColor; }
+  .pill.go { color: var(--focus); border-color: currentColor; }
+  .linkbox { display: flex; gap: 8px; align-items: center; min-width: 0; }
+  .linkbox input { flex: 1; min-width: 0; font-size: 13px; }
+  .linkbox button { flex: none; min-height: 40px; padding: 8px 12px; }
   @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 </style>
 
@@ -158,7 +180,72 @@
     <p>Paste your Spanish script, add your voiceover and get a finished video with English subtitles. Everything runs in this page, so it costs nothing and nothing is uploaded.</p>
   </header>
 
-  <div class="grid">
+  <nav class="tabs" role="tablist" aria-label="Mode">
+    <button type="button" role="tab" id="tabShort" aria-selected="true" aria-controls="editorView">Editor</button>
+    <button type="button" role="tab" id="tabLong" aria-selected="false" aria-controls="factoryView">Long video (cloud)</button>
+  </nav>
+
+  <section id="factoryView" class="fx" hidden aria-label="Long video factory">
+    <div class="panel">
+      <section class="step" id="fxSetup">
+        <h2><span class="badge">1</span>Connect GitHub (one time)</h2>
+        <p class="hint">The long videos are made in your GitHub repo's free cloud. This page needs a token to press Run for you. It stays only in this browser on this phone.</p>
+        <ol>
+          <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub: new fine-grained token</a>.</li>
+          <li>Name it <code>video editor</code>, set Expiration to the longest allowed.</li>
+          <li>Repository access: Only select repositories, choose <code>Jabari-Video-Editor</code>.</li>
+          <li>Permissions: <b>Actions</b> = Read and write. (Metadata read-only is added automatically.)</li>
+          <li>Generate token, copy it and paste it below.</li>
+        </ol>
+        <label for="fxToken">GitHub token
+          <input id="fxToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_...">
+        </label>
+        <div class="actions">
+          <button id="fxSaveToken" type="button" class="primary">Connect</button>
+        </div>
+      </section>
+
+      <section class="step" id="fxMake" hidden>
+        <h2><span class="badge">2</span>Make a long video</h2>
+        <label for="fxTopic">Topic (Spanish or English)
+          <input id="fxTopic" type="text" maxlength="200" placeholder="Superar la ansiedad y confiar en Dios">
+        </label>
+        <div class="two">
+          <label for="fxMinutes">Minutes (2 to 120)
+            <input id="fxMinutes" type="number" min="2" max="120" step="1" value="60">
+          </label>
+          <label for="fxVoice">Voice
+            <select id="fxVoice">
+              <option value="dalia">Dalia (Mexico)</option>
+              <option value="paloma">Paloma (US Spanish)</option>
+              <option value="elvira">Elvira (Spain)</option>
+              <option value="salome">Salomé (Colombia)</option>
+              <option value="elena">Elena (Argentina)</option>
+            </select>
+          </label>
+        </div>
+        <label for="fxChannel">Channel name in the corner (optional)
+          <input id="fxChannel" type="text" maxlength="60">
+        </label>
+        <label class="check"><input id="fxEnglish" type="checkbox" checked> English subtitles under the Spanish</label>
+        <div class="actions">
+          <button id="fxStart" type="button" class="primary">Start video</button>
+        </div>
+        <p id="fxMsg" class="fxmsg" role="status" aria-live="polite"></p>
+        <p class="hint">About 1 hour of cloud time per hour of video. You can close this page; come back later for the link. Uses almost no data.</p>
+        <button id="fxForget" type="button" class="link">Disconnect GitHub on this phone</button>
+      </section>
+    </div>
+
+    <section class="step" id="fxRunsBox" hidden>
+      <h2><span class="badge">3</span>Your videos</h2>
+      <p class="hint">When a video is ready, copy its Google Drive link and paste it into your playout service. Don't press play on the link here: that would download the video.</p>
+      <ul id="fxRuns" class="runs"></ul>
+      <div class="actions"><button id="fxRefresh" type="button">Refresh</button></div>
+    </section>
+  </section>
+
+  <div class="grid" id="editorView">
     <section class="stage" aria-label="Video preview">
       <div class="screen" id="screen"><canvas id="cv" width="1280" height="720"></canvas></div>
       <div class="meter" aria-hidden="true"><span id="prog"></span></div>
@@ -1734,6 +1821,178 @@
   })();
   applyFormat(); updateAll();
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var REPO = 'jabarixai-dev/Jabari-Video-Editor';
+  var API = 'https://api.github.com/repos/' + REPO;
+  var KEY = 'jve-gh-token';
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  var token = lsGet(KEY) || '';
+  var timer = null;
+
+  // Tabs
+  function showTab(long) {
+    $('tabShort').setAttribute('aria-selected', String(!long));
+    $('tabLong').setAttribute('aria-selected', String(long));
+    $('editorView').hidden = long;
+    $('factoryView').hidden = !long;
+    lsSet('jve-tab', long ? 'long' : 'short');
+    if (long) { refreshUI(); loadRuns(); } else stopTimer();
+  }
+  $('tabShort').addEventListener('click', function () { showTab(false); });
+  $('tabLong').addEventListener('click', function () { showTab(true); });
+
+  function gh(path, opts) {
+    opts = opts || {};
+    var headers = { 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    if (opts.body) headers['Content-Type'] = 'application/json';
+    return fetch(API + path, { method: opts.method || 'GET', headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: 'no-store' })
+      .then(function (r) {
+        if (r.status === 204) return {};
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) { var e = new Error(j.message || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+          return j;
+        });
+      });
+  }
+
+  function msg(text, cls) { var m = $('fxMsg'); m.textContent = text; m.className = 'fxmsg' + (cls ? ' ' + cls : ''); }
+
+  function refreshUI() {
+    $('fxSetup').hidden = !!token;
+    $('fxMake').hidden = !token;
+    $('fxRunsBox').hidden = !token;
+  }
+
+  $('fxSaveToken').addEventListener('click', function () {
+    var t = $('fxToken').value.trim();
+    if (!t) { $('fxToken').focus(); return; }
+    token = t;
+    $('fxSaveToken').disabled = true;
+    gh('/actions/workflows/long-video.yml').then(function () {
+      lsSet(KEY, t); $('fxToken').value = '';
+      refreshUI(); loadRuns(); msg('Connected.', 'good');
+    }).catch(function (e) {
+      token = '';
+      alert('That token did not work (' + e.message + '). Check it has access to Jabari-Video-Editor with Actions: Read and write.');
+    }).then(function () { $('fxSaveToken').disabled = false; });
+  });
+
+  $('fxForget').addEventListener('click', function () {
+    if (!confirm('Remove the GitHub token from this phone?')) return;
+    lsDel(KEY); token = ''; stopTimer(); refreshUI();
+  });
+
+  $('fxStart').addEventListener('click', function () {
+    var topic = $('fxTopic').value.trim();
+    var mins = Math.round(Number($('fxMinutes').value) || 0);
+    if (!topic) { msg('Type a topic first.', 'warn'); $('fxTopic').focus(); return; }
+    if (mins < 2 || mins > 120) { msg('Minutes must be between 2 and 120.', 'warn'); $('fxMinutes').focus(); return; }
+    $('fxStart').disabled = true;
+    msg('Starting...');
+    gh('/actions/workflows/long-video.yml/dispatches', { method: 'POST', body: {
+      ref: 'main',
+      inputs: { topic: topic, minutes: String(mins), voice: $('fxVoice').value,
+                english_subtitles: $('fxEnglish').checked ? 'true' : 'false', channel_name: $('fxChannel').value.trim() }
+    }}).then(function () {
+      msg('Started. It shows in "Your videos" below in a few seconds.', 'good');
+      lsSet('jve-fx-channel', $('fxChannel').value.trim());
+      setTimeout(loadRuns, 6000);
+    }).catch(function (e) {
+      msg('Could not start: ' + e.message + (e.status === 401 || e.status === 403 ? ' (token expired or missing Actions permission?)' : ''), 'warn');
+    }).then(function () { $('fxStart').disabled = false; });
+  });
+  $('fxChannel').value = lsGet('jve-fx-channel') || '';
+  $('fxRefresh').addEventListener('click', function () { loadRuns(); });
+
+  function ago(iso) {
+    var s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+    if (s < 90) return 'just now';
+    if (s < 5400) return Math.round(s / 60) + ' min ago';
+    if (s < 129600) return Math.round(s / 3600) + ' h ago';
+    return Math.round(s / 86400) + ' days ago';
+  }
+  function dur(a, b) {
+    var m = Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60000);
+    return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+  }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  function stopTimer() { if (timer) { clearTimeout(timer); timer = null; } }
+
+  function loadRuns() {
+    if (!token) return;
+    stopTimer();
+    Promise.all([
+      gh('/actions/workflows/long-video.yml/runs?per_page=8'),
+      gh('/releases?per_page=30').catch(function () { return []; })
+    ]).then(function (res) {
+      var runs = res[0].workflow_runs || [];
+      var rels = res[1] || [];
+      var list = $('fxRuns');
+      list.textContent = '';
+      if (!runs.length) { list.appendChild(el('li', 'hint', 'No videos yet. Start one above.')); return; }
+      var busy = false;
+      runs.forEach(function (run) {
+        var li = el('li', 'run');
+        li.appendChild(el('div', 't', run.display_title || 'Long video'));
+        var st = el('div', 's');
+        var pill = el('span', 'pill');
+        if (run.status !== 'completed') {
+          busy = true; pill.classList.add('go'); pill.textContent = run.status === 'queued' ? 'Waiting' : 'Making';
+          st.appendChild(pill);
+          st.appendChild(document.createTextNode('started ' + ago(run.run_started_at || run.created_at) + ', running ' + dur(run.run_started_at || run.created_at, new Date().toISOString())));
+        } else if (run.conclusion === 'success') {
+          pill.classList.add('ok'); pill.textContent = 'Ready'; st.appendChild(pill);
+          st.appendChild(document.createTextNode(ago(run.updated_at) + ', took ' + dur(run.run_started_at || run.created_at, run.updated_at)));
+        } else {
+          pill.classList.add('bad'); pill.textContent = run.conclusion === 'cancelled' ? 'Cancelled' : 'Failed'; st.appendChild(pill);
+          st.appendChild(document.createTextNode(ago(run.updated_at)));
+        }
+        li.appendChild(st);
+
+        if (run.status === 'completed' && run.conclusion === 'success') {
+          var rel = rels.filter(function (r) { return /^video-/.test(r.tag_name) && new RegExp('-' + run.run_number + '$').test(r.tag_name); })[0];
+          var m = rel && /https:\/\/drive\.google\.com\/\S+/.exec(rel.body || '');
+          if (m) {
+            var box = el('div', 'linkbox');
+            var inp = el('input'); inp.type = 'text'; inp.readOnly = true; inp.value = m[0]; inp.setAttribute('aria-label', 'Google Drive link');
+            var btn = el('button', 'primary', 'Copy link'); btn.type = 'button';
+            btn.addEventListener('click', function () {
+              var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy link'; }, 2000); };
+              if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(inp.value).then(done, function () { inp.select(); document.execCommand('copy'); done(); });
+              else { inp.select(); document.execCommand('copy'); done(); }
+            });
+            box.appendChild(inp); box.appendChild(btn); li.appendChild(box);
+          } else {
+            li.appendChild(el('div', 's', rel ? 'No Drive link on this one (made before Drive was set up). Open the run on GitHub to send it.' : 'Finishing up...'));
+          }
+        }
+        if (run.status !== 'completed' || run.conclusion !== 'success') {
+          var a = el('a', 's', 'Details on GitHub'); a.href = run.html_url; a.target = '_blank'; a.rel = 'noopener';
+          li.appendChild(a);
+        }
+        list.appendChild(li);
+      });
+      if (busy && !$('factoryView').hidden) timer = setTimeout(loadRuns, 60000);
+    }).catch(function (e) {
+      $('fxRuns').textContent = '';
+      $('fxRuns').appendChild(el('li', 'hint', 'Could not load videos: ' + e.message));
+    });
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) stopTimer(); else if (!$('factoryView').hidden) loadRuns();
+  });
+
+  if (lsGet('jve-tab') === 'long') showTab(true); else refreshUI();
 })();
 </script>
 </body>
