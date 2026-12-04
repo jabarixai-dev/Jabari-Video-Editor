@@ -18,6 +18,20 @@ from pathlib import Path
 
 import requests
 
+
+def check(r, what):
+    if r.status_code >= 400:
+        msg = r.text[:800]
+        hint = ""
+        if "accessNotConfigured" in msg or "has not been used" in msg or "is disabled" in msg:
+            hint = ("\nFix: enable the Google Drive API in the same Google Cloud project as your OAuth client "
+                    "(APIs & Services > Library > Google Drive API > Enable), wait 2 minutes, run again.")
+        elif "insufficient" in msg.lower() or "scope" in msg.lower():
+            hint = ("\nFix: in the OAuth Playground, Step 1 must be exactly "
+                    "https://www.googleapis.com/auth/drive.file, then make a new refresh token.")
+        sys.exit(f"{what} failed ({r.status_code}): {msg}{hint}")
+    return r
+
 CHUNK = 32 * 1024 * 1024  # multiple of 256 KB
 FOLDER_NAME = "Jabari Long Videos"
 
@@ -40,12 +54,13 @@ def get_folder(token):
     q = f"name='{FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false"
     r = requests.get("https://www.googleapis.com/drive/v3/files", headers=h,
                      params={"q": q, "fields": "files(id)"}, timeout=60)
-    files = r.json().get("files", []) if r.status_code == 200 else []
+    check(r, "Looking for the Drive folder")
+    files = r.json().get("files", [])
     if files:
         return files[0]["id"]
     r = requests.post("https://www.googleapis.com/drive/v3/files", headers=h,
                       json={"name": FOLDER_NAME, "mimeType": "application/vnd.google-apps.folder"}, timeout=60)
-    r.raise_for_status()
+    check(r, "Creating the Drive folder")
     return r.json()["id"]
 
 
@@ -57,7 +72,7 @@ def upload(path, name, token, folder):
                                "X-Upload-Content-Type": "video/mp4",
                                "X-Upload-Content-Length": str(size)},
                       json={"name": name, "parents": [folder], "mimeType": "video/mp4"}, timeout=60)
-    r.raise_for_status()
+    check(r, "Starting the upload")
     session = r.headers["Location"]
     sent = 0
     with open(path, "rb") as fh:
@@ -94,7 +109,7 @@ def share(file_id, token):
     r = requests.post(f"https://www.googleapis.com/drive/v3/files/{file_id}/permissions",
                       headers={"Authorization": f"Bearer {token}"},
                       json={"role": "reader", "type": "anyone"}, timeout=60)
-    r.raise_for_status()
+    check(r, "Sharing the video link")
 
 
 def main():
