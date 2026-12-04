@@ -44,3 +44,13 @@ Actions → **Test voice** → Run workflow. It makes a ~20-second Spanish sampl
 - OpenRouter: never add credits, and set the API key's credit limit to 0. With no balance, paid models cannot run.
 - Groq: stay on the Free plan (no card added). Gemini: don't enable billing on the Google project. Free tiers just stop with "rate limit" errors when used up; they don't charge.
 - Edge voices, Pixabay, Pexels and GitHub Actions on this public repo are free.
+
+### Google Drive setup (for playout services that don't accept GitHub links)
+The factory uploads each video to a "Jabari Long Videos" folder in your Drive, shares it as "anyone with the link", and shows the Drive link on the run page. One-time setup (free):
+1. console.cloud.google.com → create a project → APIs & Services → Library → enable **Google Drive API**.
+2. Google Auth Platform (OAuth consent screen) → Get started → app name, External, your email. Then Audience → **Publish app** (In production), otherwise the login expires after 7 days.
+3. Clients → Create client → **Web application** → Authorized redirect URI: `https://developers.google.com/oauthplayground` → copy the Client ID and Client secret.
+4. developers.google.com/oauthplayground → gear icon → tick "Use your own OAuth credentials" → paste both. In Step 1 type `https://www.googleapis.com/auth/drive.file` → Authorize APIs → sign in (if Google warns the app is unverified: Advanced → continue). Step 2 → Exchange authorization code for tokens → copy the **Refresh token**.
+5. Add repo secrets `GDRIVE_CLIENT_ID`, `GDRIVE_CLIENT_SECRET`, `GDRIVE_REFRESH_TOKEN`.
+
+To send an existing video: Actions → **Send video to Drive** → Run (empty box = newest video). The `drive.file` permission only lets the factory see files it created, not the rest of your Drive.

@@ -1,0 +1,55 @@
+name: Send video to Drive
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag of an existing video (leave empty for the newest)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -q requests
+
+      - name: Get the video from Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          if [ -z "$TAG" ]; then
+            TAG=$(gh api "repos/${{ github.repository }}/releases?per_page=30" \
+              --jq '[.[] | select(.tag_name | startswith("video-"))][0].tag_name')
+          fi
+          echo "Using release $TAG"
+          gh release download "$TAG" -R "${{ github.repository }}" -p video.mp4 -D in
+          NAME=$(gh api "repos/${{ github.repository }}/releases/tags/$TAG" --jq '.name' | tr -cd '[:alnum:] ()._-')
+          echo "VIDEO_NAME=$NAME.mp4" >> "$GITHUB_ENV"
+
+      - name: Upload to Google Drive
+        env:
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+        run: |
+          python factory/upload_drive.py in/video.mp4 --name "$VIDEO_NAME" --link-file drive_link.txt
+          {
+            echo "## Google Drive link (paste this into your playout service)"
+            echo '```'
+            cat drive_link.txt
+            echo ""
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

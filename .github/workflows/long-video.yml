@@ -92,3 +92,24 @@ jobs:
             echo ""
             echo "Subtitles and YouTube title/description: https://github.com/${{ github.repository }}/releases/tag/$TAG"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload to Google Drive
+        env:
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+        run: |
+          if [ -z "$GDRIVE_REFRESH_TOKEN" ]; then
+            echo "Google Drive not set up yet, skipping (see README)." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          NAME=$(python -c "import json,re;d=json.load(open('out/summary.json'));print(re.sub(r'[^\w\s-]','',d['title_es'])[:80].strip()+' - '+str(d['minutes'])+' min.mp4')")
+          python factory/upload_drive.py out/video.mp4 --name "$NAME" --link-file drive_link.txt
+          {
+            echo ""
+            echo "## Google Drive link (paste this into your playout service)"
+            echo '```'
+            cat drive_link.txt
+            echo ""
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
