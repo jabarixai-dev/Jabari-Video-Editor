@@ -53,7 +53,7 @@ def set_format(vertical):
     VERTICAL = vertical
     if vertical:
         W, H = 720, 1280
-        CAP.update({"es": 50, "en": 30, "title": 56, "title_en": 32, "words": 5, "chars": 22, "side": 40,
+        CAP.update({"es": 50, "en": 34, "title": 56, "title_en": 32, "words": 5, "chars": 22, "side": 40,
                     "title_y": 0.26, "title_en_y": 0.40})
 SAMPLE_RATE = 24000
 SENTENCE_GAP = 0.35   # seconds of silence after each sentence
@@ -270,7 +270,29 @@ Devuelve SOLO JSON:
             paras.append({"search": (p.get("search") or "inspiring nature").strip(),
                           "sentences": [{"es": s["es"].strip(), "en": (s.get("en") or "").strip()} for s in sents]})
     if not paras:
-        raise RuntimeError(f"Gemini returned no paragraphs for chapter {index + 1}")
+        raise RuntimeError(f"The AI returned no paragraphs for chapter {index + 1}")
+    return trim_to_words(paras, words)
+
+
+def count_words(paras):
+    return sum(len(x["es"].split()) for p in paras for x in p["sentences"])
+
+
+def trim_to_words(paras, words):
+    """AI models often write too much. Drop middle paragraphs (keeping the
+    opening hook and the closing paragraph), then trim sentences, so the video
+    stays close to the requested length."""
+    limit = words * 1.15
+    while count_words(paras) > limit and len(paras) > 2:
+        paras.pop(-2)
+    if count_words(paras) > limit:
+        first = paras[0]["sentences"]
+        while count_words(paras) > limit and len(first) > 2:
+            first.pop(-1)
+    if count_words(paras) > limit and len(paras) > 1:
+        last = paras[-1]["sentences"]
+        while count_words(paras) > limit and len(last) > 2:
+            last.pop(-2)  # keep the final sentence (closing / call to action)
     return paras
 
 
@@ -644,7 +666,7 @@ def chunk_words(text, max_words=None, max_chars=None):
             chunks.append(cur)
             cur = []
     if cur:
-        if chunks and len(cur) <= 2:
+        if chunks and len(cur) <= 2 and len(" ".join(chunks[-1] + cur)) <= max_chars + 6:
             chunks[-1] += cur
         else:
             chunks.append(cur)
