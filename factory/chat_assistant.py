@@ -147,7 +147,7 @@ def parse_stream(s):
     m = re.search(r"(UC[A-Za-z0-9_-]{22})", s)
     if m:
         return "channel", m.group(1)
-    m = re.search(r"@([A-Za-z0-9._-]+)", s)
+    m = re.search(r"@([\w.·-]+)", s, re.U)
     if m:
         return "handle", m.group(1)
     if s:
@@ -298,6 +298,13 @@ def main():
     me = r.json()["items"][0]
     bot_id, bot_name = me["id"], me["snippet"]["title"]
     log(f"Posting as: {bot_name}")
+    if args.stream.strip().lower() == "check":
+        report = (f"## Chat assistant check\n\nSigned in to YouTube as **{bot_name}** "
+                  f"(introduces itself as \"{short_name(bot_name) or bot_name}\"). Ready for your next stream.\n")
+        print(report)
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8").write(report)
+        return
 
     chat_id, video_id, owner_id, title = find_chat(yt, args.stream, args.wait_minutes)
     same = owner_id == bot_id
