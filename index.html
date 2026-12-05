@@ -171,6 +171,12 @@
   .linkbox { display: flex; gap: 8px; align-items: center; min-width: 0; }
   .linkbox input { flex: 1; min-width: 0; font-size: 13px; }
   .linkbox button { flex: none; min-height: 40px; padding: 8px 12px; }
+  .linkbox select { flex: 1; min-width: 0; }
+  button.danger { color: var(--warn); border-color: currentColor; background: transparent; }
+  .run .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .run .del { min-height: 36px; padding: 6px 12px; font-size: 13px; }
+  .run.gone { opacity: .55; }
+  .cleanup { display: grid; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
   @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 </style>
 
@@ -282,6 +288,19 @@
       <p class="hint">When a video is ready, copy its Google Drive link and paste it into your playout service. Don't press play on the link here: that would download the video.</p>
       <ul id="fxRuns" class="runs"></ul>
       <div class="actions"><button id="fxRefresh" type="button">Refresh</button></div>
+      <div class="cleanup">
+        <label for="fxOld">Clear out old videos</label>
+        <div class="linkbox">
+          <select id="fxOld" aria-label="Which videos to delete">
+            <option value="old:7">Older than 7 days</option>
+            <option value="old:3">Older than 3 days</option>
+            <option value="old:30">Older than 30 days</option>
+            <option value="all">All finished videos</option>
+          </select>
+          <button id="fxClean" type="button" class="danger">Delete</button>
+        </div>
+        <p class="hint">Deleting removes the video from Google Drive and from this list. Import it into your playout service first; a deleted link stops working.</p>
+      </div>
     </section>
   </section>
 
@@ -1903,6 +1922,15 @@
       });
   }
 
+  var deleting = {};
+  function startDelete(target, label) {
+    return gh('/actions/workflows/delete-videos.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: { target: target } } })
+      .then(function () {
+        msg('Deleting ' + label + '. It disappears from the list in about a minute.', 'good');
+        setTimeout(loadRuns, 45000); setTimeout(loadRuns, 90000);
+      })
+      .catch(function (e) { msg('Could not delete: ' + e.message, 'warn'); throw e; });
+  }
   function msg(text, cls) { var m = $('fxMsg'); m.textContent = text; m.className = 'fxmsg' + (cls ? ' ' + cls : ''); }
 
   function refreshUI() {
@@ -1985,6 +2013,13 @@
   function bgUI() { $('fxOwnBox').hidden = $('fxBg').value === 'stock'; }
   $('fxBg').addEventListener('change', bgUI); bgUI();
   $('fxRefresh').addEventListener('click', function () { loadRuns(); });
+  $('fxClean').addEventListener('click', function () {
+    var sel = $('fxOld'), label = sel.options[sel.selectedIndex].text.toLowerCase();
+    if (!confirm('Delete ' + label + '? They are removed from Google Drive too, and their links stop working. Videos still being made are kept.')) return;
+    $('fxClean').disabled = true;
+    startDelete(sel.value, label === 'all finished videos' ? 'all finished videos' : 'videos ' + label)
+      .catch(function () {}).then(function () { $('fxClean').disabled = false; });
+  });
 
   function ago(iso) {
     var s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
@@ -2051,10 +2086,24 @@
             li.appendChild(el('div', 's', rel ? 'No Drive link on this one (made before Drive was set up). Open the run on GitHub to send it.' : 'Finishing up...'));
           }
         }
+        var row = el('div', 'row');
         if (run.status !== 'completed' || run.conclusion !== 'success') {
           var a = el('a', 's', 'Details on GitHub'); a.href = run.html_url; a.target = '_blank'; a.rel = 'noopener';
-          li.appendChild(a);
+          row.appendChild(a);
+        } else row.appendChild(el('span'));
+        if (run.status === 'completed') {
+          var num = run.run_number;
+          var del = el('button', 'danger del', deleting[num] ? 'Deleting...' : 'Delete'); del.type = 'button';
+          if (deleting[num]) { del.disabled = true; li.classList.add('gone'); }
+          del.addEventListener('click', function () {
+            if (!confirm('Delete "' + (run.display_title || 'this video') + '"? It is removed from Google Drive too, and its link stops working.')) return;
+            del.disabled = true; del.textContent = 'Deleting...';
+            startDelete(String(num), 'this video').then(function () { deleting[num] = true; li.classList.add('gone'); },
+              function () { del.disabled = false; del.textContent = 'Delete'; });
+          });
+          row.appendChild(del);
         }
+        li.appendChild(row);
         list.appendChild(li);
       });
       if (busy && !$('factoryView').hidden) timer = setTimeout(loadRuns, 60000);

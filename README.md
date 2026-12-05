@@ -58,6 +58,8 @@ To send an existing video: Actions → **Send video to Drive** → Run (empty bo
 ### Long video tab in the app
 The editor app has a **Long video (cloud)** tab: type a topic and minutes, tap Start, and later tap **Copy link** to get the Google Drive link. It needs a one-time fine-grained GitHub token (this repo only, Actions: Read and write), which is stored only in that phone's browser.
 
+**Deleting old videos:** each finished video in the list has a **Delete** button, and under the list you can clear out everything older than 3, 7 or 30 days. It removes the file from Google Drive, the GitHub release and the run page. Videos still being made are never touched. Without the app: Actions → **Delete old videos** → enter run numbers (`12,15`), `old:7` or `all`.
+
 ### Your own clips instead of stock footage
 Choose **Backgrounds: own** (only your clips) or **mix** (alternates your clips and stock footage). Put your videos/photos in a Google Drive folder shared as "Anyone with the link" and paste the folder link. One-time: in the same Google Cloud project, APIs & Services → Credentials → Create credentials → **API key** (restrict it to Google Drive API) → save it as repo secret `GDRIVE_API_KEY`. The cloud downloads your clips from Drive itself, so your phone uses no data for this.
 
