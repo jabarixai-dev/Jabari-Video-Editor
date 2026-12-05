@@ -1,5 +1,5 @@
 name: Live chat assistant
-run-name: "Chat assistant ${{ inputs.stream == 'test' && '(test)' || '' }}"
+run-name: "Chat assistant: ${{ inputs.stream || 'own channel' }}"
 
 on:
   workflow_dispatch:
@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: chat-assistant
+  group: chat-assistant-${{ inputs.stream }}
   cancel-in-progress: true
 
 jobs:

@@ -325,10 +325,11 @@
       </label>
       <div class="actions">
         <button id="ckStart" type="button" class="primary">Start chat assistant</button>
-        <button id="ckStop" type="button" class="danger" hidden>Stop</button>
         <button id="ckTest" type="button">Test replies</button>
       </div>
       <p id="ckStatus" class="fxmsg" role="status" aria-live="polite"></p>
+      <ul id="ckRuns" class="runs"></ul>
+      <p class="hint">For another channel, paste that channel's stream link and start it again; each channel gets its own assistant and Stop button. Add the assistant account as a moderator on every channel it helps.</p>
     </section>
   </section>
 
@@ -2163,24 +2164,39 @@
     });
   }
 
-  var chatTimer = null, chatRun = null;
+  var chatTimer = null;
   function ck(text, cls) { var m = $('ckStatus'); m.textContent = text; m.className = 'fxmsg' + (cls ? ' ' + cls : ''); }
+  function streamOf(r) { return (r.display_title || '').replace(/^Chat assistant:?\s*/, '') || 'own channel'; }
   function loadChat() {
     if (!token) return;
     if (chatTimer) { clearTimeout(chatTimer); chatTimer = null; }
-    gh('/actions/workflows/chat-assistant.yml/runs?per_page=1').then(function (j) {
-      var r = (j.workflow_runs || [])[0];
-      chatRun = r && r.status !== 'completed' ? r : null;
-      $('ckStop').hidden = !chatRun;
-      $('ckStart').textContent = chatRun ? 'Restart chat assistant' : 'Start chat assistant';
-      if (chatRun) {
-        ck((r.status === 'queued' ? 'Starting... ' : 'Running: answering your chat for ') + dur(r.run_started_at || r.created_at, new Date().toISOString()) + '. ', 'good');
-        var a = el('a', '', 'Replies so far'); a.href = r.html_url; a.target = '_blank'; a.rel = 'noopener'; $('ckStatus').appendChild(a);
-        if (!$('factoryView').hidden) chatTimer = setTimeout(loadChat, 60000);
-      } else if (r) {
-        ck('Last run: ' + (r.conclusion === 'success' ? 'finished' : r.conclusion === 'cancelled' ? 'stopped' : 'had a problem') + ', ' + ago(r.updated_at) + '. ');
-        var b = el('a', '', r.conclusion === 'success' ? 'See what it said' : 'See why'); b.href = r.html_url; b.target = '_blank'; b.rel = 'noopener'; $('ckStatus').appendChild(b);
-      } else ck('');
+    gh('/actions/workflows/chat-assistant.yml/runs?per_page=10').then(function (j) {
+      var runs = j.workflow_runs || [];
+      var live = runs.filter(function (r) { return r.status !== 'completed'; });
+      var list = $('ckRuns'); list.textContent = '';
+      live.forEach(function (r) {
+        var li = el('li', 'run');
+        li.appendChild(el('div', 't', streamOf(r) === 'test' ? 'Test replies' : streamOf(r)));
+        var row = el('div', 'row');
+        var st = el('span', 's'); var pill = el('span', 'pill go', r.status === 'queued' ? 'Starting' : 'Answering');
+        st.appendChild(pill); st.appendChild(document.createTextNode(dur(r.run_started_at || r.created_at, new Date().toISOString())));
+        row.appendChild(st);
+        var stop = el('button', 'danger del', 'Stop'); stop.type = 'button';
+        stop.addEventListener('click', function () {
+          stop.disabled = true; stop.textContent = 'Stopping...';
+          gh('/actions/runs/' + r.id + '/cancel', { method: 'POST' }).then(function () { setTimeout(loadChat, 8000); },
+            function (e) { stop.disabled = false; stop.textContent = 'Stop'; ck('Could not stop: ' + e.message, 'warn'); });
+        });
+        row.appendChild(stop); li.appendChild(row);
+        var a = el('a', 's', 'Replies so far'); a.href = r.html_url; a.target = '_blank'; a.rel = 'noopener'; li.appendChild(a);
+        list.appendChild(li);
+      });
+      var last = runs.filter(function (r) { return r.status === 'completed'; })[0];
+      if (!live.length && last) {
+        ck('Last run (' + streamOf(last) + '): ' + (last.conclusion === 'success' ? 'finished' : last.conclusion === 'cancelled' ? 'stopped' : 'had a problem') + ', ' + ago(last.updated_at) + '. ');
+        var b = el('a', '', last.conclusion === 'success' ? 'See what it said' : 'See why'); b.href = last.html_url; b.target = '_blank'; b.rel = 'noopener'; $('ckStatus').appendChild(b);
+      } else if (live.length) ck(live.length > 1 ? live.length + ' chat assistants running.' : '', 'good');
+      if (live.length && !$('factoryView').hidden) chatTimer = setTimeout(loadChat, 60000);
     }).catch(function () {});
   }
   function startChat(test) {
@@ -2200,13 +2216,6 @@
   }
   $('ckStart').addEventListener('click', function () { startChat(false); });
   $('ckTest').addEventListener('click', function () { startChat(true); });
-  $('ckStop').addEventListener('click', function () {
-    if (!chatRun) return;
-    $('ckStop').disabled = true;
-    gh('/actions/runs/' + chatRun.id + '/cancel', { method: 'POST' }).then(function () {
-      ck('Stopping...'); setTimeout(loadChat, 8000);
-    }, function (e) { ck('Could not stop: ' + e.message, 'warn'); }).then(function () { $('ckStop').disabled = false; });
-  });
   $('ckStream').value = lsGet('jve-ck-stream') || '';
   $('ckLang').value = lsGet('jve-ck-lang') || 'es';
   $('ckHours').value = lsGet('jve-ck-hours') || '3';
