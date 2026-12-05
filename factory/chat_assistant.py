@@ -40,6 +40,23 @@ RESERVE = 400            # never spend the last units of the day
 MAX_LEN = 200            # YouTube chat message limit
 URL_RE = re.compile(r"(https?://\S+|www\.\S+|\b\S+\.(com|net|org|io|me|ly|gg|tv)\b\S*)", re.I)
 
+INTRO_NAMED = {
+    "es": "¡Hola! Soy {n}, la asistente con IA de este canal 🤖 Escribe tus preguntas o peticiones y te respondo. Bienvenidos 💛",
+    "en": "Hi! I'm {n}, this channel's AI assistant 🤖 Type your questions or requests and I'll reply. Welcome 💛",
+    "fr": "Bonjour ! Je suis {n}, l'assistante IA de cette chaîne 🤖 Écrivez vos questions et je vous réponds. Bienvenue 💛",
+    "pt": "Olá! Sou {n}, a assistente com IA deste canal 🤖 Escreva suas perguntas e eu respondo. Bem-vindos 💛",
+    "de": "Hallo! Ich bin {n}, die KI-Assistentin dieses Kanals 🤖 Schreibt eure Fragen, ich antworte. Willkommen 💛",
+    "it": "Ciao! Sono {n}, l'assistente IA di questo canale 🤖 Scrivete le vostre domande e vi rispondo. Benvenuti 💛",
+}
+
+
+def short_name(title):
+    """'Luna 🤖' -> 'Luna', 'Esperanza IA' -> 'Esperanza'."""
+    n = re.sub(r"[^\w\s'.-]", "", title or "", flags=re.U)
+    n = re.sub(r"\b(IA|AI|bot|asistente|assistant)\b", "", n, flags=re.I)
+    return re.sub(r"\s+", " ", n).strip()[:30]
+
+
 INTRO = {
     "es": "¡Hola! Soy el asistente con IA de este canal 🤖 Escribe tus preguntas o peticiones y te respondo. Bienvenidos 💛",
     "en": "Hi! I'm this channel's AI assistant 🤖 Type your questions or requests and I'll reply. Welcome 💛",
@@ -195,13 +212,14 @@ def clean(text, prefix):
     return text
 
 
-def build_prompt(language, info, history, new_msgs, greeted, title):
+def build_prompt(language, info, history, new_msgs, greeted, title, name=""):
     lines = "\n".join(f"- [{m['id']}] {m['name']}{' (SUPER CHAT ' + m['amount'] + ')' if m.get('amount') else ''}"
                       f"{' (NEW MEMBER)' if m.get('member') else ''}"
                       f"{' (first message today)' if m['name'] not in greeted else ''}: {m['text']}"
                       for m in new_msgs)
     past = "\n".join(history[-25:]) or "(nothing yet)"
-    return f"""You are the friendly AI chat assistant of a motivational YouTube livestream.
+    who = f"Your name is {name}, a friendly female AI assistant" if name else "You are the friendly AI chat assistant"
+    return f"""{who} of a motivational YouTube livestream.
 The stream plays pre-recorded motivational videos. Main language of the channel: {lang_name(language)}.
 Stream title: {title or '(unknown)'}
 What the creator wants you to know (may be empty): {info or '(nothing)'}
@@ -295,7 +313,11 @@ def main():
             return False
         return True
 
-    intro = INTRO.get(args.language, INTRO["en"])
+    name = "" if same else short_name(bot_name)
+    if name:
+        intro = INTRO_NAMED.get(args.language, INTRO_NAMED["en"]).format(n=name)
+    else:
+        intro = INTRO.get(args.language, INTRO["en"])
     post(("🤖 " + intro.replace(" 🤖", "")) if same else intro)
 
     end = time.time() + args.hours * 3600
@@ -361,7 +383,7 @@ def main():
             quiet_polls = 0
             try:
                 out = ai_json(build_prompt(args.language, args.info, history[:-len(new)] if new else history,
-                                           candidates[-20:], greeted, title), temperature=0.7)
+                                           candidates[-20:], greeted, title, name), temperature=0.7)
             except Exception as e:
                 log(f"  AI unavailable this round: {e}")
                 out = {}
