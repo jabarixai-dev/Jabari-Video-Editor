@@ -285,7 +285,7 @@
 
     <section class="step" id="fxRunsBox" hidden>
       <h2><span class="badge">3</span>Your videos</h2>
-      <p class="hint">When a video is ready, copy its Google Drive link and paste it into your playout service. Don't press play on the link here: that would download the video.</p>
+      <p class="hint">When a video is ready, copy its Google Drive link and paste it into your playout service. Videos longer than 58 minutes come as parts (Part 1, Part 2...), each with its own link; import them all and play them in order. Don't press play on the link here: that would download the video.</p>
       <ul id="fxRuns" class="runs"></ul>
       <div class="actions"><button id="fxRefresh" type="button">Refresh</button></div>
       <div class="cleanup">
@@ -1922,7 +1922,7 @@
       });
   }
 
-  var deleting = {};
+  var deleting = {}, splitting = {};
   function startDelete(target, label) {
     return gh('/actions/workflows/delete-videos.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: { target: target } } })
       .then(function () {
@@ -2069,12 +2069,16 @@
 
         if (run.status === 'completed' && run.conclusion === 'success') {
           var rel = rels.filter(function (r) { return /^video-/.test(r.tag_name) && new RegExp('-' + run.run_number + '$').test(r.tag_name); })[0];
-          var m = rel && /https:\/\/drive\.google\.com\/\S+/.exec(rel.body || '');
-          var note = rel && /NOTE: (.+)/.exec(rel.body || '');
+          var body = rel ? (rel.body || '') : '';
+          var links = [], re = /^DRIVE(?: (\d+)\/(\d+))?: (https:\/\/drive\.google\.com\/\S+)/gm, mm;
+          while ((mm = re.exec(body))) links.push({ part: mm[1], of: mm[2], url: mm[3] });
+          var note = /NOTE: (.+)/.exec(body);
           if (note) li.appendChild(el('div', 's', '⚠ ' + note[1]));
-          if (m) {
+          links.forEach(function (lk) {
+            if (lk.part) li.appendChild(el('div', 's', 'Part ' + lk.part + ' of ' + lk.of));
             var box = el('div', 'linkbox');
-            var inp = el('input'); inp.type = 'text'; inp.readOnly = true; inp.value = m[0]; inp.setAttribute('aria-label', 'Google Drive link');
+            var inp = el('input'); inp.type = 'text'; inp.readOnly = true; inp.value = lk.url;
+            inp.setAttribute('aria-label', 'Google Drive link' + (lk.part ? ', part ' + lk.part : ''));
             var btn = el('button', 'primary', 'Copy link'); btn.type = 'button';
             btn.addEventListener('click', function () {
               var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy link'; }, 2000); };
@@ -2082,7 +2086,23 @@
               else { inp.select(); document.execCommand('copy'); done(); }
             });
             box.appendChild(inp); box.appendChild(btn); li.appendChild(box);
-          } else {
+          });
+          var relMin = rel && /\(([\d.]+) min\)/.exec(rel.name || '');
+          if (rel && links.length === 1 && !links[0].part && relMin && Number(relMin[1]) > 58) {
+            var sp = el('button', '', splitting[run.run_number] ? 'Splitting...' : 'Split into parts under 1 hour'); sp.type = 'button';
+            sp.disabled = !!splitting[run.run_number];
+            sp.addEventListener('click', function () {
+              sp.disabled = true; sp.textContent = 'Splitting...';
+              gh('/actions/workflows/send-to-drive.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: { release_tag: String(run.run_number) } } })
+                .then(function () {
+                  splitting[run.run_number] = true;
+                  msg('Splitting into parts. New links show here in about 5 minutes.', 'good');
+                  setTimeout(loadRuns, 240000); setTimeout(loadRuns, 420000);
+                }, function (e) { sp.disabled = false; sp.textContent = 'Split into parts under 1 hour'; msg('Could not split: ' + e.message, 'warn'); });
+            });
+            li.appendChild(sp);
+          }
+          if (!links.length) {
             li.appendChild(el('div', 's', rel ? 'No Drive link on this one (made before Drive was set up). Open the run on GitHub to send it.' : 'Finishing up...'));
           }
         }

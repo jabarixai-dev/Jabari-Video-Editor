@@ -1,10 +1,10 @@
-name: Send video to Drive
+name: Send video to Drive (split into parts)
 
 on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Release tag of an existing video (leave empty for the newest)"
+        description: "Release tag or run number of an existing video (leave empty for the newest)"
         required: false
         default: ""
         type: string
@@ -25,11 +25,17 @@ jobs:
 
       - run: pip install -q requests
 
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+
       - name: Get the video from Releases
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
         run: |
+          if [[ "$TAG" =~ ^[0-9]+$ ]]; then
+            TAG=$(gh api "repos/${{ github.repository }}/releases?per_page=100" \
+              --jq "[.[] | select(.tag_name | test(\"^video-.*-$TAG\$\"))][0].tag_name")
+          fi
           if [ -z "$TAG" ]; then
             TAG=$(gh api "repos/${{ github.repository }}/releases?per_page=30" \
               --jq '[.[] | select(.tag_name | startswith("video-"))][0].tag_name')
@@ -37,8 +43,8 @@ jobs:
           echo "Using release $TAG"
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           gh release download "$TAG" -R "${{ github.repository }}" -p video.mp4 -D in
-          NAME=$(gh api "repos/${{ github.repository }}/releases/tags/$TAG" --jq '.name' | tr -cd '[:alnum:] ()._-')
-          echo "VIDEO_NAME=$NAME.mp4" >> "$GITHUB_ENV"
+          NAME=$(gh api "repos/${{ github.repository }}/releases/tags/$TAG" --jq '.name' | python -c "import re,sys;print(re.sub(r'[^\w\s.-]','',sys.stdin.read()).strip())")
+          echo "VIDEO_NAME=$NAME" >> "$GITHUB_ENV"
 
       - name: Upload to Google Drive
         env:
@@ -46,15 +52,6 @@ jobs:
           GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
           GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
           GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+          MAX_PART_MINUTES: ${{ vars.MAX_PART_MINUTES || '58' }}
         run: |
-          python factory/upload_drive.py in/video.mp4 --name "$VIDEO_NAME" --link-file drive_link.txt
-          gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body | grep -v '^DRIVE: ' > notes.txt || true
-          { echo ""; echo "DRIVE: $(cat drive_link.txt)"; } >> notes.txt
-          gh release edit "$TAG" -R "${{ github.repository }}" --notes-file notes.txt
-          {
-            echo "## Google Drive link (paste this into your playout service)"
-            echo '```'
-            cat drive_link.txt
-            echo ""
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          python factory/deliver.py in/video.mp4 --tag "$TAG" --name "$VIDEO_NAME" --replace

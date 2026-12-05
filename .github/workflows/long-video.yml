@@ -154,20 +154,11 @@ jobs:
           GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
           GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
           GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+          MAX_PART_MINUTES: ${{ vars.MAX_PART_MINUTES || '58' }}
         run: |
           if [ -z "$GDRIVE_REFRESH_TOKEN" ]; then
             echo "Google Drive not set up yet, skipping (see README)." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          NAME=$(python -c "import json,re;d=json.load(open('out/summary.json'));print(re.sub(r'[^\w\s-]','',d['title_es'])[:80].strip()+' - '+str(d['minutes'])+' min'+(' vertical' if d.get('format')=='vertical' else '')+'.mp4')")
-          python factory/upload_drive.py out/video.mp4 --name "$NAME" --link-file drive_link.txt
-          { cat out/youtube.txt; echo ""; echo "DRIVE: $(cat drive_link.txt)"; } > notes.txt
-          gh release edit "$TAG" --notes-file notes.txt
-          {
-            echo ""
-            echo "## Google Drive link (paste this into your playout service)"
-            echo '```'
-            cat drive_link.txt
-            echo ""
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          NAME=$(python -c "import json,re;d=json.load(open('out/summary.json'));print(re.sub(r'[^\w\s-]','',d['title_es'])[:80].strip()+' - '+str(d['minutes'])+' min'+(' vertical' if d.get('format')=='vertical' else ''))")
+          python factory/deliver.py out/video.mp4 --tag "$TAG" --name "$NAME"

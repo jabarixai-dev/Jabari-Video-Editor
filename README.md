@@ -58,6 +58,8 @@ To send an existing video: Actions → **Send video to Drive** → Run (empty bo
 ### Long video tab in the app
 The editor app has a **Long video (cloud)** tab: type a topic and minutes, tap Start, and later tap **Copy link** to get the Google Drive link. It needs a one-time fine-grained GitHub token (this repo only, Actions: Read and write), which is stored only in that phone's browser.
 
+**Long videos come in parts:** many playout services refuse files over 1 hour, so any video longer than 58 minutes is split into Part 1, Part 2... (cut during a pause in the speech, no re-encoding) and each part gets its own Drive link. To change the limit, add a repository variable `MAX_PART_MINUTES` (Settings → Secrets and variables → Actions → Variables). Older long videos show a **Split into parts** button in the app.
+
 **Deleting old videos:** each finished video in the list has a **Delete** button, and under the list you can clear out everything older than 3, 7 or 30 days. It removes the file from Google Drive, the GitHub release and the run page. Videos still being made are never touched. Without the app: Actions → **Delete old videos** → enter run numbers (`12,15`), `old:7` or `all`.
 
 ### Your own clips instead of stock footage
