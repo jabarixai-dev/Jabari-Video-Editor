@@ -68,7 +68,7 @@ concurrency:
 jobs:
   make:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
 
@@ -101,11 +101,22 @@ jobs:
           CLIPS_FOLDER: ${{ inputs.clips_folder }}
           GDRIVE_API_KEY: ${{ secrets.GDRIVE_API_KEY }}
         run: |
+          set -o pipefail
           python factory/make_video.py --topic "$TOPIC" --minutes "$MINUTES" \
             --voice "$VOICE" --language "$LANGUAGE" --subtitles "$SUBTITLES" --text-size "$TEXT_SIZE" \
             --channel "$CHANNEL" \
             --backgrounds "$BACKGROUNDS" --clips-folder "$CLIPS_FOLDER" --format "$FORMAT" \
-            --out out --work "$RUNNER_TEMP/work"
+            --out out --work "$RUNNER_TEMP/work" 2>&1 | tee make.log || {
+            {
+              echo "## The video failed"
+              echo ""
+              echo "Last lines of the log:"
+              echo '```'
+              grep -v '^\s*$' make.log | tail -15
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
 
       - name: Publish the link
         env:
@@ -115,6 +126,11 @@ jobs:
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           TITLE=$(python -c "import json;print(json.load(open('out/summary.json'))['title_es'])")
           MIN=$(python -c "import json;print(json.load(open('out/summary.json'))['minutes'])")
+          PROBLEM=$(python -c "import json;d=json.load(open('out/summary.json'));print('Made %s of %s minutes because of a problem: %s' % (d['minutes'], d.get('requested_minutes'), d['problem']) if d.get('problem') else '')")
+          if [ -n "$PROBLEM" ]; then
+            echo "NOTE: $PROBLEM" >> out/youtube.txt
+            echo "> **Note:** $PROBLEM" >> "$GITHUB_STEP_SUMMARY"
+          fi
           gh release create "$TAG" out/video.mp4 out/*.srt out/youtube.txt \
             --title "$TITLE ($MIN min)" --notes-file out/youtube.txt --latest=false
           URL="https://github.com/${{ github.repository }}/releases/download/$TAG/video.mp4"

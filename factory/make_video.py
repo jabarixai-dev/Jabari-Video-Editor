@@ -30,6 +30,9 @@ Run `python make_video.py --help` for options.
 import argparse
 import asyncio
 import json
+import queue
+import threading
+from concurrent.futures import ThreadPoolExecutor
 import math
 import os
 import random
@@ -310,18 +313,35 @@ Return ONLY JSON:
 {{"paragraphs": [{{"search": "...", "sentences": [{{"text": "sentence in {lang_name(LANG['main'])}", "sub": "..."}}]}}]}}"""
     data = ai_json(prompt)
     paras = []
-    for p in data.get("paragraphs", []):
+    for p in (data.get("paragraphs") or [] if isinstance(data, dict) else []):
         sents = []
-        for x in p.get("sentences", []):
-            text = (x.get("text") or x.get("es") or "").strip()
-            sub = (x.get("sub") or x.get("en") or "").strip()
+        if not isinstance(p, dict):
+            continue
+        for x in p.get("sentences") or []:
+            if isinstance(x, str):
+                x = {"text": x}
+            if not isinstance(x, dict):
+                continue
+            text = as_text(x.get("text") or x.get("es"))
+            sub = as_text(x.get("sub") or x.get("en"))
             if text:
                 sents.append({"es": text, "en": sub if LANG["sub"] and LANG["sub"] != LANG["main"] else ""})
         if sents:
-            paras.append({"search": (p.get("search") or "inspiring nature").strip(), "sentences": sents})
+            paras.append({"search": as_text(p.get("search")) or "inspiring nature", "sentences": sents})
     if not paras:
         raise RuntimeError(f"The AI returned no paragraphs for chapter {index + 1}")
     return trim_to_words(paras, words)
+
+
+def as_text(v):
+    """AI models sometimes return a list or number where a string is expected."""
+    if v is None:
+        return ""
+    if isinstance(v, (list, tuple)):
+        return " ".join(as_text(x) for x in v).strip()
+    if isinstance(v, dict):
+        return " ".join(as_text(x) for x in v.values()).strip()
+    return str(v).strip()
 
 
 def count_words(paras):
@@ -392,7 +412,7 @@ def voice_paragraphs(paras, work, voice, rate, offline, tag):
             synth_tone_wav(text, base.with_suffix(".wav"))
     else:
         async def go():
-            sem = asyncio.Semaphore(4)
+            sem = asyncio.Semaphore(6)
             await asyncio.gather(*[_tts_one(t, voice, rate, b.with_suffix(".mp3"), sem) for _, _, t, b in jobs])
         asyncio.run(go())
         for _, _, _, base in jobs:
@@ -853,7 +873,7 @@ def render_scene(scene, clips, out_mp4, ass_path, gradient, fontsdir):
                    f"subtitles='{ass_esc}':fontsdir='{fd}',format=yuv420p[vout]")
     cmd += ["-filter_complex", ";".join(filters), "-map", "[vout]", "-map", f"{a_idx}:a",
             "-t", f"{dur:.3f}",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-maxrate", "1500k", "-bufsize", "3000k", "-r", str(FPS), "-g", str(FPS * 2),
+            "-c:v", "libx264", "-preset", "superfast", "-crf", "24", "-maxrate", "1500k", "-bufsize", "3000k", "-r", str(FPS), "-g", str(FPS * 2),
             "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
             "-video_track_timescale", "15360", str(out_mp4)]
     run(cmd)
@@ -972,53 +992,106 @@ def main():
     log(f"Title: {outline.get('title_es')}")
 
     chapter_words = int(min(CHAPTER_MINUTES, target / 60) * WORDS_PER_MINUTE)
+    stop_at = target - max(15.0, target * 0.03)  # within 15 s (or 3%) of the target is close enough
+    max_chapters = n_planned * 3 + 6
+
+    # Writer + voice run in a background thread one chapter ahead, while this
+    # thread renders, so the slow parts overlap.
+    chapters_q = queue.Queue(maxsize=1)
+
+    def producer():
+        voiced, ch_index, done_titles, failures = 0.0, 0, [], 0
+        try:
+            while voiced < stop_at and ch_index < max_chapters:
+                remaining_min = (target - voiced) / 60
+                words = int(min(chapter_words, max(remaining_min, 0.25) * WORDS_PER_MINUTE))
+                total_chapters = max(n_planned, ch_index + 1)
+                paras = None
+                if args.offline_test:
+                    paras = offline_chapter(ch_index)
+                else:
+                    for attempt in range(3):
+                        try:
+                            log(f"Chapter {ch_index + 1}: writing ~{words} words" + (f" (retry {attempt})" if attempt else ""))
+                            paras = make_chapter(args.topic, outline, ch_index, total_chapters, done_titles, words)
+                            break
+                        except Exception as e:
+                            log(f"  chapter {ch_index + 1} problem: {e}")
+                            time.sleep(15)
+                    time.sleep(6)  # stay inside free-tier per-minute limits
+                title_ch = (outline["chapters"][ch_index]["title_es"]
+                            if ch_index < len(outline["chapters"]) else f"Extra {ch_index + 1}")
+                if not paras:
+                    failures += 1
+                    log(f"  skipping chapter {ch_index + 1}")
+                    if failures >= 4:
+                        raise RuntimeError("the script writer kept failing (free limit reached?)")
+                    ch_index += 1
+                    continue
+                failures = 0
+                done_titles.append(title_ch)
+                log(f"Chapter {ch_index + 1}: voicing {sum(len(p['sentences']) for p in paras)} sentences")
+                scenes = voice_paragraphs(paras, work, voice, args.rate, args.offline_test, f"c{ch_index:03d}")
+                voiced += sum(sc["duration"] for sc in scenes)
+                chapters_q.put(("chapter", scenes))
+                ch_index += 1
+        except Exception as e:
+            chapters_q.put(("error", e))
+        chapters_q.put(("end", None))
+
+    threading.Thread(target=producer, daemon=True).start()
+
     scene_files, all_cues = [], []
-    elapsed, ch_index, done_titles = 0.0, 0, []
-    # stop once we are within 15 seconds (or 3%) of the target, so short videos don't double in length
-    while elapsed < target - max(15.0, target * 0.03) and ch_index < n_planned + 6:
-        remaining_min = (target - elapsed) / 60
-        words = int(min(chapter_words, max(remaining_min, 0.25) * WORDS_PER_MINUTE))
-        total_chapters = max(n_planned, ch_index + 1)
-        if args.offline_test:
-            paras = offline_chapter(ch_index)
-        else:
-            log(f"Chapter {ch_index + 1}: writing ~{words} words")
-            paras = make_chapter(args.topic, outline, ch_index, total_chapters, done_titles, words)
-            time.sleep(8)  # stay inside free-tier per-minute limits
-        title_ch = (outline["chapters"][ch_index]["title_es"]
-                    if ch_index < len(outline["chapters"]) else f"Extra {ch_index + 1}")
-        done_titles.append(title_ch)
+    elapsed = 0.0
+    problem = None
+    pool = ThreadPoolExecutor(max_workers=2)
+    try:
+        while True:
+            kind, payload = chapters_q.get()
+            if kind == "end":
+                break
+            if kind == "error":
+                problem = payload
+                continue
+            # pick footage in order (keeps clip choices unique), then render two scenes at a time
+            jobs = []
+            for sc in payload:
+                idx = len(scene_files) + len(jobs)
+                if own and pexels:
+                    source = own if idx % 2 == 0 else pexels
+                else:
+                    source = own or pexels
+                clips = source.clips_for(sc["search"], sc["duration"]) if source else []
+                if source and not clips:
+                    log(f"  no footage for '{sc['search']}', using gradient")
+                cues = caption_cues(sc["lines"])
+                ass = work / f"scene_{idx:04d}.ass"
+                title = (outline.get("title_es", args.topic), outline.get("title_en", "")) if idx == 0 else None
+                write_ass(ass, cues, english, args.font, args.channel, title, sc["duration"])
+                mp4 = scenes_dir / f"scene_{idx:04d}.mp4"
+                fut = pool.submit(render_scene, sc, clips, mp4, ass, GRADIENTS[idx % len(GRADIENTS)], fontsdir)
+                jobs.append((fut, sc, clips, source, cues, ass, mp4))
+            for fut, sc, clips, source, cues, ass, mp4 in jobs:
+                fut.result()
+                scene_files.append(mp4)
+                for c in cues:
+                    all_cues.append({**c, "start": c["start"] + elapsed, "end": c["end"] + elapsed})
+                elapsed += sc["duration"]
+                sc["wav"].unlink(missing_ok=True)
+                ass.unlink(missing_ok=True)
+                if source is pexels:
+                    for clip in clips:  # free disk space; stock clips are never reused
+                        clip[0].unlink(missing_ok=True)
+                log(f"  scene {len(scene_files)} done ({sc['duration']:.0f}s) - total {elapsed / 60:.1f} / {target / 60:.0f} min")
+    except Exception as e:
+        problem = e
+    pool.shutdown(wait=True)
 
-        log(f"Chapter {ch_index + 1}: voicing {sum(len(p['sentences']) for p in paras)} sentences")
-        scenes = voice_paragraphs(paras, work, voice, args.rate, args.offline_test, f"c{ch_index:03d}")
-
-        for si, sc in enumerate(scenes):
-            idx = len(scene_files)
-            source = None
-            if own and pexels:
-                source = own if idx % 2 == 0 else pexels
-            else:
-                source = own or pexels
-            clips = source.clips_for(sc["search"], sc["duration"]) if source else []
-            if source and not clips:
-                log(f"  no footage for '{sc['search']}', using gradient")
-            cues = caption_cues(sc["lines"])
-            ass = work / f"scene_{idx:04d}.ass"
-            title = (outline.get("title_es", args.topic), outline.get("title_en", "")) if idx == 0 else None
-            write_ass(ass, cues, english, args.font, args.channel, title, sc["duration"])
-            mp4 = scenes_dir / f"scene_{idx:04d}.mp4"
-            render_scene(sc, clips, mp4, ass, GRADIENTS[idx % len(GRADIENTS)], fontsdir)
-            scene_files.append(mp4)
-            for c in cues:
-                all_cues.append({**c, "start": c["start"] + elapsed, "end": c["end"] + elapsed})
-            elapsed += sc["duration"]
-            sc["wav"].unlink(missing_ok=True)
-            ass.unlink(missing_ok=True)
-            if source is pexels:
-                for clip in clips:  # free disk space; stock clips are never reused
-                    clip[0].unlink(missing_ok=True)
-            log(f"  scene {idx + 1} done ({sc['duration']:.0f}s) - total {elapsed / 60:.1f} / {target / 60:.0f} min")
-        ch_index += 1
+    if problem is not None:
+        log(f"PROBLEM: {problem}")
+        if not scene_files:
+            raise RuntimeError(f"No video could be made: {problem}")
+        log(f"Saving the {elapsed / 60:.1f} minutes made so far instead of losing them.")
 
     log("Joining scenes")
     lst = work / "scenes.txt"
@@ -1039,7 +1112,9 @@ def main():
     log(f"Done: {final} - {elapsed / 60:.1f} min, {size_mb:.0f} MB")
     summary = {"title_es": outline.get("title_es"), "title_en": outline.get("title_en"),
                "format": args.format,
-               "minutes": round(elapsed / 60, 1), "size_mb": round(size_mb)}
+               "minutes": round(elapsed / 60, 1), "size_mb": round(size_mb),
+               "requested_minutes": round(target / 60, 1),
+               "problem": str(problem) if problem is not None else ""}
     (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
 
 

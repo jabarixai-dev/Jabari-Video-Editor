@@ -2035,6 +2035,8 @@
         if (run.status === 'completed' && run.conclusion === 'success') {
           var rel = rels.filter(function (r) { return /^video-/.test(r.tag_name) && new RegExp('-' + run.run_number + '$').test(r.tag_name); })[0];
           var m = rel && /https:\/\/drive\.google\.com\/\S+/.exec(rel.body || '');
+          var note = rel && /NOTE: (.+)/.exec(rel.body || '');
+          if (note) li.appendChild(el('div', 's', '⚠ ' + note[1]));
           if (m) {
             var box = el('div', 'linkbox');
             var inp = el('input'); inp.type = 'text'; inp.readOnly = true; inp.value = m[0]; inp.setAttribute('aria-label', 'Google Drive link');
