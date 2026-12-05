@@ -1,5 +1,5 @@
 name: Make long video
-run-name: "${{ inputs.topic }} (${{ inputs.minutes }} min${{ inputs.format == 'vertical' && ', vertical' || '' }})"
+run-name: "${{ inputs.topic }} (${{ inputs.minutes }} min${{ inputs.format == 'vertical' && ', vertical' || '' }}${{ inputs.style == 'dynamic' && ', dynamic' || '' }})"
 
 on:
   workflow_dispatch:
@@ -42,6 +42,12 @@ on:
         default: normal
         type: choice
         options: [normal, large, xlarge]
+      style:
+        description: "Editing style (dynamic = fast cuts, punchy text, glitch, cinematic look)"
+        required: true
+        default: classic
+        type: choice
+        options: [classic, dynamic]
       backgrounds:
         description: "Backgrounds"
         required: true
@@ -95,6 +101,7 @@ jobs:
           LANGUAGE: ${{ inputs.language || 'es' }}
           SUBTITLES: ${{ inputs.subtitles || 'en' }}
           TEXT_SIZE: ${{ inputs.text_size || 'normal' }}
+          STYLE: ${{ inputs.style || 'classic' }}
           CHANNEL: ${{ inputs.channel_name }}
           BACKGROUNDS: ${{ inputs.backgrounds || 'stock' }}
           FORMAT: ${{ inputs.format || 'horizontal' }}
@@ -103,7 +110,7 @@ jobs:
         run: |
           set -o pipefail
           python factory/make_video.py --topic "$TOPIC" --minutes "$MINUTES" \
-            --voice "$VOICE" --language "$LANGUAGE" --subtitles "$SUBTITLES" --text-size "$TEXT_SIZE" \
+            --voice "$VOICE" --language "$LANGUAGE" --subtitles "$SUBTITLES" --text-size "$TEXT_SIZE" --style "$STYLE" \
             --channel "$CHANNEL" \
             --backgrounds "$BACKGROUNDS" --clips-folder "$CLIPS_FOLDER" --format "$FORMAT" \
             --out out --work "$RUNNER_TEMP/work" 2>&1 | tee make.log || {

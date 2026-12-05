@@ -51,6 +51,14 @@ VERTICAL = False
 CAP = {"es": 58, "en": 40, "title": 66, "title_en": 38, "words": 7, "chars": 40, "side": 60,
        "title_y": 0.28, "title_en_y": 0.42}
 TEXT_SCALES = {"normal": 1.0, "large": 1.2, "xlarge": 1.4}
+# "classic": calm narration over 7-11 s clips. "dynamic": punchy lines, a new
+# shot every 2-4 s, glitch transitions, kinetic text and a cinematic grade.
+STYLE = {"dynamic": False}
+
+
+def plain(s):
+    """Text without the *key word* markers used by the dynamic style."""
+    return re.sub(r"\s+", " ", (s or "").replace("*", "")).strip()
 
 
 def set_format(vertical, text_size="normal"):
@@ -259,6 +267,13 @@ def ai_json(prompt, temperature=0.9):
 
 
 def style():
+    if STYLE["dynamic"]:
+        return (f"Write in {lang_name(LANG['main'])}. Style: high-energy motivational speech, like a coach talking "
+                "straight to the viewer (second person, informal). Short punchy sentences of 4 to 12 words, many "
+                "of them commands or bold statements (e.g. 'You are a lion.' 'Stop hiding your strength.'). Vary "
+                "the rhythm, repeat key phrases for power. In every sentence wrap the ONE most powerful word (or "
+                "two-word phrase) in *asterisks*, e.g. 'Eres una *leona*.' No emojis, lists, headings or stage "
+                "directions. No medical or financial promises.")
     return (f"Write in {lang_name(LANG['main'])}. Style: motivational, warm, personal, speaking directly to "
             "the viewer (second person, informal), clear sentences of 8 to 22 words, calm rhythm made for "
             "listening. No emojis, lists, headings or stage directions. No medical or financial promises.")
@@ -303,11 +318,11 @@ def make_chapter(topic, outline, index, total, done_titles, words):
 Video topic: "{topic}". Title: "{outline.get('title_es', topic)}".
 Chapters already written: {json.dumps(done_titles, ensure_ascii=False)}.
 Now write {focus}
-Length: about {words} words of narration, in 5 to 7 paragraphs of 4 to 7 sentences. Do not write more than that.
+Length: about {words} words of narration, in {"6 to 9 paragraphs of 6 to 10 short sentences" if STYLE["dynamic"] else "5 to 7 paragraphs of 4 to 7 sentences"}. Do not write more than that.
 {"Open with a strong hook in the first sentence that makes the viewer stay." if is_first else "Continue naturally: do not greet again and do not repeat earlier ideas."}
 {"End with a powerful close, a blessing or wish of hope, and invite viewers to subscribe and to write AMEN or I CAN (in the narration language) in the comments." if is_last else "Do not say goodbye yet."}
 {style()}
-For each paragraph also give "search": 2 to 4 ENGLISH words describing a matching stock video shot (landscapes, people, nature, city, light; no text or logos), e.g. "sunrise over mountains", "woman walking on beach", "rain on window".
+For each paragraph also give "search": 2 to 4 ENGLISH words describing a matching stock video shot ({"a confident woman: portrait, close-up, city at night, gym, beach, office, running" if STYLE["dynamic"] else "landscapes, people, nature, city, light"}; no text or logos), e.g. {'"confident woman portrait", "woman city night", "woman workout gym"' if STYLE["dynamic"] else '"sunrise over mountains", "woman walking on beach", "rain on window"'}.
 {sub_rule()}
 Return ONLY JSON:
 {{"paragraphs": [{{"search": "...", "sentences": [{{"text": "sentence in {lang_name(LANG['main'])}", "sub": "..."}}]}}]}}"""
@@ -323,7 +338,7 @@ Return ONLY JSON:
             if not isinstance(x, dict):
                 continue
             text = as_text(x.get("text") or x.get("es"))
-            sub = as_text(x.get("sub") or x.get("en"))
+            sub = plain(as_text(x.get("sub") or x.get("en")))
             if text:
                 sents.append({"es": text, "en": sub if LANG["sub"] and LANG["sub"] != LANG["main"] else ""})
         if sents:
@@ -345,7 +360,7 @@ def as_text(v):
 
 
 def count_words(paras):
-    return sum(len(x["es"].split()) for p in paras for x in p["sentences"])
+    return sum(len(plain(x["es"]).split()) for p in paras for x in p["sentences"])
 
 
 def trim_to_words(paras, words):
@@ -405,7 +420,7 @@ def voice_paragraphs(paras, work, voice, rate, offline, tag):
     jobs = []
     for pi, p in enumerate(paras):
         for si, s in enumerate(p["sentences"]):
-            jobs.append((pi, si, s["es"], sent_dir / f"{tag}_{pi:02d}_{si:02d}"))
+            jobs.append((pi, si, plain(s["es"]), sent_dir / f"{tag}_{pi:02d}_{si:02d}"))
 
     if offline:
         for _, _, text, base in jobs:
@@ -502,9 +517,11 @@ class StockFootage:
             for v in (r.json().get("hits", []) if r else []):
                 files = v.get("videos", {})
                 pick = None
-                for size in (("medium", "large", "small") if VERTICAL else ("small", "medium", "tiny")):
+                sizes = ("small", "medium", "tiny") if (STYLE["dynamic"] or not VERTICAL) else ("medium", "large", "small")
+                need = 700 if (STYLE["dynamic"] or not VERTICAL) else 1000
+                for size in sizes:
                     f = files.get(size) or {}
-                    if f.get("url") and min(f.get("width") or 0, f.get("height") or 0) >= (1000 if VERTICAL else 700):
+                    if f.get("url") and min(f.get("width") or 0, f.get("height") or 0) >= need:
                         pick = f["url"]
                         break
                 pick = pick or (files.get("medium") or {}).get("url")
@@ -565,6 +582,76 @@ class StockFootage:
                 if total >= seconds:
                     return plan
         return plan
+
+
+    # ---- dynamic style: a reusable pool of shots, many short cuts from each clip
+    POOL_QUERIES = [
+        "confident woman portrait", "woman looking at camera", "woman close up face", "businesswoman city night",
+        "woman city night", "woman gym workout", "woman boxing training", "woman running sunrise",
+        "woman beach sunset", "woman walking city", "strong woman", "woman smiling portrait",
+        "african woman portrait", "latina woman portrait", "woman mountain top", "woman office confident",
+        "woman wind hair", "woman rain city", "athlete woman", "woman meditation sunrise",
+    ]
+    POOL_MAX = 140
+
+    def _pool_grow(self, n):
+        import requests
+        if not hasattr(self, "pool"):
+            self.pool, self.pool_q, self.pool_page, self.recent = [], 0, {}, []
+        added, tries = 0, 0
+        while added < n and len(self.pool) < self.POOL_MAX and tries < 12:
+            tries += 1
+            q = self.POOL_QUERIES[self.pool_q % len(self.POOL_QUERIES)]
+            self.pool_q += 1
+            page = self.pool_page.get(q, 1)
+            items = []
+            for name, key in self.sources:
+                items += self._search(name, key, q, page)
+            if self.pool_q % len(self.POOL_QUERIES) == 0:
+                for k in list(self.pool_page):
+                    self.pool_page[k] = self.pool_page[k] % 3 + 1
+            random.shuffle(items)
+            items.sort(key=lambda v: not v.get("fit", True))
+            got = 0
+            for v in items:
+                if got >= 2 or added >= n:
+                    break
+                if v["id"] in self.used or float(v["duration"]) < 4 or not v.get("fit", True):
+                    continue
+                path = self.cache / f"{v['id']}.mp4"
+                try:
+                    if not path.exists():
+                        with requests.get(v["link"], stream=True, timeout=120) as resp:
+                            resp.raise_for_status()
+                            with open(path, "wb") as fh:
+                                for chunk in resp.iter_content(1 << 20):
+                                    fh.write(chunk)
+                except Exception as e:
+                    log(f"  clip download failed: {e}")
+                    path.unlink(missing_ok=True)
+                    continue
+                self.used.add(v["id"])
+                self.pool.append((path, float(v["duration"])))
+                added += 1
+                got += 1
+        return added
+
+    def shot(self, seconds):
+        """(path, start, seconds, is_image) for one short cut; the pool keeps growing early on."""
+        if not hasattr(self, "pool") or len(self.pool) < 24:
+            self._pool_grow(6)
+        elif len(self.pool) < self.POOL_MAX and random.random() < 0.18:
+            self._pool_grow(1)
+        if not self.pool:
+            return None
+        recent = set(self.recent[-min(len(self.pool) - 1, 18):]) if len(self.pool) > 1 else set()
+        choices = [i for i in range(len(self.pool)) if i not in recent] or list(range(len(self.pool)))
+        i = random.choice(choices)
+        self.recent.append(i)
+        path, dur = self.pool[i]
+        use = min(seconds, max(dur - 0.4, 1.0))
+        start = random.uniform(0, max(0.0, dur - use - 0.3))
+        return (path, start, use, False)
 
 
 class OwnClips:
@@ -674,6 +761,23 @@ class OwnClips:
         self.last = i
         return self.items[i]
 
+    def shot(self, seconds):
+        for _ in range(len(self.items) + 2):
+            item = self._next()
+            try:
+                path = self._fetch(item)
+            except Exception as e:
+                log(f"  could not download '{item['name']}': {e}")
+                continue
+            if item["kind"] == "image":
+                return (path, 0.0, seconds, True)
+            d = self._duration(path)
+            if d < 1.0:
+                continue
+            use = min(seconds, max(d - 0.3, 1.0))
+            return (path, random.uniform(0, max(0.0, d - use - 0.2)), use, False)
+        return None
+
     def clips_for(self, query, seconds):
         """Returns [(path, use_seconds, start, is_image)] covering `seconds`."""
         plan, total, tries = [], 0.0, 0
@@ -759,7 +863,7 @@ def caption_cues(lines):
     """Splits each sentence into short on-screen cues timed by character share."""
     cues = []
     for ln in lines:
-        es_chunks = chunk_words(ln["es"])
+        es_chunks = chunk_words(plain(ln["es"]))
         en_chunks = split_into(ln["en"], len(es_chunks)) if ln["en"] else [""] * len(es_chunks)
         total_chars = sum(len(c) for c in es_chunks) or 1
         t = ln["start"]
@@ -879,6 +983,238 @@ def render_scene(scene, clips, out_mp4, ass_path, gradient, fontsdir):
     run(cmd)
 
 
+
+# --------------------------------------------------------------------------
+# 4b. DYNAMIC STYLE: kinetic captions, fast cuts, glitch, grade, end card
+# --------------------------------------------------------------------------
+
+GOLD = "&H0037D7FF"
+XFADES = ["hblur", "smoothleft", "smoothright", "zoomin", "slideup", "fade", "hblur", "smoothup"]
+
+
+def dyn_words(text):
+    """[(word, is_key)] from 'Eres una *leona*.' Markers may span several words."""
+    out, key = [], False
+    for w in text.split():
+        starts, ends = w.startswith("*"), w.rstrip(".,;:!?¡¿\"'»)").endswith("*") and len(w.strip("*")) > 0
+        word = w.replace("*", "")
+        if not word:
+            key = not key
+            continue
+        is_key = key or starts
+        if starts and not ends:
+            key = True
+        if ends:
+            key = False
+        out.append((word, is_key))
+    if not any(k for _, k in out) and out:  # no marker: emphasise the longest word
+        i = max(range(len(out)), key=lambda j: len(out[j][0].strip(".,;:!?¡¿")))
+        out[i] = (out[i][0], True)
+    return out
+
+
+def dyn_cues(lines):
+    """Short punchy cues (up to ~4 words) timed by character share inside each sentence."""
+    cues = []
+    max_chars = max(10, int(CAP["chars"] * 1.25))
+    for ln in lines:
+        words = dyn_words(ln["es"])
+        chunks, cur = [], []
+        for w in words:
+            if cur and (len(cur) >= 4 or len(" ".join(x for x, _ in cur + [w])) > max_chars):
+                chunks.append(cur)
+                cur = []
+            cur.append(w)
+            if re.search(r"[,;:.!?]$", w[0]) and len(cur) >= 2:
+                chunks.append(cur)
+                cur = []
+        if cur:
+            if chunks and len(cur) == 1 and len(chunks[-1]) <= 3:
+                chunks[-1] += cur
+            else:
+                chunks.append(cur)
+        en_chunks = split_into(ln["en"], len(chunks)) if ln["en"] else [""] * len(chunks)
+        total = sum(len(" ".join(x for x, _ in c)) for c in chunks) or 1
+        t, span = ln["start"], ln["end"] - ln["start"]
+        for c, en in zip(chunks, en_chunks):
+            d = span * len(" ".join(x for x, _ in c)) / total
+            cues.append({"start": t, "end": t + d, "words": c, "es": " ".join(x for x, _ in c), "en": en})
+            t += d
+    return cues
+
+
+def _ass_head(font):
+    big = int(CAP["es"] * 1.3)
+    return f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {W}
+PlayResY: {H}
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: DYN,{font},{big},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,-1,0,0,100,100,0,0,1,4,3,2,{CAP["side"]},{CAP["side"]},0,1
+Style: GHOST,{font},{big},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,-1,0,0,100,100,0,0,1,0,0,2,{CAP["side"]},{CAP["side"]},0,1
+Style: SUB,{font},{CAP["en"]},&H00F0F0F0,&H00F0F0F0,&H00000000,&H80000000,-1,-1,0,0,100,100,0,0,1,2.6,1.5,2,{CAP["side"] + 20},{CAP["side"] + 20},0,1
+Style: TITLE,{font},{CAP["title"]},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,-1,0,0,100,100,0,0,1,5,3,5,{CAP["side"] + 10},{CAP["side"] + 10},0,1
+Style: BRAND,{font},24,&H50FFFFFF,&H50FFFFFF,&H64000000,&H00000000,-1,0,0,0,100,100,1,0,1,1.5,0,7,36,36,28,1
+Style: END,{font},{int(CAP["title"] * 1.9)},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,-1,0,0,100,100,2,0,1,0,4,5,20,20,0,1
+Style: ENDSUB,{font},{int(CAP["title"] * 0.9)},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,6,0,1,0,2,5,20,20,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+
+
+def write_ass_dynamic(path, cues, english, font, channel, title=None, scene_end=None):
+    """Kinetic captions about 70% down (bottom 25% kept clear): bold italic capitals,
+    the key word bigger and gold, glitch ghosts and a slide/scale pop on entry."""
+    x = W // 2
+    sub_y = int(H * 0.75)
+    main_y = sub_y - (int(CAP["en"] * 1.35) + 8 if english else 0)
+    ev = []
+    end_all = max([c["end"] for c in cues] + [scene_end or 1])
+    if channel:
+        ev.append(f"Dialogue: 2,{ass_time(0)},{ass_time(end_all + 5)},BRAND,,0,0,0,,{ass_text(channel)}")
+    if title:
+        es_t = plain(title[0]).upper()
+        fs = CAP["title"]
+        usable = W - 2 * (CAP["side"] + 10)
+        while math.ceil(len(es_t) * fs * 0.62 / usable) * fs * 1.2 > H * 0.30 and fs > 24:
+            fs = int(fs * 0.92)
+        ty = int(H * 0.30)
+        for col, dx, lay in (("&H000000FF", -10, 3), ("&H00FFFF00", 10, 3)):
+            ev.append(f"Dialogue: {lay},{ass_time(0.15)},{ass_time(0.55)},TITLE,,0,0,0,,"
+                      f"{{\\fs{fs}\\bord0\\shad0\\1c{col}\\alpha&H60&\\move({x + dx},{ty},{x},{ty},0,300)\\t(0,350,\\alpha&HFF&)}}{ass_text(es_t)}")
+        ev.append(f"Dialogue: 4,{ass_time(0.15)},{ass_time(4.6)},TITLE,,0,0,0,,"
+                  f"{{\\fs{fs}\\pos({x},{ty})\\fad(0,400)\\fscx130\\fscy130\\blur6\\t(0,250,\\fscx100\\fscy100\\blur0)}}{ass_text(es_t)}")
+    big = int(CAP["es"] * 1.3)
+    for c in cues:
+        st, en_t = ass_time(c["start"]), ass_time(c["end"])
+        parts = []
+        for w, k in c["words"]:
+            w = ass_text(w.upper())
+            parts.append(f"{{\\c{GOLD}\\fs{int(big * 1.45)}}}{w}{{\\c&H00FFFFFF&\\fs{big}}}" if k else w)
+        txt = " ".join(parts)
+        bare = ass_text(c["es"].upper())
+        pop = "\\fscx118\\fscy118\\blur4\\t(0,160,\\fscx100\\fscy100\\blur0)"
+        ev.append(f"Dialogue: 6,{st},{en_t},DYN,,0,0,0,,{{\\move({x - 36},{main_y},{x},{main_y},0,140)\\fad(60,90){pop}}}{txt}")
+        for col, dx in (("&H000000FF", -9), ("&H00FFFF00", 9)):  # chromatic glitch ghosts, gone after 0.22 s
+            ghost_end = ass_time(min(c["end"], c["start"] + 0.24))
+            ev.append(f"Dialogue: 5,{st},{ghost_end},GHOST,,0,0,0,,"
+                      f"{{\\1c{col}\\alpha&H50&\\move({x - 36 + dx},{main_y},{x + dx // 3},{main_y},0,180)\\t(60,220,\\alpha&HFF&)}}{bare}")
+        if english and c["en"]:
+            ev.append(f"Dialogue: 6,{st},{en_t},SUB,,0,0,0,,{{\\pos({x},{sub_y})\\fad(80,80)}}{ass_text(plain(c['en']))}")
+    Path(path).write_text(_ass_head(font) + "\n".join(ev) + "\n", encoding="utf-8")
+
+
+def shot_plan(scene, min_len=1.3, max_len=3.6):
+    """Cut points follow the speech: a new shot at each sentence, long sentences split."""
+    dur = scene["duration"]
+    points = sorted({0.0} | {round(ln["start"], 3) for ln in scene["lines"] if 0.3 < ln["start"] < dur - 0.6})
+    bounds = points + [dur]
+    shots = []
+    for a, b in zip(bounds, bounds[1:]):
+        n = max(1, math.ceil((b - a) / max_len))
+        for k in range(n):
+            shots.append((b - a) / n)
+    merged = []
+    for d in shots:
+        if merged and (d < min_len or merged[-1] < min_len):
+            merged[-1] += d
+        else:
+            merged.append(d)
+    return merged or [dur]
+
+
+def grade_filter():
+    return ("eq=contrast=1.12:saturation=1.12:brightness=-0.035,"
+            "colorbalance=rs=-0.04:gs=-0.01:bs=0.06:rh=0.06:gh=0.02:bh=-0.05,"
+            "vignette=angle=PI/4.3,noise=alls=5:allf=t")
+
+
+def render_scene_dynamic(scene, shots, out_mp4, ass_path, fontsdir, T=0.22):
+    """shots: [(path, start, seconds, is_image)]; seconds already include nothing extra."""
+    dur = scene["duration"]
+    n = len(shots)
+    cmd = ["ffmpeg", "-y", "-v", "error"]
+    filters = []
+    for i, (path, start, use, is_image) in enumerate(shots):
+        L = use + (T if i < n - 1 else 0) + 0.1
+        zoom_in = random.random() < 0.7
+        z0, z1 = (1.0, 1.13) if zoom_in else (1.13, 1.0)
+        flip = ",hflip" if random.random() < 0.35 else ""
+        if is_image:
+            cmd += ["-loop", "1", "-framerate", str(FPS), "-t", f"{L:.2f}", "-i", str(path)]
+        else:
+            if start > 0:
+                cmd += ["-ss", f"{start:.2f}"]
+            cmd += ["-stream_loop", "-1", "-t", f"{L:.2f}", "-i", str(path)]
+        filters.append(
+            f"[{i}:v]fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}{flip},"
+            f"scale=w='2*trunc({W}*({z0}+({z1 - z0})*t/{L:.3f})/2)':h=-2:eval=frame,crop={W}:{H},"
+            f"setsar=1,format=yuv420p,trim=0:{L:.3f},setpts=PTS-STARTPTS[s{i}]")
+    last, offset, cuts = "s0", 0.0, []
+    for i in range(1, n):
+        offset += shots[i - 1][2]
+        tr = random.choice(XFADES)
+        filters.append(f"[{last}][s{i}]xfade=transition={tr}:duration={T}:offset={offset:.3f}[x{i}]")
+        last = f"x{i}"
+        cuts.append(offset + T / 2)
+    glitch = "+".join(f"between(t,{c - 0.06:.2f},{c + 0.1:.2f})" for c in cuts)
+    gl = f",rgbashift=rh=-10:bh=10:enable='{glitch}'" if cuts else ""
+    ass_esc = str(ass_path).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+    fd = str(fontsdir).replace(":", "\\:")
+    filters.append(f"[{last}]tpad=stop_mode=clone:stop_duration=1,trim=0:{dur:.3f},setpts=PTS-STARTPTS,"
+                   f"{grade_filter()}{gl},subtitles='{ass_esc}':fontsdir='{fd}',format=yuv420p[vout]")
+    cmd += ["-i", str(scene["wav"])]
+    cmd += ["-filter_complex", ";".join(filters), "-map", "[vout]", "-map", f"{n}:a",
+            "-t", f"{dur:.3f}",
+            "-c:v", "libx264", "-preset", "superfast", "-crf", "24", "-maxrate", "1500k", "-bufsize", "3000k",
+            "-r", str(FPS), "-g", str(FPS * 2),
+            "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
+            "-video_track_timescale", "15360", str(out_mp4)]
+    run(cmd)
+
+
+ENDCARD = {"es": "SUSCRÍBETE", "en": "SUBSCRIBE", "fr": "ABONNE-TOI", "pt": "INSCREVA-SE",
+           "de": "ABONNIEREN", "it": "ISCRIVITI"}
+
+
+def render_endcard(out_mp4, ass_path, font, fontsdir, seconds=5.0):
+    """'SUSCRÍBETE / SUBSCRIBE' on a dark animated background with sparkles and a light sweep."""
+    x, y = W // 2, int(H * 0.48)
+    main = ENDCARD.get(LANG["main"], "SUBSCRIBE")
+    second = ENDCARD.get(LANG["sub"], "") if LANG["sub"] and LANG["sub"] != LANG["main"] else ""
+    ev = [f"Dialogue: 3,{ass_time(0.1)},{ass_time(seconds)},END,,0,0,0,,"
+          f"{{\\pos({x},{y})\\fscx160\\fscy160\\blur8\\alpha&HFF&\\t(0,450,\\fscx100\\fscy100\\blur0\\alpha&H00&)}}{main}",
+          f"Dialogue: 4,{ass_time(0.9)},{ass_time(2.6)},END,,0,0,0,,"
+          f"{{\\pos({x},{y})\\1c&H00FFFFFF&\\bord0\\shad0\\blur3\\alpha&H40&"
+          f"\\clip({x - W},0,{x - W + 90},{H})\\t(0,1600,\\clip({x + W},0,{x + W + 90},{H}))}}{main}"]
+    if second:
+        ev.append(f"Dialogue: 3,{ass_time(0.5)},{ass_time(seconds)},ENDSUB,,0,0,0,,"
+                  f"{{\\pos({x},{y + int(CAP['title'] * 1.6)})\\fad(400,0)}}{second}")
+    for _ in range(46):  # sparkles drifting up
+        sx, sy = random.randint(0, W), random.randint(int(H * 0.2), H)
+        t0 = random.uniform(0, seconds - 1.2)
+        r = random.choice((2, 2, 3, 4))
+        ev.append(f"Dialogue: 1,{ass_time(t0)},{ass_time(min(seconds, t0 + random.uniform(1.2, 2.6)))},GHOST,,0,0,0,,"
+                  f"{{\\an7\\bord0\\shad0\\blur1.5\\1c&H00A8E6FF&\\move({sx},{sy},{sx + random.randint(-20, 20)},{sy - random.randint(60, 180)})"
+                  f"\\fad(300,400)\\p1}}m 0 0 b {r} 0 {r} {r} 0 {r} b {-r} {r} {-r} 0 0 0{{\\p0}}")
+    Path(ass_path).write_text(_ass_head(font) + "\n".join(ev) + "\n", encoding="utf-8")
+    ass_esc = str(ass_path).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+    fd = str(fontsdir).replace(":", "\\:")
+    run(["ffmpeg", "-y", "-v", "error",
+         "-f", "lavfi", "-i", f"gradients=s={W}x{H}:r={FPS}:c0=0x05060a:c1=0x1a1d26:speed=0.02:d={seconds + 0.5:.2f}",
+         "-f", "lavfi", "-i", f"anullsrc=r=48000:cl=stereo",
+         "-filter_complex", f"[0:v]trim=0:{seconds:.2f},setpts=PTS-STARTPTS,setsar=1,vignette=angle=PI/3.5,"
+                            f"noise=alls=4:allf=t,subtitles='{ass_esc}':fontsdir='{fd}',format=yuv420p[v]",
+         "-map", "[v]", "-map", "1:a", "-t", f"{seconds:.2f}",
+         "-c:v", "libx264", "-preset", "superfast", "-crf", "24", "-maxrate", "1500k", "-bufsize", "3000k",
+         "-r", str(FPS), "-g", str(FPS * 2), "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
+         "-video_track_timescale", "15360", str(out_mp4)])
+
 # --------------------------------------------------------------------------
 # 5. OUTPUT HELPERS
 # --------------------------------------------------------------------------
@@ -894,7 +1230,7 @@ def write_srt(path, cues, key):
         if not c[key]:
             continue
         n += 1
-        out.append(f"{n}\n{srt_time(c['start'])} --> {srt_time(c['end'])}\n{c[key]}\n")
+        out.append(f"{n}\n{srt_time(c['start'])} --> {srt_time(c['end'])}\n{plain(c[key])}\n")
     Path(path).write_text("\n".join(out), encoding="utf-8")
 
 
@@ -934,6 +1270,8 @@ def main():
     ap.add_argument("--channel", default="", help="channel name shown small in the top-left corner")
     ap.add_argument("--format", default="horizontal", choices=["horizontal", "vertical"],
                     help="horizontal 16:9 (YouTube) or vertical 9:16 (Shorts, TikTok, Reels)")
+    ap.add_argument("--style", default="classic", choices=["classic", "dynamic"],
+                    help="classic: calm, long clips. dynamic: punchy lines, fast cuts, glitch text, cinematic look")
     ap.add_argument("--font", default="Montserrat")
     ap.add_argument("--out", default="out")
     ap.add_argument("--work", default="work")
@@ -942,6 +1280,10 @@ def main():
     args = ap.parse_args()
 
     set_format(args.format == "vertical", args.text_size)
+    STYLE["dynamic"] = args.style == "dynamic"
+    if STYLE["dynamic"]:
+        args.rate = "+0%" if args.rate == "-6%" else args.rate  # a bit more energy
+        log("Style: dynamic (fast cuts, kinetic text, cinematic grade)")
     LANG["main"] = args.language.lower().strip() or "es"
     sub = args.subtitles.lower().strip()
     if args.english is not None and str(args.english).lower() in ("0", "false", "no", "n"):
@@ -1061,15 +1403,36 @@ def main():
                     source = own if idx % 2 == 0 else pexels
                 else:
                     source = own or pexels
-                clips = source.clips_for(sc["search"], sc["duration"]) if source else []
-                if source and not clips:
-                    log(f"  no footage for '{sc['search']}', using gradient")
-                cues = caption_cues(sc["lines"])
                 ass = work / f"scene_{idx:04d}.ass"
                 title = (outline.get("title_es", args.topic), outline.get("title_en", "")) if idx == 0 else None
-                write_ass(ass, cues, english, args.font, args.channel, title, sc["duration"])
                 mp4 = scenes_dir / f"scene_{idx:04d}.mp4"
-                fut = pool.submit(render_scene, sc, clips, mp4, ass, GRADIENTS[idx % len(GRADIENTS)], fontsdir)
+                shots = []
+                if STYLE["dynamic"] and source:
+                    for d in shot_plan(sc):
+                        if own and pexels:  # mix: alternate sources shot by shot
+                            src = own if random.random() < 0.5 else pexels
+                        else:
+                            src = source
+                        sh = src.shot(d) or (pexels.shot(d) if pexels and src is not pexels else None)
+                        if not sh:
+                            break
+                        shots.append((sh[0], sh[1], d, sh[3]))
+                if shots:
+                    clips = []
+                    cues = dyn_cues(sc["lines"])
+                    write_ass_dynamic(ass, cues, english, args.font, args.channel, title, sc["duration"])
+                    fut = pool.submit(render_scene_dynamic, sc, shots, mp4, ass, fontsdir)
+                else:
+                    clips = source.clips_for(sc["search"], sc["duration"]) if source else []
+                    if source and not clips:
+                        log(f"  no footage for '{sc['search']}', using gradient")
+                    if STYLE["dynamic"]:
+                        cues = dyn_cues(sc["lines"])
+                        write_ass_dynamic(ass, cues, english, args.font, args.channel, title, sc["duration"])
+                    else:
+                        cues = caption_cues(sc["lines"])
+                        write_ass(ass, cues, english, args.font, args.channel, title, sc["duration"])
+                    fut = pool.submit(render_scene, sc, clips, mp4, ass, GRADIENTS[idx % len(GRADIENTS)], fontsdir)
                 jobs.append((fut, sc, clips, source, cues, ass, mp4))
             for fut, sc, clips, source, cues, ass, mp4 in jobs:
                 fut.result()
@@ -1079,7 +1442,7 @@ def main():
                 elapsed += sc["duration"]
                 sc["wav"].unlink(missing_ok=True)
                 ass.unlink(missing_ok=True)
-                if source is pexels:
+                if source is pexels and not STYLE["dynamic"]:
                     for clip in clips:  # free disk space; stock clips are never reused
                         clip[0].unlink(missing_ok=True)
                 log(f"  scene {len(scene_files)} done ({sc['duration']:.0f}s) - total {elapsed / 60:.1f} / {target / 60:.0f} min")
@@ -1093,6 +1456,14 @@ def main():
             raise RuntimeError(f"No video could be made: {problem}")
         log(f"Saving the {elapsed / 60:.1f} minutes made so far instead of losing them.")
 
+    if STYLE["dynamic"] and scene_files:
+        try:
+            end_mp4 = scenes_dir / "scene_end.mp4"
+            render_endcard(end_mp4, work / "end.ass", args.font, fontsdir)
+            scene_files.append(end_mp4)
+            elapsed += 5.0
+        except Exception as e:
+            log(f"  end card skipped: {e}")
     log("Joining scenes")
     lst = work / "scenes.txt"
     lst.write_text("".join(f"file '{p.resolve()}'\n" for p in scene_files))

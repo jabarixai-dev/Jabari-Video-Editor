@@ -258,6 +258,12 @@
             </select>
           </label>
         </div>
+        <label for="fxStyle">Editing style
+          <select id="fxStyle">
+            <option value="classic">Classic: calm, long shots</option>
+            <option value="dynamic">Dynamic: fast cuts, punchy text, cinematic</option>
+          </select>
+        </label>
         <label for="fxBg">Backgrounds
           <select id="fxBg">
             <option value="stock">Stock footage (Pixabay)</option>
@@ -1997,7 +2003,7 @@
     if ($('fxBg').value !== 'stock' && !/drive\.google\.com\/.*folders\//.test($('fxFolder').value)) {
       msg('Paste your Google Drive folder link first.', 'warn'); $('fxFolder').focus(); return;
     }
-    lsSet('jve-fx-bg', $('fxBg').value); lsSet('jve-fx-format', $('fxFormat').value);
+    lsSet('jve-fx-bg', $('fxBg').value); lsSet('jve-fx-style', $('fxStyle').value); lsSet('jve-fx-format', $('fxFormat').value);
     lsSet('jve-fx-lang', $('fxLang').value); lsSet('jve-fx-voice', $('fxVoice').value);
     lsSet('jve-fx-subs', $('fxSubs').value); lsSet('jve-fx-size', $('fxSize').value); lsSet('jve-fx-folder', $('fxFolder').value.trim());
     $('fxStart').disabled = true;
@@ -2007,7 +2013,7 @@
       inputs: { topic: topic, minutes: String(mins), voice: $('fxVoice').value,
                 language: $('fxLang').value, subtitles: $('fxSubs').value, text_size: $('fxSize').value,
                 channel_name: $('fxChannel').value.trim(),
-                backgrounds: $('fxBg').value, format: $('fxFormat').value, clips_folder: $('fxBg').value === 'stock' ? '' : $('fxFolder').value.trim() }
+                backgrounds: $('fxBg').value, style: $('fxStyle').value, format: $('fxFormat').value, clips_folder: $('fxBg').value === 'stock' ? '' : $('fxFolder').value.trim() }
     }}).then(function () {
       msg('Started. It shows in "Your videos" below in a few seconds.', 'good');
       lsSet('jve-fx-channel', $('fxChannel').value.trim());
@@ -2018,6 +2024,7 @@
   });
   $('fxChannel').value = lsGet('jve-fx-channel') || '';
   $('fxBg').value = lsGet('jve-fx-bg') || 'stock';
+  $('fxStyle').value = lsGet('jve-fx-style') || 'classic';
   $('fxFormat').value = lsGet('jve-fx-format') || 'horizontal';
   var VOICES = {
     es: [['dalia', 'Dalia (Mexico)'], ['paloma', 'Paloma (US Spanish)'], ['elvira', 'Elvira (Spain)'], ['salome', 'Salomé (Colombia)'], ['elena', 'Elena (Argentina)']],
