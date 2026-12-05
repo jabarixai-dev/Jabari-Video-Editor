@@ -73,3 +73,17 @@ Pick **Format: vertical** for 9:16 videos (720x1280) for Shorts, TikTok and Reel
 - **Second subtitle line:** any of those languages, or none.
 - **Text size:** normal (now bigger than the first version), large or extra large. Caption line length adjusts automatically, and the opening title shrinks if needed so it never touches the captions.
 - Every format (including vertical) can be 1 to 120 minutes, so it works for livestreams too.
+
+## Live chat assistant
+
+An AI that answers viewers in your YouTube live chat while you stream: it welcomes new people (once each), answers questions and requests, and thanks Super Chats and new members. It skips spam and links, never starts conversations by itself, and says it is an AI. Free: it runs on GitHub Actions and uses the same free AI keys as the video factory.
+
+**One-time setup (about 10 minutes):**
+1. *(Recommended)* Make a Brand Account for the assistant: YouTube → your picture → Settings → **Add or manage your channel(s)** → **Create a channel**, name it e.g. `Asistente 🤖`. Then, in YouTube Studio of your main channel → Settings → Community, add it as a **moderator**. (You can skip this and let it post as your own channel; replies then start with 🤖.)
+2. In Google Cloud (the same project as the Drive setup) → APIs & Services → Library → **YouTube Data API v3** → Enable.
+3. Open the [OAuth Playground](https://developers.google.com/oauthplayground), tap the gear, tick **Use your own OAuth credentials** and paste the same client ID and secret you used for Drive. In Step 1 type `https://www.googleapis.com/auth/youtube.force-ssl` → Authorize APIs → sign in and **pick the assistant channel** (or your own) → if Google says the app isn't verified, tap Advanced → Continue. Step 2 → **Exchange authorization code for tokens** → copy the **Refresh token**.
+4. Add it as a repository secret named `YT_REFRESH_TOKEN`.
+
+**Use it:** app → Long video tab → **Live chat assistant** → paste your stream link (or your channel @handle) → **Start chat assistant** once the stream is live. **Test replies** shows what it would say to sample messages, without touching YouTube. It stops by itself when the stream ends or after the hours you set (max 5.5), or tap **Stop**.
+
+**Free limits:** YouTube gives 10,000 API units a day (reading the chat costs 5 per check, a reply costs 20). A 3-hour stream uses roughly 4,000–7,000, leaving room for 100+ replies. The limit resets at midnight Pacific time (9am in Nigeria).

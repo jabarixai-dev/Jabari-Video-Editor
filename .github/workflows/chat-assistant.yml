@@ -1,0 +1,63 @@
+name: Live chat assistant
+run-name: "Chat assistant ${{ inputs.stream == 'test' && '(test)' || '' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      stream:
+        description: "Stream link, or your channel @handle (finds the live stream), or 'test'. Empty = the assistant account's own live stream"
+        required: false
+        default: ""
+        type: string
+      language:
+        description: "Main language of the channel"
+        required: true
+        default: es
+        type: choice
+        options: [es, en, fr, pt, de, it]
+      hours:
+        description: "Stop after this many hours (max 5.5)"
+        required: true
+        default: "3"
+        type: string
+      info:
+        description: "Things the assistant should know (optional), e.g. new videos every day at 8pm"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chat-assistant
+  cancel-in-progress: true
+
+jobs:
+  chat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -q requests
+
+      - name: Answer the live chat
+        env:
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          STREAM: ${{ inputs.stream }}
+          LANGUAGE: ${{ inputs.language }}
+          HOURS: ${{ inputs.hours }}
+          INFO: ${{ inputs.info }}
+        run: |
+          H=$(python -c "import sys;print(min(5.5,max(0.1,float(sys.argv[1] or 3))))" "$HOURS")
+          python factory/chat_assistant.py --stream "$STREAM" --language "$LANGUAGE" --hours "$H" --info "$INFO"
