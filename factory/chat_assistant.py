@@ -54,7 +54,7 @@ def short_name(title):
     """'Luna 🤖' -> 'Luna', 'Esperanza IA' -> 'Esperanza'."""
     n = re.sub(r"[^\w\s'.-]", "", title or "", flags=re.U)
     n = re.sub(r"\b(IA|AI|bot|asistente|assistant)\b", "", n, flags=re.I)
-    return re.sub(r"\s+", " ", n).strip()[:30]
+    return re.sub(r"\s+", " ", n).strip(" -.'")[:30]
 
 
 INTRO = {
