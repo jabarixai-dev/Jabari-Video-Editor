@@ -511,9 +511,11 @@ class StockFootage:
             return self.search_cache[k]
         items = []
         if name == "pixabay":
-            r = self._get(name, "https://pixabay.com/api/videos/",
-                          params={"key": key, "q": query[:100], "video_type": "film", "safesearch": "true",
-                                  "per_page": 50, "page": page})
+            params = {"key": key, "q": query[:100], "video_type": "film", "safesearch": "true",
+                      "per_page": 50, "page": page}
+            if query in self.POOL_QUERIES:
+                params["category"] = "people"  # keeps the dynamic pool on people, not animals or plants
+            r = self._get(name, "https://pixabay.com/api/videos/", params=params)
             for v in (r.json().get("hits", []) if r else []):
                 files = v.get("videos", {})
                 pick = None
@@ -590,7 +592,7 @@ class StockFootage:
         "woman city night", "woman gym workout", "woman boxing training", "woman running sunrise",
         "woman beach sunset", "woman walking city", "strong woman", "woman smiling portrait",
         "african woman portrait", "latina woman portrait", "woman mountain top", "woman office confident",
-        "woman wind hair", "woman rain city", "athlete woman", "woman meditation sunrise",
+        "woman wind hair", "woman rain city", "athlete woman", "woman portrait night",
     ]
     POOL_MAX = 140
 
@@ -992,6 +994,12 @@ GOLD = "&H0037D7FF"
 XFADES = ["hblur", "smoothleft", "smoothright", "zoomin", "slideup", "fade", "hblur", "smoothup"]
 
 
+SMALL_WORDS = {"la", "el", "los", "las", "un", "una", "de", "del", "tu", "tus", "mi", "mis", "su", "sus", "y", "o",
+               "a", "al", "en", "que", "con", "por", "para", "lo", "se", "te", "no", "es", "the", "a", "an", "of",
+               "to", "your", "my", "and", "in", "on", "le", "les", "des", "du", "et", "o", "os", "as", "um", "uma",
+               "der", "die", "das", "und", "il", "lo", "gli", "di", "e", "per"}
+
+
 def dyn_words(text):
     """[(word, is_key)] from 'Eres una *leona*.' Markers may span several words."""
     out, key = [], False
@@ -1028,6 +1036,13 @@ def dyn_cues(lines):
             if re.search(r"[,;:.!?]$", w[0]) and len(cur) >= 2:
                 chunks.append(cur)
                 cur = []
+        # never end a cue on a small word like "la", "de", "tu": move it to the next cue
+        for i in range(len(chunks) - 1):
+            while len(chunks[i]) > 1 and chunks[i][-1][0].lower().strip("¡¿") in SMALL_WORDS:
+                chunks[i + 1].insert(0, chunks[i].pop())
+        if cur and chunks:
+            while len(chunks[-1]) > 1 and chunks[-1][-1][0].lower().strip("¡¿") in SMALL_WORDS:
+                cur.insert(0, chunks[-1].pop())
         if cur:
             if chunks and len(cur) == 1 and len(chunks[-1]) <= 3:
                 chunks[-1] += cur
@@ -1044,7 +1059,7 @@ def dyn_cues(lines):
 
 
 def _ass_head(font):
-    big = int(CAP["es"] * 1.3)
+    big = int(CAP["es"] * 1.4)
     return f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {W}
@@ -1089,7 +1104,7 @@ def write_ass_dynamic(path, cues, english, font, channel, title=None, scene_end=
                       f"{{\\fs{fs}\\bord0\\shad0\\1c{col}\\alpha&H60&\\move({x + dx},{ty},{x},{ty},0,300)\\t(0,350,\\alpha&HFF&)}}{ass_text(es_t)}")
         ev.append(f"Dialogue: 4,{ass_time(0.15)},{ass_time(4.6)},TITLE,,0,0,0,,"
                   f"{{\\fs{fs}\\pos({x},{ty})\\fad(0,400)\\fscx130\\fscy130\\blur6\\t(0,250,\\fscx100\\fscy100\\blur0)}}{ass_text(es_t)}")
-    big = int(CAP["es"] * 1.3)
+    big = int(CAP["es"] * 1.4)
     for c in cues:
         st, en_t = ass_time(c["start"]), ass_time(c["end"])
         parts = []
