@@ -1,5 +1,5 @@
 name: Make long video
-run-name: "${{ inputs.topic }} (${{ inputs.minutes }} min${{ inputs.format == 'vertical' && ', vertical' || '' }}${{ inputs.style == 'dynamic' && ', dynamic' || '' }})"
+run-name: "${{ inputs.topic }} (${{ inputs.minutes }} min${{ inputs.format == 'vertical' && ', vertical' || '' }}${{ inputs.style == 'dynamic' && ', dynamic' || '' }}${{ contains(inputs.lesson, 'quiz') && ', quiz' || '' }}${{ contains(inputs.lesson, 'tutorial') && ', tutorial' || '' }})"
 
 on:
   workflow_dispatch:
@@ -24,7 +24,7 @@ on:
         required: true
         default: es
         type: choice
-        options: [es, en, fr, pt, de, it]
+        options: [es, en, fr, pt, de, it, ja, ko, zh, ar, hi, ru, tr, id, nl, sw, pl, vi, th]
       voice:
         description: "Voice (auto = best female voice for the language, or e.g. dalia, jenny, ezinne, denise)"
         required: false
@@ -35,7 +35,7 @@ on:
         required: true
         default: en
         type: choice
-        options: [en, es, fr, pt, de, it, none]
+        options: [en, es, fr, pt, de, it, ja, ko, zh, ar, hi, ru, tr, id, nl, sw, pl, vi, th, none]
       text_size:
         description: "Text size"
         required: true
@@ -56,6 +56,11 @@ on:
         options: [stock, own, mix]
       clips_folder:
         description: "Your clips: Google Drive folder link shared as 'Anyone with the link' (for own or mix)"
+        required: false
+        default: ""
+        type: string
+      lesson:
+        description: "Quiz / tutorial settings (JSON, filled in by the app). Empty = normal long video"
         required: false
         default: ""
         type: string
@@ -85,7 +90,7 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-montserrat || sudo apt-get install -y -qq ffmpeg
+          sudo apt-get install -y -qq ffmpeg fonts-montserrat fonts-noto-core fonts-noto-cjk || sudo apt-get install -y -qq ffmpeg
           pip install -q -r factory/requirements.txt
 
       - name: Make the video
@@ -107,13 +112,23 @@ jobs:
           FORMAT: ${{ inputs.format || 'horizontal' }}
           CLIPS_FOLDER: ${{ inputs.clips_folder }}
           GDRIVE_API_KEY: ${{ secrets.GDRIVE_API_KEY }}
+          LESSON: ${{ inputs.lesson }}
         run: |
           set -o pipefail
-          python factory/make_video.py --topic "$TOPIC" --minutes "$MINUTES" \
-            --voice "$VOICE" --language "$LANGUAGE" --subtitles "$SUBTITLES" --text-size "$TEXT_SIZE" --style "$STYLE" \
-            --channel "$CHANNEL" \
-            --backgrounds "$BACKGROUNDS" --clips-folder "$CLIPS_FOLDER" --format "$FORMAT" \
-            --out out --work "$RUNNER_TEMP/work" 2>&1 | tee make.log || {
+          make_it() {
+            if [ -n "$LESSON" ]; then
+              python factory/make_lesson.py --config "$LESSON" --topic "$TOPIC" --minutes "$MINUTES" \
+                --voice "$VOICE" --language "$LANGUAGE" --subtitles "$SUBTITLES" --channel "$CHANNEL" \
+                --format "$FORMAT" --out out --work "$RUNNER_TEMP/work"
+            else
+              python factory/make_video.py --topic "$TOPIC" --minutes "$MINUTES" \
+                --voice "$VOICE" --language "$LANGUAGE" --subtitles "$SUBTITLES" --text-size "$TEXT_SIZE" --style "$STYLE" \
+                --channel "$CHANNEL" \
+                --backgrounds "$BACKGROUNDS" --clips-folder "$CLIPS_FOLDER" --format "$FORMAT" \
+                --out out --work "$RUNNER_TEMP/work"
+            fi
+          }
+          make_it 2>&1 | tee make.log || {
             {
               echo "## The video failed"
               echo ""
@@ -138,6 +153,7 @@ jobs:
             echo "NOTE: $PROBLEM" >> out/youtube.txt
             echo "> **Note:** $PROBLEM" >> "$GITHUB_STEP_SUMMARY"
           fi
+          shopt -s nullglob
           gh release create "$TAG" out/video.mp4 out/*.srt out/youtube.txt \
             --title "$TITLE ($MIN min)" --notes-file out/youtube.txt --latest=false
           URL="https://github.com/${{ github.repository }}/releases/download/$TAG/video.mp4"

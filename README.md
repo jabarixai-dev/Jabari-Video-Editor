@@ -91,3 +91,13 @@ An AI that answers viewers in your YouTube live chat while you stream: it welcom
 **Several channels:** add the assistant account as a moderator on each channel, then start it once per stream with that stream's link. Each runs separately with its own Stop button; starting the same stream again restarts only that one.
 
 **Free limits:** YouTube gives 10,000 API units a day (reading the chat costs 5 per check, a reply costs 20). A 3-hour stream uses roughly 4,000–7,000, leaving room for 100+ replies. The limit is shared by everything using your Google Cloud project, so two long streams on the same day can run it out; for more, make a second Google Cloud project with its own client and token. The limit resets at midnight Pacific time (9am in Nigeria).
+
+## Quiz and tutorial videos (drawn by code)
+
+In the app's Long video tab, pick **What to make**:
+
+- **Quiz**: a word in the narration language, a countdown (2-15 s, with ticks), then the answer is revealed in the answer language, spoken twice (the second time slowly) with an example sentence, plus a review round and an end card. Choose any two languages, level, countdown and number of words.
+- **Tutorial**: step-by-step how-to. With no screenshots each step is an animated drawn screen (phone or browser, moving cursor, highlight, toggles, typing). With a Drive folder of screenshots (named 1, 2, 3 ..., shared as "Anyone with the link"), a free vision AI (Gemini, then Groq) reads each screenshot, writes the narration in your language and the video spotlights the part being explained. Optional notes: `1: tap the green button; 3: type your name`.
+
+No stock footage is used. Files: `factory/make_lesson.py`; it runs from the same **Make long video** workflow (the `lesson` input is filled in by the app). Local test: `python factory/make_lesson.py --mode quiz --topic Casa --words 4 --offline-test`.
+Languages: es, en, fr, pt, de, it, ja, ko, zh, ar, hi, ru, tr, id, nl, sw, pl, vi, th (free Edge voices). Yoruba, Igbo and Hausa have no free voice.

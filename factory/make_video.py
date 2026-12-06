@@ -115,6 +115,23 @@ VOICES = {
     "katja": "de-DE-KatjaNeural", "elsa": "it-IT-ElsaNeural",
 }
 DEFAULT_VOICE = {"es": "dalia", "en": "jenny", "fr": "denise", "pt": "francisca", "de": "katja", "it": "elsa"}
+
+# More languages (free Edge neural voices), also used by make_lesson.py
+LANGUAGES.update({
+    "ja": "Japanese", "ko": "Korean", "zh": "Chinese (Mandarin)", "ar": "Arabic", "hi": "Hindi",
+    "ru": "Russian", "tr": "Turkish", "id": "Indonesian", "nl": "Dutch", "sw": "Swahili",
+    "pl": "Polish", "vi": "Vietnamese", "th": "Thai",
+})
+VOICES.update({
+    "nanami": "ja-JP-NanamiNeural", "sunhi": "ko-KR-SunHiNeural", "xiaoxiao": "zh-CN-XiaoxiaoNeural",
+    "zariyah": "ar-SA-ZariyahNeural", "swara": "hi-IN-SwaraNeural", "svetlana": "ru-RU-SvetlanaNeural",
+    "emel": "tr-TR-EmelNeural", "gadis": "id-ID-GadisNeural", "colette": "nl-NL-ColetteNeural",
+    "zuri": "sw-KE-ZuriNeural", "zofia": "pl-PL-ZofiaNeural", "hoaimy": "vi-VN-HoaiMyNeural",
+    "premwadee": "th-TH-PremwadeeNeural",
+})
+DEFAULT_VOICE.update({"ja": "nanami", "ko": "sunhi", "zh": "xiaoxiao", "ar": "zariyah", "hi": "swara",
+                      "ru": "svetlana", "tr": "emel", "id": "gadis", "nl": "colette", "sw": "zuri",
+                      "pl": "zofia", "vi": "hoaimy", "th": "premwadee"})
 LANG = {"main": "es", "sub": "en"}  # set in main()
 
 
