@@ -1024,12 +1024,13 @@ def dyn_words(text):
 def dyn_cues(lines):
     """Short punchy cues (up to ~4 words) timed by character share inside each sentence."""
     cues = []
-    max_chars = max(10, int(CAP["chars"] * 1.25))
+    max_chars = max(10, int(CAP["chars"] * 1.1))
+    max_words = 3 if VERTICAL else 4
     for ln in lines:
         words = dyn_words(ln["es"])
         chunks, cur = [], []
         for w in words:
-            if cur and (len(cur) >= 4 or len(" ".join(x for x, _ in cur + [w])) > max_chars):
+            if cur and (len(cur) >= max_words or len(" ".join(x for x, _ in cur + [w])) > max_chars):
                 chunks.append(cur)
                 cur = []
             cur.append(w)
@@ -1052,14 +1053,24 @@ def dyn_cues(lines):
         total = sum(len(" ".join(x for x, _ in c)) for c in chunks) or 1
         t, span = ln["start"], ln["end"] - ln["start"]
         for c, en in zip(chunks, en_chunks):
-            d = span * len(" ".join(x for x, _ in c)) / total
-            cues.append({"start": t, "end": t + d, "words": c, "es": " ".join(x for x, _ in c), "en": en})
+            text = " ".join(x for x, _ in c)
+            d = span * len(text) / total
+            wt, pos = [], 0  # when each word appears, by its share of the characters
+            for x, _ in c:
+                wt.append(d * pos / max(1, len(text)))
+                pos += len(x) + 1
+            cues.append({"start": t, "end": t + d, "words": c, "wt": wt, "es": text, "en": en})
             t += d
     return cues
 
 
+DYN_BIG = 1.6      # main caption size vs. the classic caption size
+DYN_KEY = 1.3      # key word size vs. the main caption
+DYN_SUB = 1.35     # second-language line size vs. the classic subtitle size
+
+
 def _ass_head(font):
-    big = int(CAP["es"] * 1.4)
+    big = int(CAP["es"] * DYN_BIG)
     return f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {W}
@@ -1071,7 +1082,7 @@ ScaledBorderAndShadow: yes
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: DYN,{font},{big},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,-1,0,0,100,100,0,0,1,4,3,2,{CAP["side"]},{CAP["side"]},0,1
 Style: GHOST,{font},{big},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,-1,0,0,100,100,0,0,1,0,0,2,{CAP["side"]},{CAP["side"]},0,1
-Style: SUB,{font},{CAP["en"]},&H00F0F0F0,&H00F0F0F0,&H00000000,&H80000000,-1,-1,0,0,100,100,0,0,1,2.6,1.5,2,{CAP["side"] + 20},{CAP["side"] + 20},0,1
+Style: SUB,{font},{int(CAP["en"] * DYN_SUB)},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,-1,0,0,100,100,0,0,1,3.2,2,2,{CAP["side"] + 20},{CAP["side"] + 20},0,1
 Style: TITLE,{font},{CAP["title"]},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,-1,0,0,100,100,0,0,1,5,3,5,{CAP["side"] + 10},{CAP["side"] + 10},0,1
 Style: BRAND,{font},24,&H50FFFFFF,&H50FFFFFF,&H64000000,&H00000000,-1,0,0,0,100,100,1,0,1,1.5,0,7,36,36,28,1
 Style: END,{font},{int(CAP["title"] * 1.9)},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,-1,0,0,100,100,2,0,1,0,4,5,20,20,0,1
@@ -1087,7 +1098,7 @@ def write_ass_dynamic(path, cues, english, font, channel, title=None, scene_end=
     the key word bigger and gold, glitch ghosts and a slide/scale pop on entry."""
     x = W // 2
     sub_y = int(H * 0.75)
-    main_y = sub_y - (int(CAP["en"] * 1.35) + 8 if english else 0)
+    main_y = sub_y - (int(CAP["en"] * DYN_SUB * 1.3) + 10 if english else 0)
     ev = []
     end_all = max([c["end"] for c in cues] + [scene_end or 1])
     if channel:
@@ -1104,24 +1115,104 @@ def write_ass_dynamic(path, cues, english, font, channel, title=None, scene_end=
                       f"{{\\fs{fs}\\bord0\\shad0\\1c{col}\\alpha&H60&\\move({x + dx},{ty},{x},{ty},0,300)\\t(0,350,\\alpha&HFF&)}}{ass_text(es_t)}")
         ev.append(f"Dialogue: 4,{ass_time(0.15)},{ass_time(4.6)},TITLE,,0,0,0,,"
                   f"{{\\fs{fs}\\pos({x},{ty})\\fad(0,400)\\fscx130\\fscy130\\blur6\\t(0,250,\\fscx100\\fscy100\\blur0)}}{ass_text(es_t)}")
-    big = int(CAP["es"] * 1.4)
+    base = int(CAP["es"] * DYN_BIG)
+    usable = W - 2 * CAP["side"]
     for c in cues:
         st, en_t = ass_time(c["start"]), ass_time(c["end"])
-        parts = []
-        for w, k in c["words"]:
+        # shrink this cue if its longest word would not fit on one line
+        widest = max(len(w) * (DYN_KEY if k else 1.0) for w, k in c["words"])
+        big = int(base * min(1.0, usable / max(1.0, widest * base * 0.66)))
+        key = int(big * DYN_KEY)
+        main, ghost = [], []
+        for (w, k), wt in zip(c["words"], c.get("wt") or [0.0] * len(c["words"])):
             w = ass_text(w.upper())
-            parts.append(f"{{\\c{GOLD}\\fs{int(big * 1.45)}}}{w}{{\\c&H00FFFFFF&\\fs{big}}}" if k else w)
-        txt = " ".join(parts)
-        bare = ass_text(c["es"].upper())
-        pop = "\\fscx118\\fscy118\\blur4\\t(0,160,\\fscx100\\fscy100\\blur0)"
-        ev.append(f"Dialogue: 6,{st},{en_t},DYN,,0,0,0,,{{\\move({x - 36},{main_y},{x},{main_y},0,140)\\fad(60,90){pop}}}{txt}")
-        for col, dx in (("&H000000FF", -9), ("&H00FFFF00", 9)):  # chromatic glitch ghosts, gone after 0.22 s
+            ms = int(wt * 1000)
+            size = f"\\fs{key}" if k else f"\\fs{big}"
+            color = f"\\c{GOLD}" if k else "\\c&H00FFFFFF&"
+            # word-by-word reveal: each word snaps in at its own moment, key words glow then settle
+            glow = f"\\blur6\\t({ms},{ms + 220},\\blur0)" if k else ""
+            main.append(f"{{{size}{color}\\alpha&HFF&\\t({ms},{ms + 50},\\alpha&H00&){glow}}}{w}")
+            seen = ms <= 90
+            ghost.append(f"{{{size}" + ("\\alpha&H50&\\t(60,220,\\alpha&HFF&)" if seen else "\\alpha&HFF&") + f"}}{w}")
+        pop = "\\fscx116\\fscy116\\t(0,170,\\fscx100\\fscy100)"
+        ev.append(f"Dialogue: 6,{st},{en_t},DYN,,0,0,0,,{{\\move({x - 30},{main_y},{x},{main_y},0,140)\\fad(0,90){pop}}}" + " ".join(main))
+        for col, dx in (("&H000000FF", -10), ("&H00FFFF00", 10)):  # chromatic glitch ghosts on entry
             ghost_end = ass_time(min(c["end"], c["start"] + 0.24))
             ev.append(f"Dialogue: 5,{st},{ghost_end},GHOST,,0,0,0,,"
-                      f"{{\\1c{col}\\alpha&H50&\\move({x - 36 + dx},{main_y},{x + dx // 3},{main_y},0,180)\\t(60,220,\\alpha&HFF&)}}{bare}")
+                      f"{{\\1c{col}\\move({x - 30 + dx},{main_y},{x + dx // 3},{main_y},0,180)}}" + " ".join(ghost))
         if english and c["en"]:
-            ev.append(f"Dialogue: 6,{st},{en_t},SUB,,0,0,0,,{{\\pos({x},{sub_y})\\fad(80,80)}}{ass_text(plain(c['en']))}")
+            ev.append(f"Dialogue: 6,{st},{en_t},SUB,,0,0,0,,"
+                      f"{{\\move({x},{sub_y + 14},{x},{sub_y},0,160)\\fad(90,80)}}{ass_text(plain(c['en']))}")
     Path(path).write_text(_ass_head(font) + "\n".join(ev) + "\n", encoding="utf-8")
+
+
+SFX = {}
+
+
+def make_sfx(work):
+    """Synthesised sound effects (no downloads, no copyright): whoosh, glitch, boom."""
+    if SFX:
+        return SFX
+    import array
+    sr = SAMPLE_RATE
+    recipes = {
+        "whoosh": ["-f", "lavfi", "-i", f"anoisesrc=color=pink:duration=0.6:amplitude=1:sample_rate={sr}",
+                   "-af", "highpass=f=250,lowpass=f=5500,afade=t=in:d=0.4:curve=exp,afade=t=out:st=0.4:d=0.2:curve=exp,volume=0.55"],
+        "whoosh2": ["-f", "lavfi", "-i", f"anoisesrc=color=white:duration=0.45:amplitude=1:sample_rate={sr}",
+                    "-af", "bandpass=f=1800:width_type=o:w=2.5,afade=t=in:d=0.3:curve=exp,afade=t=out:st=0.3:d=0.15,volume=0.6"],
+        "glitch": ["-f", "lavfi", "-i", f"aevalsrc='0.5*sgn(sin(2*PI*(700+900*floor(mod(t*37,3)))*t))*lt(mod(t,0.06),0.035)':s={sr}:d=0.28",
+                   "-af", "highpass=f=400,volume=0.35"],
+        "boom": ["-f", "lavfi", "-i", f"aevalsrc='0.95*sin(2*PI*(42+90*exp(-10*t))*t)*exp(-2.6*t)+0.25*(random(0)-0.5)*exp(-40*t)':s={sr}:d=1.5",
+                 "-af", "lowpass=f=1200,volume=0.9"],
+    }
+    for name, args in recipes.items():
+        out = work / f"sfx_{name}.wav"
+        run(["ffmpeg", "-y", "-v", "error"] + args + ["-ac", "1", "-ar", str(sr), "-sample_fmt", "s16", str(out)])
+        with wave.open(str(out), "rb") as wf:
+            SFX[name] = array.array("h", wf.readframes(wf.getnframes()))
+    return SFX
+
+
+def mix_sfx(wav_path, events):
+    """Adds [(time, name, gain)] sound effects into a mono 16-bit voice WAV, in place."""
+    import array
+    with wave.open(str(wav_path), "rb") as wf:
+        params = wf.getparams()
+        pcm = array.array("h", wf.readframes(wf.getnframes()))
+    n = len(pcm)
+    for t, name, gain in events:
+        fx = SFX.get(name)
+        if not fx:
+            continue
+        i0 = int(max(0.0, t) * SAMPLE_RATE)
+        for j in range(min(len(fx), n - i0)):
+            v = pcm[i0 + j] + int(fx[j] * gain)
+            pcm[i0 + j] = 32767 if v > 32767 else (-32768 if v < -32768 else v)
+    with wave.open(str(wav_path), "wb") as wf:
+        wf.setparams(params)
+        wf.writeframes(pcm.tobytes())
+
+
+def sfx_events(shot_lengths, cues, first_scene=False):
+    """Whoosh (or glitch) on every cut, a deep boom on key words (not more than every ~3.5 s)."""
+    ev, t = [], 0.0
+    for d in shot_lengths[:-1]:
+        t += d
+        if random.random() < 0.25:
+            ev.append((t - 0.08, "glitch", 0.5))
+        else:
+            ev.append((t - 0.36, random.choice(("whoosh", "whoosh2")), 0.32))
+    last_boom = -10.0
+    if first_scene:
+        ev.append((0.12, "boom", 0.55))
+        last_boom = 0.12
+    for c in cues:
+        for (w, k), wt in zip(c["words"], c.get("wt") or []):
+            at = c["start"] + wt
+            if k and at - last_boom >= 3.5 and at > 0.4:
+                ev.append((at - 0.02, "boom", 0.42))
+                last_boom = at
+    return ev
 
 
 def shot_plan(scene, min_len=1.3, max_len=3.6):
@@ -1435,6 +1526,11 @@ def main():
                 if shots:
                     clips = []
                     cues = dyn_cues(sc["lines"])
+                    try:
+                        make_sfx(work)
+                        mix_sfx(sc["wav"], sfx_events([x[2] for x in shots], cues, idx == 0))
+                    except Exception as e:
+                        log(f"  sound effects skipped: {e}")
                     write_ass_dynamic(ass, cues, english, args.font, args.channel, title, sc["duration"])
                     fut = pool.submit(render_scene_dynamic, sc, shots, mp4, ass, fontsdir)
                 else:
