@@ -408,7 +408,8 @@ def quiz_item_scene(work, name, font, palette, fontsdir, idx, total, it, vc, T, 
         a.shape(t_cd - 0.1, t_rev, cx - bw / 2, by, rrect(bw, 16, 8), "FFFFFF", 0xA0, "\\fad(150,0)", layer=3)
         x0, x1 = cx - bw / 2, cx + bw / 2
         a.shape(t_cd, t_rev, cx - bw / 2, by, rrect(bw, 16, 8), GREEN, 0,
-                f"\\clip({x0:.0f},{by - 4:.0f},{x1:.0f},{by + 20:.0f})\\t(0,{int(T * 1000)},\\clip({x0:.0f},{by - 4:.0f},{x0:.0f},{by + 20:.0f})\\1c&H4D5AFF&)",
+                f"\\clip({x0:.0f},{by - 4:.0f},{x1:.0f},{by + 20:.0f})\\t(0,{int(T * 1000)},\\clip({x0:.0f},{by - 4:.0f},{x0:.0f},{by + 20:.0f}))"
+                f"\\t(0,{int(T * 1000)},\\1c&H4D5AFF&)",
                 layer=4)
     # reveal
     a.shape(t_rev, t_rev + 0.3, 0, 0, rect(W, H), "FFFFFF", 0x70, "\\t(0,300,\\1a&HFF&)", layer=9)
