@@ -313,8 +313,14 @@
         </div>
         </div>
         <div id="fxQuizBox" hidden>
+          <label for="fxKind">Quiz type
+            <select id="fxKind">
+              <option value="vocab">Words: translate a word between two languages</option>
+              <option value="trivia">Trivia: a question with 3 answers (Bible, general knowledge...)</option>
+            </select>
+          </label>
           <div class="two">
-            <label for="fxTo">Answer language (the language you teach)
+            <label for="fxTo" id="fxToLbl">Answer language (the language you teach)
               <select id="fxTo">
                 <option value="en">English</option>
                 <option value="es">Spanish</option>
@@ -2097,11 +2103,11 @@
     if (mode !== 'long') {
       var shots = $('fxShots').value.trim();
       if (mode === 'tutorial' && shots && !/drive\.google\.com\/.*folders\//.test(shots)) { msg('Paste a Google Drive folder link, or clear the box.', 'warn'); $('fxShots').focus(); return; }
-      if (mode === 'quiz' && $('fxTo').value === $('fxLang').value) { msg('Pick two different languages.', 'warn'); return; }
-      lsSet('jve-fx-mode', mode); lsSet('jve-fx-to', $('fxTo').value); lsSet('jve-fx-level', $('fxLevel').value);
+      if (mode === 'quiz' && $('fxKind').value === 'vocab' && $('fxTo').value === $('fxLang').value) { msg('Pick two different languages.', 'warn'); return; }
+      lsSet('jve-fx-mode', mode); lsSet('jve-fx-kind', $('fxKind').value); lsSet('jve-fx-to', $('fxTo').value); lsSet('jve-fx-level', $('fxLevel').value);
       lsSet('jve-fx-secs', $('fxSecs').value); lsSet('jve-fx-shots', shots);
       lesson = JSON.stringify(mode === 'quiz'
-        ? { mode: 'quiz', to_language: $('fxTo').value, level: $('fxLevel').value, seconds: Math.max(2, Math.min(15, Math.round(Number($('fxSecs').value) || 5))), words: Math.max(0, Math.min(150, Math.round(Number($('fxWords').value) || 0))) }
+        ? { mode: 'quiz', kind: $('fxKind').value, to_language: $('fxTo').value, level: $('fxLevel').value, seconds: Math.max(2, Math.min(15, Math.round(Number($('fxSecs').value) || 5))), words: Math.max(0, Math.min(150, Math.round(Number($('fxWords').value) || 0))) }
         : { mode: 'tutorial', folder: shots, notes: $('fxNotes').value.trim().slice(0, 700) });
     } else { lsSet('jve-fx-mode', 'long'); }
     $('fxStart').disabled = true;
@@ -2157,11 +2163,14 @@
     $('fxTutBox').hidden = m !== 'tutorial';
     $('fxSize').parentNode.hidden = m !== 'long';
     $('fxSubs').parentNode.hidden = m === 'quiz';
+    $('fxToLbl').hidden = $('fxKind').value === 'trivia';
     $('fxStart').textContent = m === 'quiz' ? 'Start quiz video' : m === 'tutorial' ? 'Start tutorial video' : 'Start video';
     $('fxTopic').placeholder = m === 'quiz' ? 'Animals, Food, Travel words...' : m === 'tutorial' ? 'How to install WhatsApp, How to open a bank account...' : 'Superar la ansiedad y confiar en Dios';
   }
   $('fxMode').value = lsGet('jve-fx-mode') || 'long';
   $('fxMode').addEventListener('change', applyMode);
+  $('fxKind').addEventListener('change', applyMode);
+  $('fxKind').value = lsGet('jve-fx-kind') || 'vocab';
   $('fxTo').value = lsGet('jve-fx-to') || 'en';
   $('fxLevel').value = lsGet('jve-fx-level') || 'beginner';
   $('fxSecs').value = lsGet('jve-fx-secs') || '5';

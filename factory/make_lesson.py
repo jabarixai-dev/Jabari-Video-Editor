@@ -486,6 +486,196 @@ def run_quiz(args, work, font, fontsdir, offline):
     return files, {"title": title, "title_sub": "", "description": f"{title}\n\n" + "\n".join(f"{i['src']} = {i['dst']}" for i in items)}
 
 
+# ---------------------------------------------------------------- TRIVIA (questions with 3 answers)
+
+
+def trivia_prompt(topic, level, lang, n, avoid):
+    L = mv.lang_name(lang)
+    return f"""You write a Bible trivia quiz video for YouTube (children and adults watch). Language of everything: {L}.
+Topic: {topic}. Level: {level}.
+Return JSON only: {{"title": "catchy video title in {L}",
+ "intro": "2 short energetic sentences in {L}: welcome, say a question with three answers will appear and they must choose before the timer ends",
+ "outro": "1 short sentence in {L}: thank the viewers, ask them to subscribe and share",
+ "items": [{{"q": "clear question in {L} (max 22 words)", "a": "the correct answer (max 6 words)",
+   "wrong": ["plausible wrong answer", "another plausible wrong answer"],
+   "ref": "Book chapter:verse in {L} where the answer is found", "exp": "one short sentence in {L} explaining the answer"}}]}}
+Exactly {n} items, all different. Use only facts clearly stated in the Bible text, accurate and checkable at the given reference; no denominational controversy; the wrong answers must be clearly wrong but believable (other Bible names/places/numbers); the correct answer must never be hinted at in the question.
+{('Do NOT repeat any of these questions: ' + ' | '.join(avoid[-60:])) if avoid else ''}"""
+
+
+def offline_trivia(n):
+    base = [("¿Quién construyó el arca?", "Noé", ["Moisés", "Abraham"], "Génesis 6:14", "Dios le pidió construir un arca."),
+            ("¿Cuántos días ayunó Jesús en el desierto?", "40 días", ["7 días", "21 días"], "Mateo 4:2", "Después tuvo hambre."),
+            ("¿Quién derrotó a Goliat?", "David", ["Saúl", "Jonatán"], "1 Samuel 17:50", "Con una honda y una piedra.")]
+    return {"title": "Quiz bíblico", "intro": "¡Hola! Elige la respuesta correcta antes de que termine el tiempo.",
+            "outro": "¡Gracias por jugar! Suscríbete.",
+            "items": [{"q": q, "a": a, "wrong": w, "ref": r, "exp": e} for q, a, w, r, e in (base * 20)[:n]]}
+
+
+def get_trivia_items(args, n, offline):
+    if offline:
+        return offline_trivia(n)
+    items, meta, tries = [], {}, 0
+    while len(items) < n and tries < 10:
+        tries += 1
+        want = min(20, n - len(items))
+        try:
+            data = mv.ai_json(trivia_prompt(args.topic, args.level, args.language, want, [i["q"] for i in items]), 0.8)
+        except Exception as e:
+            log(f"  question list problem: {e}")
+            time.sleep(10)
+            continue
+        if not meta:
+            meta = {k: data.get(k, "") for k in ("title", "intro", "outro")}
+        seen = {i["q"].lower() for i in items}
+        for it in data.get("items", []):
+            if not isinstance(it, dict):
+                continue
+            w = [str(x).strip() for x in it.get("wrong", []) if str(x).strip()][:2]
+            q, a = str(it.get("q", "")).strip(), str(it.get("a", "")).strip()
+            if q and a and len(w) == 2 and q.lower() not in seen and a.lower() not in [x.lower() for x in w]:
+                items.append({"q": q, "a": a, "wrong": w, "ref": str(it.get("ref", "")).strip(), "exp": str(it.get("exp", "")).strip()})
+                seen.add(q.lower())
+        log(f"  {len(items)}/{n} questions")
+        time.sleep(4)
+    if not items:
+        raise RuntimeError("the writer could not make the questions (free limit reached?)")
+    meta["items"] = items[:n]
+    return meta
+
+
+def trivia_item_scene(work, name, font, palette, fontsdir, idx, total, it, vc, T, head):
+    W, H = mv.W, mv.H
+    cx = W / 2
+    a, tr, sfx = A(), Track(), []
+    tr.pause(0.5)
+    sfx += [(0.0, "pop", 0.8), (0.0, "whoosh2", 0.25)]
+    q0, q1 = tr.add(vc["q"])
+    tr.pause(0.25)
+    o0, o1 = tr.add(vc["opts"])
+    tr.pause(0.3)
+    t_cd = tr.t
+    tr.pause(T)
+    for k in range(T):
+        sfx.append((t_cd + k, "tock" if T - k <= 3 else "tick", 0.8))
+    t_rev = tr.t
+    sfx += [(t_rev + 0.02, "ding", 0.9), (t_rev, "pop", 0.6)]
+    tr.pause(0.12)
+    tr.add(vc["ans"])
+    tr.pause(0.3)
+    e0 = e1 = None
+    if "exp" in vc:
+        e0, e1 = tr.add(vc["exp"])
+        tr.pause(0.3)
+    tr.pause(0.9)
+    dur = tr.t
+    a.sparkles(dur, 8)
+    a.shape(0, dur, 0, 0, rect(W, 8), "FFFFFF", 0xC0, layer=2)
+    a.shape(0, dur, 0, 0, rect(W * (idx + 1) / total, 8), GOLD, 0, layer=3)
+    a.text(0, dur, cx, H * 0.05, head[:40].upper(), 24, "FFFFFF", tags="\\b1\\fsp3\\alpha&H30&")
+    a.text(0, dur, W - 30, H * 0.05, f"{idx + 1} / {total}", 28, GOLD, an=6, tags="\\b1")
+    cw = min(W * 0.9, 1000)
+    ch = H * (0.22 if mv.VERTICAL else 0.24)
+    cy = H * (0.22 if mv.VERTICAL else 0.25)
+    a.shape(0, dur, cx - cw / 2, cy - ch / 2, rrect(cw, ch, 32), "0A0E1F", 0x38, "\\fad(200,0)", layer=2)
+    a.shape(0, dur, cx - cw / 2, cy - ch / 2, rrect(cw, ch, 32), "FFFFFF", 0xFF, "\\fad(200,0)", layer=3, bord=3, bcol=CYAN)
+    fs = 50
+    while fs > 26:
+        ql = wrap(it["q"], fs, cw - 70)
+        if len(ql) * fs * 1.22 <= ch - 36:
+            break
+        fs -= 2
+    ql = wrap(it["q"], fs, cw - 70)
+    a.text(0.1, dur, cx, cy, ql, fs, "FFFFFF", tags="\\b1\\fscx60\\fscy60\\t(0,200,\\fscx100\\fscy100)", layer=6)
+    ow = min(W * 0.88, 900)
+    oh = H * (0.085 if mv.VERTICAL else 0.095)
+    gap = oh * 0.22
+    oy0 = H * (0.42 if mv.VERTICAL else 0.46)
+    for i, opt in enumerate(it["opts"]):
+        y = oy0 + i * (oh + gap)
+        ta = max(q1 + 0.1, 0.8) + 0.15 * i
+        right = i == it["ci"]
+        a.shape(ta, dur, cx - ow / 2, y, rrect(ow, oh, oh / 2.6), "10173A", 0x30, "\\fad(250,0)", layer=3)
+        a.shape(ta, dur, cx - ow / 2, y, rrect(ow, oh, oh / 2.6), "FFFFFF", 0xFF, "\\fad(250,0)", layer=4, bord=3, bcol="6D7AB8")
+        a.circ(ta, dur, cx - ow / 2 + oh / 2, y + oh / 2, oh * 0.36, GOLD, 0, "\\fad(250,0)", layer=5)
+        a.text(ta, dur, cx - ow / 2 + oh / 2, y + oh / 2, "ABC"[i], oh * 0.5, "10141B", tags="\\b1\\fad(250,0)", layer=6)
+        ofs = fit(opt, 40, ow - oh * 1.2 - 30)
+        ol = wrap(opt, ofs, ow - oh * 1.2 - 30)
+        a.text(ta, dur, cx - ow / 2 + oh + 14, y + oh / 2, ol, ofs if len(ol) == 1 else ofs * 0.8, "FFFFFF", an=4, tags="\\b1\\fad(250,0)", layer=6)
+        if right:
+            a.shape(t_rev, dur, cx - ow / 2, y, rrect(ow, oh, oh / 2.6), GREEN, 0x30, "\\fad(150,0)", layer=5)
+            a.shape(t_rev, dur, cx - ow / 2, y, rrect(ow, oh, oh / 2.6), "FFFFFF", 0xFF,
+                    "\\fad(150,0)\\t(0,500,\\bord9)\\t(500,1000,\\bord5)\\t(1000,1500,\\bord9)\\t(1500,2000,\\bord5)", layer=7, bord=6, bcol=GREEN)
+        else:
+            a.shape(t_rev, dur, cx - ow / 2, y, rrect(ow, oh, oh / 2.6), "0A0E1F", 0x28, "\\fad(200,0)", layer=7)
+    ty = H * 0.865
+    a.circ(t_cd - 0.2, t_rev, cx, ty, 50, "FFFFFF", 0xFF, "\\fad(150,60)", layer=3, bord=5, bcol=CYAN)
+    for k in range(T):
+        left = T - k
+        a.text(t_cd + k, t_cd + k + 1, cx, ty, str(left), 64, "FFFFFF" if left > 3 else RED,
+               tags="\\b1\\fscx140\\fscy140\\t(0,160,\\fscx100\\fscy100)", layer=6)
+    a.shape(t_rev, t_rev + 0.3, 0, 0, rect(W, H), "FFFFFF", 0x78, "\\t(0,300,\\1a&HFF&)", layer=9)
+    if it.get("ref"):
+        a.text(t_rev, dur, cx, H * (0.835 if not mv.VERTICAL else 0.83), it["ref"], 40, GOLD, bord=3,
+               tags="\\b1\\fscx40\\fscy40\\t(0,150,\\fscx115\\fscy115)\\t(150,300,\\fscx100\\fscy100)", layer=6)
+    if e0 is not None and it.get("exp"):
+        el = wrap(it["exp"], 28, W * 0.88)[:2]
+        a.text(e0 - 0.1, dur, cx, H * (0.925 if not mv.VERTICAL else 0.9), el, 28, "E8ECF7", bord=2, tags="\\fad(200,100)", layer=6)
+    return seal(work, name, a, tr, sfx, font, palette, fontsdir)
+
+
+def run_trivia(args, work, font, fontsdir, offline):
+    lang, T = args.language, max(3, int(args.seconds))
+    est = 0.5 + 4.5 + 0.25 + 6 + 0.3 + T + 0.12 + 3 + 0.3 + 4 + 0.3 + 0.9
+    n = args.words or max(3, int(round(args.minutes * 60 / est)))
+    n = min(n, 150)
+    log(f"Trivia: {n} questions, {T}s timer, {mv.lang_name(lang)}")
+    data = get_trivia_items(args, n, offline)
+    items = data["items"]
+    rnd = random.Random(args.topic + str(time.time()))
+    for it in items:
+        opts = [it["a"]] + it["wrong"]
+        rnd.shuffle(opts)
+        it["opts"], it["ci"] = opts, opts.index(it["a"])
+    palette = PALETTES[sum(map(ord, args.topic)) % len(PALETTES)]
+    voice = mv.pick_voice(args.voice, lang)
+    make_lesson_sfx(work)
+    pool = ThreadPoolExecutor(max_workers=2)
+    futs = []
+
+    def submit(sc):
+        futs.append(pool.submit(render_scene, *sc))
+
+    title = data.get("title") or args.topic
+    intro = data.get("intro") or title
+    vi = synth({0: (intro, voice, args.rate)}, work, offline)
+    submit(caption_scene(work, "s_intro", font, palette, fontsdir, title, [(intro, "")], [vi[0]], False))
+    total = len(items)
+    word = {"es": "Respuesta", "en": "Answer", "fr": "Réponse", "pt": "Resposta", "de": "Antwort", "it": "Risposta"}.get(lang, "Answer")
+    for c0 in range(0, total, 8):
+        chunk = items[c0:c0 + 8]
+        jobs = {}
+        for j, it in enumerate(chunk):
+            jobs[(j, "q")] = (it["q"], voice, args.rate)
+            jobs[(j, "opts")] = (". ".join(f"{'ABC'[i]}. {o}" for i, o in enumerate(it["opts"])), voice, args.rate)
+            jobs[(j, "ans")] = (f"{word}: {'ABC'[it['ci']]}. {it['a']}. {it['ref']}", voice, args.rate)
+            if it.get("exp"):
+                jobs[(j, "exp")] = (it["exp"], voice, args.rate)
+        voc = synth(jobs, work, offline)
+        for j, it in enumerate(chunk):
+            vc = {k: voc[(j, k)] for k in ("q", "opts", "ans", "exp") if (j, k) in voc}
+            submit(trivia_item_scene(work, f"s_v{c0 + j:03d}", font, palette, fontsdir, c0 + j, total, it, vc, T, args.topic))
+        log(f"  questions {c0 + 1}-{c0 + len(chunk)} voiced")
+    outro = data.get("outro") or ""
+    if outro:
+        vo = synth({0: (outro, voice, args.rate)}, work, offline)
+        submit(caption_scene(work, "s_outro", font, palette, fontsdir, title, [(outro, "")], [vo[0]], False))
+    files = [f.result() for f in futs]
+    pool.shutdown()
+    qa = "\n".join(f"{i + 1}. {it['q']} -> {it['a']} ({it['ref']})" for i, it in enumerate(items))
+    return files, {"title": title, "title_sub": "", "description": f"{title}\n\n{qa}"}
+
+
 # ---------------------------------------------------------------- TUTORIAL (drawn screens)
 
 
@@ -986,6 +1176,7 @@ def main():
     ap.add_argument("--voice", default="auto")
     ap.add_argument("--voice-to", default="auto")
     ap.add_argument("--rate", default="-4%")
+    ap.add_argument("--kind", default="vocab", choices=["vocab", "trivia"], help="quiz kind: vocab (translate a word) or trivia (question with 3 answers)")
     ap.add_argument("--level", default="beginner")
     ap.add_argument("--seconds", type=int, default=5, help="quiz countdown seconds")
     ap.add_argument("--words", type=int, default=0, help="quiz: number of words (0 = from the minutes)")
@@ -1025,7 +1216,9 @@ def main():
         sys.exit("No script-writer key found. Add GROQ_API_KEY, OPENROUTER_API_KEY or GEMINI_API_KEY.")
     random.seed(args.topic)
     t_start = time.time()
-    if args.mode == "quiz":
+    if args.mode == "quiz" and args.kind == "trivia":
+        files, meta = run_trivia(args, work, args.font, fontsdir, args.offline_test)
+    elif args.mode == "quiz":
         files, meta = run_quiz(args, work, args.font, fontsdir, args.offline_test)
     else:
         files, meta = run_tutorial(args, work, args.font, fontsdir, args.offline_test)
