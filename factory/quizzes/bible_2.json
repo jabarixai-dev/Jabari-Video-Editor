@@ -1,0 +1,577 @@
+{
+ "title": "Quiz bíblico: Jueces, Reyes, Profetas y Salmos",
+ "intro": "¡Hola a todos! Prepárense para el quiz bíblico. Verás una pregunta con tres respuestas: A, B y C. Elige la correcta antes de que termine el tiempo.",
+ "outro": "¡Excelente! Gracias por jugar. Suscríbete y comparte este quiz con tu familia.",
+ "items": [
+  {
+   "q": "¿Qué juez derrotó a Madián con trescientos hombres?",
+   "a": "Gedeón",
+   "wrong": [
+    "Sansón",
+    "Barac"
+   ],
+   "ref": "Jueces 7:7",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué profetisa fue jueza de Israel junto a Barac?",
+   "a": "Débora",
+   "wrong": [
+    "Jael",
+    "Rut"
+   ],
+   "ref": "Jueces 4:4",
+   "exp": ""
+  },
+  {
+   "q": "¿Dónde estaba la fuerza de Sansón?",
+   "a": "En su cabello sin cortar",
+   "wrong": [
+    "En su espada",
+    "En su capa"
+   ],
+   "ref": "Jueces 16:17",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién traicionó a Sansón?",
+   "a": "Dalila",
+   "wrong": [
+    "Rahab",
+    "Jezabel"
+   ],
+   "ref": "Jueces 16:18",
+   "exp": ""
+  },
+  {
+   "q": "¿A qué ciudad volvió Rut con Noemí?",
+   "a": "Belén",
+   "wrong": [
+    "Jericó",
+    "Nazaret"
+   ],
+   "ref": "Rut 1:19",
+   "exp": ""
+  },
+  {
+   "q": "¿Con quién se casó Rut?",
+   "a": "Booz",
+   "wrong": [
+    "Elimelec",
+    "Obed"
+   ],
+   "ref": "Rut 4:13",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién fue la madre de Samuel?",
+   "a": "Ana",
+   "wrong": [
+    "Penina",
+    "Abigail"
+   ],
+   "ref": "1 Samuel 1:20",
+   "exp": ""
+  },
+  {
+   "q": "¿A quién servía el niño Samuel en el templo?",
+   "a": "Elí",
+   "wrong": [
+    "Saúl",
+    "Aarón"
+   ],
+   "ref": "1 Samuel 3:1",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién fue el primer rey de Israel?",
+   "a": "Saúl",
+   "wrong": [
+    "David",
+    "Salomón"
+   ],
+   "ref": "1 Samuel 10:1",
+   "exp": ""
+  },
+  {
+   "q": "¿A quién ungió Samuel como rey en Belén?",
+   "a": "David",
+   "wrong": [
+    "Jonatán",
+    "Absalón"
+   ],
+   "ref": "1 Samuel 16:13",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué oficio tenía David de joven?",
+   "a": "Pastor de ovejas",
+   "wrong": [
+    "Carpintero",
+    "Soldado"
+   ],
+   "ref": "1 Samuel 16:11",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué gigante filisteo venció David?",
+   "a": "Goliat",
+   "wrong": [
+    "Og",
+    "Sísara"
+   ],
+   "ref": "1 Samuel 17:50",
+   "exp": ""
+  },
+  {
+   "q": "¿Con qué arma venció David a Goliat?",
+   "a": "Una honda y una piedra",
+   "wrong": [
+    "Una espada",
+    "Una lanza"
+   ],
+   "ref": "1 Samuel 17:49",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién fue el gran amigo de David, hijo del rey Saúl?",
+   "a": "Jonatán",
+   "wrong": [
+    "Joab",
+    "Abner"
+   ],
+   "ref": "1 Samuel 18:1",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué rey pecó con Betsabé?",
+   "a": "David",
+   "wrong": [
+    "Saúl",
+    "Salomón"
+   ],
+   "ref": "2 Samuel 11:4",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué profeta confrontó a David por su pecado?",
+   "a": "Natán",
+   "wrong": [
+    "Samuel",
+    "Elías"
+   ],
+   "ref": "2 Samuel 12:7",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué hijo de David se rebeló contra él?",
+   "a": "Absalón",
+   "wrong": [
+    "Jonatán",
+    "Joab"
+   ],
+   "ref": "2 Samuel 15:10",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué ciudad conquistó David y convirtió en capital?",
+   "a": "Jerusalén",
+   "wrong": [
+    "Samaria",
+    "Betel"
+   ],
+   "ref": "2 Samuel 5:7",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué objeto sagrado llevó David a Jerusalén?",
+   "a": "El arca del pacto",
+   "wrong": [
+    "El candelabro",
+    "El altar"
+   ],
+   "ref": "2 Samuel 6:12",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué rey construyó el templo en Jerusalén?",
+   "a": "Salomón",
+   "wrong": [
+    "David",
+    "Josías"
+   ],
+   "ref": "1 Reyes 6:1",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué pidió Salomón a Dios?",
+   "a": "Sabiduría",
+   "wrong": [
+    "Riquezas",
+    "Larga vida"
+   ],
+   "ref": "1 Reyes 3:9",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué reina visitó a Salomón?",
+   "a": "La reina de Sabá",
+   "wrong": [
+    "Ester",
+    "Jezabel"
+   ],
+   "ref": "1 Reyes 10:1",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué hijo de Salomón reinaba cuando el reino se dividió?",
+   "a": "Roboam",
+   "wrong": [
+    "Absalón",
+    "Ezequías"
+   ],
+   "ref": "1 Reyes 12:1-20",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué rey malvado se casó con Jezabel?",
+   "a": "Acab",
+   "wrong": [
+    "Jehú",
+    "Joás"
+   ],
+   "ref": "1 Reyes 16:30-31",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué profeta desafió a los profetas de Baal en el monte Carmelo?",
+   "a": "Elías",
+   "wrong": [
+    "Eliseo",
+    "Jeremías"
+   ],
+   "ref": "1 Reyes 18:19-39",
+   "exp": ""
+  },
+  {
+   "q": "¿Cómo fue llevado Elías al cielo?",
+   "a": "En un torbellino con carro de fuego",
+   "wrong": [
+    "En una nube",
+    "Con un ángel"
+   ],
+   "ref": "2 Reyes 2:11",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién recibió el manto de Elías?",
+   "a": "Eliseo",
+   "wrong": [
+    "Giezi",
+    "Jonás"
+   ],
+   "ref": "2 Reyes 2:13",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué general sirio fue sanado de lepra?",
+   "a": "Naamán",
+   "wrong": [
+    "Hazael",
+    "Ben-adad"
+   ],
+   "ref": "2 Reyes 5:14",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántas veces se bañó Naamán en el Jordán?",
+   "a": "Siete",
+   "wrong": [
+    "Tres",
+    "Doce"
+   ],
+   "ref": "2 Reyes 5:14",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué rey encontró el libro de la ley en el templo y reformó el reino?",
+   "a": "Josías",
+   "wrong": [
+    "Acaz",
+    "Manasés"
+   ],
+   "ref": "2 Reyes 22:8",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué profeta dijo \"Heme aquí, envíame a mí\"?",
+   "a": "Isaías",
+   "wrong": [
+    "Ezequiel",
+    "Daniel"
+   ],
+   "ref": "Isaías 6:8",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué profeta anunció que una virgen concebiría y daría a luz un hijo?",
+   "a": "Isaías",
+   "wrong": [
+    "Jeremías",
+    "Joel"
+   ],
+   "ref": "Isaías 7:14",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué profeta anunció que el Mesías nacería en Belén?",
+   "a": "Miqueas",
+   "wrong": [
+    "Oseas",
+    "Amós"
+   ],
+   "ref": "Miqueas 5:2",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué profeta fue echado en una cisterna de lodo?",
+   "a": "Jeremías",
+   "wrong": [
+    "Isaías",
+    "Habacuc"
+   ],
+   "ref": "Jeremías 38:6",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué profeta vio un valle de huesos secos?",
+   "a": "Ezequiel",
+   "wrong": [
+    "Daniel",
+    "Zacarías"
+   ],
+   "ref": "Ezequiel 37:1-10",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién fue echado al foso de los leones?",
+   "a": "Daniel",
+   "wrong": [
+    "José",
+    "Jonás"
+   ],
+   "ref": "Daniel 6:16",
+   "exp": ""
+  },
+  {
+   "q": "¿Quiénes fueron echados al horno de fuego?",
+   "a": "Sadrac, Mesac y Abed-nego",
+   "wrong": [
+    "Daniel, Esdras y Elías",
+    "Esdras, Nehemías y Hageo"
+   ],
+   "ref": "Daniel 3:20-23",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué rey de Babilonia soñó con una estatua enorme?",
+   "a": "Nabucodonosor",
+   "wrong": [
+    "Belsasar",
+    "Darío"
+   ],
+   "ref": "Daniel 2:31",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué profeta fue tragado por un gran pez?",
+   "a": "Jonás",
+   "wrong": [
+    "Joel",
+    "Abdías"
+   ],
+   "ref": "Jonás 1:17",
+   "exp": ""
+  },
+  {
+   "q": "¿A qué ciudad fue enviado Jonás a predicar?",
+   "a": "Nínive",
+   "wrong": [
+    "Babilonia",
+    "Tiro"
+   ],
+   "ref": "Jonás 1:2",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién dirigió la reconstrucción del muro de Jerusalén?",
+   "a": "Nehemías",
+   "wrong": [
+    "Esdras",
+    "Zorobabel"
+   ],
+   "ref": "Nehemías 2:17-18",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué reina judía salvó a su pueblo en Persia?",
+   "a": "Ester",
+   "wrong": [
+    "Vasti",
+    "Débora"
+   ],
+   "ref": "Ester 4:16",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién fue el primo y tutor de Ester?",
+   "a": "Mardoqueo",
+   "wrong": [
+    "Amán",
+    "Joab"
+   ],
+   "ref": "Ester 2:7",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué hombre perdió todo pero siguió confiando en Dios?",
+   "a": "Job",
+   "wrong": [
+    "Jacob",
+    "Lot"
+   ],
+   "ref": "Job 1:21",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántos amigos fueron a consolar a Job?",
+   "a": "Tres",
+   "wrong": [
+    "Dos",
+    "Cinco"
+   ],
+   "ref": "Job 2:11",
+   "exp": ""
+  },
+  {
+   "q": "Completa: \"Jehová es mi pastor...\"",
+   "a": "Nada me faltará",
+   "wrong": [
+    "No tendré temor",
+    "Me guardará"
+   ],
+   "ref": "Salmos 23:1",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué libro de la Biblia tiene 150 capítulos?",
+   "a": "Salmos",
+   "wrong": [
+    "Proverbios",
+    "Isaías"
+   ],
+   "ref": "Salmos 150",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién escribió la mayor parte de los Salmos?",
+   "a": "David",
+   "wrong": [
+    "Salomón",
+    "Asaf"
+   ],
+   "ref": "Salmos 72:20",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué libro dice \"El temor de Jehová es el principio de la sabiduría\"?",
+   "a": "Proverbios",
+   "wrong": [
+    "Eclesiastés",
+    "Job"
+   ],
+   "ref": "Proverbios 9:10",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién escribió la mayor parte de Proverbios?",
+   "a": "Salomón",
+   "wrong": [
+    "David",
+    "Moisés"
+   ],
+   "ref": "Proverbios 1:1",
+   "exp": ""
+  },
+  {
+   "q": "Completa: \"Fíate de Jehová de todo tu corazón...\"",
+   "a": "Y no te apoyes en tu propia prudencia",
+   "wrong": [
+    "Y él te dará riquezas",
+    "Y nunca tendrás miedo"
+   ],
+   "ref": "Proverbios 3:5",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué libro dice \"Todo tiene su tiempo\"?",
+   "a": "Eclesiastés",
+   "wrong": [
+    "Proverbios",
+    "Cantares"
+   ],
+   "ref": "Eclesiastés 3:1",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué profeta se casó con Gomer?",
+   "a": "Oseas",
+   "wrong": [
+    "Amós",
+    "Nahúm"
+   ],
+   "ref": "Oseas 1:3",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué profeta era pastor y recogía higos silvestres?",
+   "a": "Amós",
+   "wrong": [
+    "Joel",
+    "Malaquías"
+   ],
+   "ref": "Amós 7:14",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué profeta anunció que Dios derramaría su Espíritu sobre toda carne?",
+   "a": "Joel",
+   "wrong": [
+    "Hageo",
+    "Sofonías"
+   ],
+   "ref": "Joel 2:28",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuál es el último libro del Antiguo Testamento?",
+   "a": "Malaquías",
+   "wrong": [
+    "Zacarías",
+    "Daniel"
+   ],
+   "ref": "Malaquías 4:6",
+   "exp": ""
+  },
+  {
+   "q": "¿En qué monte se edificó el templo de Salomón?",
+   "a": "El monte Moriah",
+   "wrong": [
+    "El monte Carmelo",
+    "El monte Sinaí"
+   ],
+   "ref": "2 Crónicas 3:1",
+   "exp": ""
+  }
+ ]
+}

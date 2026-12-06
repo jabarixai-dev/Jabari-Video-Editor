@@ -630,7 +630,11 @@ def run_trivia(args, work, font, fontsdir, offline):
     n = args.words or max(3, int(round(args.minutes * 60 / est)))
     n = min(n, 150)
     log(f"Trivia: {n} questions, {T}s timer, {mv.lang_name(lang)}")
-    data = get_trivia_items(args, n, offline)
+    if args.questions_file:
+        data = json.loads((Path(__file__).resolve().parent / "quizzes" / Path(args.questions_file).name).read_text(encoding="utf-8"))
+        log(f"  using the prepared question file {args.questions_file}")
+    else:
+        data = get_trivia_items(args, n, offline)
     items = data["items"]
     rnd = random.Random(args.topic + str(time.time()))
     for it in items:
@@ -664,7 +668,7 @@ def run_trivia(args, work, font, fontsdir, offline):
         voc = synth(jobs, work, offline)
         for j, it in enumerate(chunk):
             vc = {k: voc[(j, k)] for k in ("q", "opts", "ans", "exp") if (j, k) in voc}
-            submit(trivia_item_scene(work, f"s_v{c0 + j:03d}", font, palette, fontsdir, c0 + j, total, it, vc, T, args.topic))
+            submit(trivia_item_scene(work, f"s_v{c0 + j:03d}", font, palette, fontsdir, c0 + j, total, it, vc, T, title))
         log(f"  questions {c0 + 1}-{c0 + len(chunk)} voiced")
     outro = data.get("outro") or ""
     if outro:
@@ -1177,6 +1181,7 @@ def main():
     ap.add_argument("--voice-to", default="auto")
     ap.add_argument("--rate", default="-4%")
     ap.add_argument("--kind", default="vocab", choices=["vocab", "trivia"], help="quiz kind: vocab (translate a word) or trivia (question with 3 answers)")
+    ap.add_argument("--questions-file", default="", help="trivia: a prepared JSON file in factory/quizzes (skips the AI writer)")
     ap.add_argument("--level", default="beginner")
     ap.add_argument("--seconds", type=int, default=5, help="quiz countdown seconds")
     ap.add_argument("--words", type=int, default=0, help="quiz: number of words (0 = from the minutes)")

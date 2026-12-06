@@ -1,0 +1,577 @@
+{
+ "title": "Quiz bíblico: Hechos, Cartas y Apocalipsis",
+ "intro": "¡Hola a todos! Prepárense para el quiz bíblico. Verás una pregunta con tres respuestas: A, B y C. Elige la correcta antes de que termine el tiempo.",
+ "outro": "¡Excelente! Gracias por jugar. Suscríbete y comparte este quiz con tu familia.",
+ "items": [
+  {
+   "q": "¿Qué fiesta se celebraba cuando descendió el Espíritu Santo?",
+   "a": "Pentecostés",
+   "wrong": [
+    "La Pascua",
+    "Los Tabernáculos"
+   ],
+   "ref": "Hechos 2:1",
+   "exp": ""
+  },
+  {
+   "q": "¿Cómo se vieron las lenguas sobre los discípulos?",
+   "a": "Como de fuego",
+   "wrong": [
+    "Como palomas",
+    "Como estrellas"
+   ],
+   "ref": "Hechos 2:3",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién predicó el sermón del día de Pentecostés?",
+   "a": "Pedro",
+   "wrong": [
+    "Pablo",
+    "Esteban"
+   ],
+   "ref": "Hechos 2:14",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántas personas se añadieron ese día a la iglesia?",
+   "a": "Unas tres mil",
+   "wrong": [
+    "Quinientas",
+    "Doce mil"
+   ],
+   "ref": "Hechos 2:41",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué pareja mintió sobre el precio de una propiedad?",
+   "a": "Ananías y Safira",
+   "wrong": [
+    "Aquila y Priscila",
+    "Marta y María"
+   ],
+   "ref": "Hechos 5:1-2",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién fue el primer mártir cristiano?",
+   "a": "Esteban",
+   "wrong": [
+    "Jacobo",
+    "Pedro"
+   ],
+   "ref": "Hechos 7:59-60",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién aprobaba la muerte de Esteban?",
+   "a": "Saulo",
+   "wrong": [
+    "Bernabé",
+    "Felipe"
+   ],
+   "ref": "Hechos 8:1",
+   "exp": ""
+  },
+  {
+   "q": "¿En qué camino se le apareció Jesús a Saulo?",
+   "a": "El camino a Damasco",
+   "wrong": [
+    "El camino a Jericó",
+    "El camino a Emaús"
+   ],
+   "ref": "Hechos 9:3",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué le pasó a Saulo después de ver la luz?",
+   "a": "Quedó ciego",
+   "wrong": [
+    "Quedó mudo",
+    "Cayó enfermo"
+   ],
+   "ref": "Hechos 9:8",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién oró por Saulo para que recuperara la vista?",
+   "a": "Ananías",
+   "wrong": [
+    "Bernabé",
+    "Silas"
+   ],
+   "ref": "Hechos 9:17",
+   "exp": ""
+  },
+  {
+   "q": "¿A quién resucitó Pedro en Jope?",
+   "a": "A Dorcas",
+   "wrong": [
+    "A Lázaro",
+    "A Eutico"
+   ],
+   "ref": "Hechos 9:40",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué centurión recibió el Espíritu Santo con su familia?",
+   "a": "Cornelio",
+   "wrong": [
+    "Julio",
+    "Longino"
+   ],
+   "ref": "Hechos 10:44",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién fue liberado de la cárcel por un ángel?",
+   "a": "Pedro",
+   "wrong": [
+    "Esteban",
+    "Jacobo"
+   ],
+   "ref": "Hechos 12:7",
+   "exp": ""
+  },
+  {
+   "q": "¿Dónde fueron llamados cristianos por primera vez?",
+   "a": "Antioquía",
+   "wrong": [
+    "Jerusalén",
+    "Roma"
+   ],
+   "ref": "Hechos 11:26",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién acompañó a Pablo en su primer viaje misionero?",
+   "a": "Bernabé",
+   "wrong": [
+    "Silas",
+    "Timoteo"
+   ],
+   "ref": "Hechos 13:2",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué otro nombre usó Saulo?",
+   "a": "Pablo",
+   "wrong": [
+    "Pedro",
+    "Esteban"
+   ],
+   "ref": "Hechos 13:9",
+   "exp": ""
+  },
+  {
+   "q": "¿En qué ciudad cantaron Pablo y Silas en la cárcel?",
+   "a": "Filipos",
+   "wrong": [
+    "Corinto",
+    "Éfeso"
+   ],
+   "ref": "Hechos 16:25",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué sucedió a medianoche en la cárcel de Filipos?",
+   "a": "Un terremoto abrió las puertas",
+   "wrong": [
+    "Cayó fuego del cielo",
+    "Llegó un ángel"
+   ],
+   "ref": "Hechos 16:26",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué joven discípulo acompañó a Pablo?",
+   "a": "Timoteo",
+   "wrong": [
+    "Esteban",
+    "Ananías"
+   ],
+   "ref": "Hechos 16:1-3",
+   "exp": ""
+  },
+  {
+   "q": "¿En qué ciudad había un altar \"al Dios no conocido\"?",
+   "a": "Atenas",
+   "wrong": [
+    "Roma",
+    "Tesalónica"
+   ],
+   "ref": "Hechos 17:22-23",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué matrimonio hacía tiendas como Pablo?",
+   "a": "Aquila y Priscila",
+   "wrong": [
+    "Ananías y Safira",
+    "Zacarías y Elisabet"
+   ],
+   "ref": "Hechos 18:2-3",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué diosa adoraban en Éfeso?",
+   "a": "Diana (Artemisa)",
+   "wrong": [
+    "Atenea",
+    "Afrodita"
+   ],
+   "ref": "Hechos 19:28",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué joven se durmió y cayó de una ventana mientras Pablo predicaba?",
+   "a": "Eutico",
+   "wrong": [
+    "Timoteo",
+    "Silas"
+   ],
+   "ref": "Hechos 20:9",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién fue elegido para reemplazar a Judas?",
+   "a": "Matías",
+   "wrong": [
+    "Bernabé",
+    "Silas"
+   ],
+   "ref": "Hechos 1:26",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué le pasó al barco de Pablo rumbo a Roma?",
+   "a": "Naufragó",
+   "wrong": [
+    "Se incendió",
+    "Fue capturado"
+   ],
+   "ref": "Hechos 27:41",
+   "exp": ""
+  },
+  {
+   "q": "¿En qué isla naufragó Pablo?",
+   "a": "Malta",
+   "wrong": [
+    "Creta",
+    "Chipre"
+   ],
+   "ref": "Hechos 28:1",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué animal mordió la mano de Pablo en la isla?",
+   "a": "Una víbora",
+   "wrong": [
+    "Un escorpión",
+    "Un lobo"
+   ],
+   "ref": "Hechos 28:3",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuál es el primer libro del Nuevo Testamento?",
+   "a": "Mateo",
+   "wrong": [
+    "Marcos",
+    "Juan"
+   ],
+   "ref": "Mateo 1:1",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántos libros tiene el Nuevo Testamento?",
+   "a": "Veintisiete",
+   "wrong": [
+    "Treinta y nueve",
+    "Sesenta y seis"
+   ],
+   "ref": "Nuevo Testamento",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién escribió la carta a los Romanos?",
+   "a": "Pablo",
+   "wrong": [
+    "Pedro",
+    "Santiago"
+   ],
+   "ref": "Romanos 1:1",
+   "exp": ""
+  },
+  {
+   "q": "Completa: \"Por cuanto todos pecaron y están destituidos de...\"",
+   "a": "La gloria de Dios",
+   "wrong": [
+    "El amor de Dios",
+    "La misericordia"
+   ],
+   "ref": "Romanos 3:23",
+   "exp": ""
+  },
+  {
+   "q": "Completa: \"Porque de tal manera amó Dios al mundo...\"",
+   "a": "Que ha dado a su Hijo unigénito",
+   "wrong": [
+    "Que envió profetas",
+    "Que creó los cielos"
+   ],
+   "ref": "Juan 3:16",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué carta dice que a los que aman a Dios todas las cosas les ayudan a bien?",
+   "a": "Romanos",
+   "wrong": [
+    "Gálatas",
+    "Hebreos"
+   ],
+   "ref": "Romanos 8:28",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué carta contiene el famoso capítulo del amor?",
+   "a": "1 Corintios",
+   "wrong": [
+    "Gálatas",
+    "Filipenses"
+   ],
+   "ref": "1 Corintios 13:4",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuál de estos es fruto del Espíritu?",
+   "a": "La paz",
+   "wrong": [
+    "La envidia",
+    "Los celos"
+   ],
+   "ref": "Gálatas 5:22",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué carta habla de la armadura de Dios?",
+   "a": "Efesios",
+   "wrong": [
+    "Filipenses",
+    "Hebreos"
+   ],
+   "ref": "Efesios 6:11",
+   "exp": ""
+  },
+  {
+   "q": "Completa: \"Por gracia sois salvos por medio de...\"",
+   "a": "La fe",
+   "wrong": [
+    "Las obras",
+    "La ley"
+   ],
+   "ref": "Efesios 2:8",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué carta dice \"Todo lo puedo en Cristo que me fortalece\"?",
+   "a": "Filipenses",
+   "wrong": [
+    "Colosenses",
+    "Tito"
+   ],
+   "ref": "Filipenses 4:13",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué carta define la fe como \"la certeza de lo que se espera\"?",
+   "a": "Hebreos",
+   "wrong": [
+    "Santiago",
+    "Judas"
+   ],
+   "ref": "Hebreos 11:1",
+   "exp": ""
+  },
+  {
+   "q": "Completa: \"La fe sin obras está...\"",
+   "a": "Muerta",
+   "wrong": [
+    "Débil",
+    "Dormida"
+   ],
+   "ref": "Santiago 2:26",
+   "exp": ""
+  },
+  {
+   "q": "Completa: \"Si alguno está en Cristo...\"",
+   "a": "Nueva criatura es",
+   "wrong": [
+    "Libre será",
+    "Siervo es"
+   ],
+   "ref": "2 Corintios 5:17",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué dice 1 Juan 4:8 sobre Dios?",
+   "a": "Dios es amor",
+   "wrong": [
+    "Dios es luz",
+    "Dios es justo"
+   ],
+   "ref": "1 Juan 4:8",
+   "exp": ""
+  },
+  {
+   "q": "Completa: \"Echando toda vuestra ansiedad sobre él, porque...\"",
+   "a": "Él tiene cuidado de vosotros",
+   "wrong": [
+    "Él os dará riquezas",
+    "Él os llevará lejos"
+   ],
+   "ref": "1 Pedro 5:7",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué carta dice \"Dios resiste a los soberbios\"?",
+   "a": "Santiago",
+   "wrong": [
+    "Judas",
+    "Tito"
+   ],
+   "ref": "Santiago 4:6",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué carta dice que toda la Escritura es inspirada por Dios?",
+   "a": "2 Timoteo",
+   "wrong": [
+    "Tito",
+    "Hebreos"
+   ],
+   "ref": "2 Timoteo 3:16",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué oficio tenía Pedro antes de seguir a Jesús?",
+   "a": "Pescador",
+   "wrong": [
+    "Pastor",
+    "Carpintero"
+   ],
+   "ref": "Mateo 4:18",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué escritor del Nuevo Testamento era médico?",
+   "a": "Lucas",
+   "wrong": [
+    "Marcos",
+    "Timoteo"
+   ],
+   "ref": "Colosenses 4:14",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién escribió el cuarto evangelio?",
+   "a": "Juan",
+   "wrong": [
+    "Lucas",
+    "Marcos"
+   ],
+   "ref": "Juan 21:24",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué apóstol recibió el libro de Apocalipsis?",
+   "a": "Juan",
+   "wrong": [
+    "Pedro",
+    "Pablo"
+   ],
+   "ref": "Apocalipsis 1:1",
+   "exp": ""
+  },
+  {
+   "q": "¿En qué isla estaba Juan cuando recibió la visión?",
+   "a": "Patmos",
+   "wrong": [
+    "Malta",
+    "Chipre"
+   ],
+   "ref": "Apocalipsis 1:9",
+   "exp": ""
+  },
+  {
+   "q": "¿A cuántas iglesias se dirigen las cartas del Apocalipsis?",
+   "a": "Siete",
+   "wrong": [
+    "Doce",
+    "Tres"
+   ],
+   "ref": "Apocalipsis 1:11",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántos jinetes aparecen al abrirse los primeros sellos?",
+   "a": "Cuatro",
+   "wrong": [
+    "Siete",
+    "Doce"
+   ],
+   "ref": "Apocalipsis 6:1-8",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué ciudad descendió del cielo según Apocalipsis?",
+   "a": "La nueva Jerusalén",
+   "wrong": [
+    "Babilonia",
+    "Belén"
+   ],
+   "ref": "Apocalipsis 21:2",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué hace Jesús a la puerta según Apocalipsis 3:20?",
+   "a": "Llama",
+   "wrong": [
+    "Duerme",
+    "Vigila"
+   ],
+   "ref": "Apocalipsis 3:20",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuál es el último libro de la Biblia?",
+   "a": "Apocalipsis",
+   "wrong": [
+    "Judas",
+    "Hebreos"
+   ],
+   "ref": "Apocalipsis 22:21",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién escribió las cartas a Timoteo?",
+   "a": "Pablo",
+   "wrong": [
+    "Pedro",
+    "Juan"
+   ],
+   "ref": "1 Timoteo 1:1",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién escribió la carta a Filemón?",
+   "a": "Pablo",
+   "wrong": [
+    "Juan",
+    "Lucas"
+   ],
+   "ref": "Filemón 1:1",
+   "exp": ""
+  }
+ ]
+}

@@ -1,0 +1,627 @@
+{
+ "title": "Quiz bíblico: Génesis, Éxodo y Josué",
+ "intro": "¡Hola a todos! Prepárense para el quiz bíblico. Verás una pregunta con tres respuestas: A, B y C. Elige la correcta antes de que termine el tiempo.",
+ "outro": "¡Excelente! Gracias por jugar. Suscríbete y comparte este quiz con tu familia.",
+ "items": [
+  {
+   "q": "¿Qué creó Dios el primer día?",
+   "a": "La luz",
+   "wrong": [
+    "La tierra seca",
+    "Las estrellas"
+   ],
+   "ref": "Génesis 1:3",
+   "exp": ""
+  },
+  {
+   "q": "¿En qué día creó Dios al hombre?",
+   "a": "El sexto día",
+   "wrong": [
+    "El cuarto día",
+    "El tercer día"
+   ],
+   "ref": "Génesis 1:27-31",
+   "exp": ""
+  },
+  {
+   "q": "¿Cómo se llamó el primer hombre?",
+   "a": "Adán",
+   "wrong": [
+    "Set",
+    "Enoc"
+   ],
+   "ref": "Génesis 2:20",
+   "exp": ""
+  },
+  {
+   "q": "¿De qué formó Dios a la mujer?",
+   "a": "De una costilla de Adán",
+   "wrong": [
+    "Del polvo de la tierra",
+    "Del agua del río"
+   ],
+   "ref": "Génesis 2:22",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién tentó a Eva en el huerto del Edén?",
+   "a": "La serpiente",
+   "wrong": [
+    "Un león",
+    "Un águila"
+   ],
+   "ref": "Génesis 3:1",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuál era el oficio de Abel?",
+   "a": "Pastor de ovejas",
+   "wrong": [
+    "Agricultor",
+    "Pescador"
+   ],
+   "ref": "Génesis 4:2",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué hijo de Adán mató a su hermano?",
+   "a": "Caín",
+   "wrong": [
+    "Set",
+    "Lamec"
+   ],
+   "ref": "Génesis 4:8",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién caminó con Dios y fue llevado sin ver la muerte?",
+   "a": "Enoc",
+   "wrong": [
+    "Noé",
+    "Set"
+   ],
+   "ref": "Génesis 5:24",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién es la persona que más años vivió según la Biblia?",
+   "a": "Matusalén",
+   "wrong": [
+    "Noé",
+    "Adán"
+   ],
+   "ref": "Génesis 5:27",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántas personas entraron en el arca de Noé?",
+   "a": "Ocho",
+   "wrong": [
+    "Doce",
+    "Dos"
+   ],
+   "ref": "1 Pedro 3:20",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántos días y noches llovió durante el diluvio?",
+   "a": "Cuarenta",
+   "wrong": [
+    "Siete",
+    "Cien"
+   ],
+   "ref": "Génesis 7:12",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué ave regresó a Noé con una hoja de olivo?",
+   "a": "La paloma",
+   "wrong": [
+    "El cuervo",
+    "El águila"
+   ],
+   "ref": "Génesis 8:11",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué señal puso Dios como pacto con Noé?",
+   "a": "El arco iris",
+   "wrong": [
+    "Una estrella",
+    "Una nube"
+   ],
+   "ref": "Génesis 9:13",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué construyeron los hombres para alcanzar el cielo?",
+   "a": "La torre de Babel",
+   "wrong": [
+    "Un templo en Sinar",
+    "Una muralla gigante"
+   ],
+   "ref": "Génesis 11:4",
+   "exp": ""
+  },
+  {
+   "q": "¿De qué ciudad salió Abraham?",
+   "a": "Ur de los caldeos",
+   "wrong": [
+    "Babilonia",
+    "Nínive"
+   ],
+   "ref": "Génesis 11:31",
+   "exp": ""
+  },
+  {
+   "q": "¿Cómo se llamaba la esposa de Abraham?",
+   "a": "Sara",
+   "wrong": [
+    "Rebeca",
+    "Raquel"
+   ],
+   "ref": "Génesis 17:15",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué sobrino acompañó a Abraham a Canaán?",
+   "a": "Lot",
+   "wrong": [
+    "Esaú",
+    "Labán"
+   ],
+   "ref": "Génesis 12:5",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué ciudades destruyó Dios con fuego y azufre?",
+   "a": "Sodoma y Gomorra",
+   "wrong": [
+    "Nínive y Babilonia",
+    "Jericó y Hai"
+   ],
+   "ref": "Génesis 19:24",
+   "exp": ""
+  },
+  {
+   "q": "¿En qué se convirtió la esposa de Lot al mirar atrás?",
+   "a": "En estatua de sal",
+   "wrong": [
+    "En una piedra",
+    "En una columna de humo"
+   ],
+   "ref": "Génesis 19:26",
+   "exp": ""
+  },
+  {
+   "q": "¿Cómo se llamó el hijo prometido de Abraham y Sara?",
+   "a": "Isaac",
+   "wrong": [
+    "Ismael",
+    "Jacob"
+   ],
+   "ref": "Génesis 21:3",
+   "exp": ""
+  },
+  {
+   "q": "¿Dónde pidió Dios a Abraham ofrecer a Isaac?",
+   "a": "En la tierra de Moriah",
+   "wrong": [
+    "En el monte Sinaí",
+    "En el monte Carmelo"
+   ],
+   "ref": "Génesis 22:2",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué proveyó Dios en lugar de Isaac?",
+   "a": "Un carnero",
+   "wrong": [
+    "Un becerro",
+    "Una paloma"
+   ],
+   "ref": "Génesis 22:13",
+   "exp": ""
+  },
+  {
+   "q": "¿Con quién se casó Isaac?",
+   "a": "Rebeca",
+   "wrong": [
+    "Lea",
+    "Raquel"
+   ],
+   "ref": "Génesis 24:67",
+   "exp": ""
+  },
+  {
+   "q": "¿Cómo se llamaban los hijos gemelos de Isaac?",
+   "a": "Esaú y Jacob",
+   "wrong": [
+    "Caín y Abel",
+    "Efraín y Manasés"
+   ],
+   "ref": "Génesis 25:24-26",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué entregó Esaú a cambio de un plato de lentejas?",
+   "a": "Su primogenitura",
+   "wrong": [
+    "Su ganado",
+    "Su espada"
+   ],
+   "ref": "Génesis 25:33-34",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué vio Jacob en sueños en Betel?",
+   "a": "Una escalera al cielo",
+   "wrong": [
+    "Una zarza ardiendo",
+    "Un carro de fuego"
+   ],
+   "ref": "Génesis 28:12",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántos años trabajó Jacob primero por Raquel?",
+   "a": "Siete",
+   "wrong": [
+    "Tres",
+    "Cuarenta"
+   ],
+   "ref": "Génesis 29:20",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué nuevo nombre recibió Jacob después de luchar con Dios?",
+   "a": "Israel",
+   "wrong": [
+    "Judá",
+    "Isaac"
+   ],
+   "ref": "Génesis 32:28",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántos hijos varones tuvo Jacob?",
+   "a": "Doce",
+   "wrong": [
+    "Diez",
+    "Siete"
+   ],
+   "ref": "Génesis 35:22",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué regalo especial dio Jacob a su hijo José?",
+   "a": "Una túnica de colores",
+   "wrong": [
+    "Un anillo de oro",
+    "Una espada"
+   ],
+   "ref": "Génesis 37:3",
+   "exp": ""
+  },
+  {
+   "q": "¿Por cuántas monedas de plata vendieron a José?",
+   "a": "Veinte",
+   "wrong": [
+    "Treinta",
+    "Diez"
+   ],
+   "ref": "Génesis 37:28",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién compró a José en Egipto?",
+   "a": "Potifar",
+   "wrong": [
+    "Labán",
+    "Faraón"
+   ],
+   "ref": "Génesis 37:36",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué interpretó José para el faraón?",
+   "a": "Sus sueños",
+   "wrong": [
+    "Una estrella",
+    "Un escrito en la pared"
+   ],
+   "ref": "Génesis 41:25",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántos años de abundancia vendrían sobre Egipto?",
+   "a": "Siete",
+   "wrong": [
+    "Doce",
+    "Tres"
+   ],
+   "ref": "Génesis 41:29",
+   "exp": ""
+  },
+  {
+   "q": "¿En qué región de Egipto se estableció la familia de Jacob?",
+   "a": "Gosén",
+   "wrong": [
+    "Sinaí",
+    "Canaán"
+   ],
+   "ref": "Génesis 47:6",
+   "exp": ""
+  },
+  {
+   "q": "¿Dónde pusieron al bebé Moisés para salvarlo?",
+   "a": "En una arquilla de juncos en el río",
+   "wrong": [
+    "En un pozo",
+    "En una cueva"
+   ],
+   "ref": "Éxodo 2:3",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién encontró a Moisés en el río?",
+   "a": "La hija del faraón",
+   "wrong": [
+    "Miriam",
+    "Séfora"
+   ],
+   "ref": "Éxodo 2:5",
+   "exp": ""
+  },
+  {
+   "q": "¿A qué tierra huyó Moisés después de matar al egipcio?",
+   "a": "Madián",
+   "wrong": [
+    "Canaán",
+    "Edom"
+   ],
+   "ref": "Éxodo 2:15",
+   "exp": ""
+  },
+  {
+   "q": "¿Cómo se le apareció Dios a Moisés?",
+   "a": "En una zarza ardiendo",
+   "wrong": [
+    "En una nube",
+    "En un torbellino"
+   ],
+   "ref": "Éxodo 3:2",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién fue el portavoz de Moisés ante el faraón?",
+   "a": "Aarón",
+   "wrong": [
+    "Josué",
+    "Caleb"
+   ],
+   "ref": "Éxodo 4:14-16",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuál fue la primera plaga de Egipto?",
+   "a": "El agua convertida en sangre",
+   "wrong": [
+    "Las ranas",
+    "Las tinieblas"
+   ],
+   "ref": "Éxodo 7:20",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuál fue la última plaga de Egipto?",
+   "a": "La muerte de los primogénitos",
+   "wrong": [
+    "Las langostas",
+    "El granizo"
+   ],
+   "ref": "Éxodo 12:29",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué pusieron en los dinteles de las puertas en la Pascua?",
+   "a": "Sangre de cordero",
+   "wrong": [
+    "Aceite",
+    "Agua"
+   ],
+   "ref": "Éxodo 12:7",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué mar cruzaron los israelitas en seco?",
+   "a": "El Mar Rojo",
+   "wrong": [
+    "El Mar Muerto",
+    "El mar de Galilea"
+   ],
+   "ref": "Éxodo 14:21-22",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué alimento cayó del cielo en el desierto?",
+   "a": "El maná",
+   "wrong": [
+    "El pan de cebada",
+    "Las uvas"
+   ],
+   "ref": "Éxodo 16:15",
+   "exp": ""
+  },
+  {
+   "q": "¿De dónde hizo salir agua Moisés al golpearla?",
+   "a": "De la peña",
+   "wrong": [
+    "De un árbol",
+    "De una cueva"
+   ],
+   "ref": "Éxodo 17:6",
+   "exp": ""
+  },
+  {
+   "q": "¿En qué monte recibió Moisés la ley?",
+   "a": "Sinaí",
+   "wrong": [
+    "Carmelo",
+    "Hermón"
+   ],
+   "ref": "Éxodo 19:20",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántos mandamientos dio Dios en el Sinaí?",
+   "a": "Diez",
+   "wrong": [
+    "Doce",
+    "Siete"
+   ],
+   "ref": "Éxodo 20:1-17",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué hizo el pueblo mientras Moisés estaba en el monte?",
+   "a": "Un becerro de oro",
+   "wrong": [
+    "Una serpiente de bronce",
+    "Una torre"
+   ],
+   "ref": "Éxodo 32:4",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántos años anduvo Israel por el desierto?",
+   "a": "Cuarenta",
+   "wrong": [
+    "Veinte",
+    "Setenta"
+   ],
+   "ref": "Números 14:33",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué animal habló a Balaam?",
+   "a": "Una asna",
+   "wrong": [
+    "Un camello",
+    "Un caballo"
+   ],
+   "ref": "Números 22:28",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué dos espías animaron al pueblo a entrar en la tierra?",
+   "a": "Josué y Caleb",
+   "wrong": [
+    "Aarón y Hur",
+    "Moisés y Aarón"
+   ],
+   "ref": "Números 14:6-9",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién sucedió a Moisés como líder de Israel?",
+   "a": "Josué",
+   "wrong": [
+    "Caleb",
+    "Aarón"
+   ],
+   "ref": "Deuteronomio 34:9",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué río cruzó Israel para entrar en Canaán?",
+   "a": "El Jordán",
+   "wrong": [
+    "El Nilo",
+    "El Éufrates"
+   ],
+   "ref": "Josué 3:17",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién escondió a los espías en Jericó?",
+   "a": "Rahab",
+   "wrong": [
+    "Débora",
+    "Jael"
+   ],
+   "ref": "Josué 2:4-6",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántas veces rodearon Jericó el séptimo día?",
+   "a": "Siete",
+   "wrong": [
+    "Tres",
+    "Doce"
+   ],
+   "ref": "Josué 6:15",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué ciudad cayó después de que sonaron las trompetas y el pueblo gritó?",
+   "a": "Jericó",
+   "wrong": [
+    "Hai",
+    "Gaza"
+   ],
+   "ref": "Josué 6:20",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué detuvo Dios para ayudar a Josué en la batalla?",
+   "a": "El sol y la luna",
+   "wrong": [
+    "El río",
+    "El viento"
+   ],
+   "ref": "Josué 10:12-13",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántos años tenía Moisés cuando murió?",
+   "a": "Ciento veinte",
+   "wrong": [
+    "Cien",
+    "Ochenta"
+   ],
+   "ref": "Deuteronomio 34:7",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué título tiene el primer libro de la Biblia?",
+   "a": "Génesis",
+   "wrong": [
+    "Éxodo",
+    "Levítico"
+   ],
+   "ref": "Génesis 1:1",
+   "exp": ""
+  },
+  {
+   "q": "¿Cómo se llamó la hermana mayor de Moisés?",
+   "a": "Miriam",
+   "wrong": [
+    "Séfora",
+    "Débora"
+   ],
+   "ref": "Éxodo 15:20",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué dividió Dios para que Israel pasara el Jordán?",
+   "a": "Las aguas del río",
+   "wrong": [
+    "El desierto",
+    "Una montaña"
+   ],
+   "ref": "Josué 3:16",
+   "exp": ""
+  }
+ ]
+}

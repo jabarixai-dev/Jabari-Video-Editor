@@ -1,0 +1,607 @@
+{
+ "title": "Quiz bíblico: La vida y los milagros de Jesús",
+ "intro": "¡Hola a todos! Prepárense para el quiz bíblico. Verás una pregunta con tres respuestas: A, B y C. Elige la correcta antes de que termine el tiempo.",
+ "outro": "¡Excelente! Gracias por jugar. Suscríbete y comparte este quiz con tu familia.",
+ "items": [
+  {
+   "q": "¿En qué ciudad nació Jesús?",
+   "a": "Belén",
+   "wrong": [
+    "Nazaret",
+    "Jerusalén"
+   ],
+   "ref": "Mateo 2:1",
+   "exp": ""
+  },
+  {
+   "q": "¿Cómo se llamaba la madre de Jesús?",
+   "a": "María",
+   "wrong": [
+    "Marta",
+    "Isabel"
+   ],
+   "ref": "Lucas 1:30-31",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién anunció a María que tendría un hijo?",
+   "a": "El ángel Gabriel",
+   "wrong": [
+    "El ángel Miguel",
+    "El profeta Elías"
+   ],
+   "ref": "Lucas 1:26-31",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién era el esposo de María?",
+   "a": "José",
+   "wrong": [
+    "Zacarías",
+    "Simeón"
+   ],
+   "ref": "Mateo 1:16",
+   "exp": ""
+  },
+  {
+   "q": "¿A quién siguieron los magos de oriente?",
+   "a": "A una estrella",
+   "wrong": [
+    "A un ángel",
+    "A un pastor"
+   ],
+   "ref": "Mateo 2:1-2",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué rey quiso matar al niño Jesús?",
+   "a": "Herodes",
+   "wrong": [
+    "César Augusto",
+    "Pilato"
+   ],
+   "ref": "Mateo 2:16",
+   "exp": ""
+  },
+  {
+   "q": "¿A qué país huyó la familia de Jesús?",
+   "a": "Egipto",
+   "wrong": [
+    "Siria",
+    "Grecia"
+   ],
+   "ref": "Mateo 2:13-14",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántos años tenía Jesús cuando se quedó en el templo?",
+   "a": "Doce",
+   "wrong": [
+    "Ocho",
+    "Quince"
+   ],
+   "ref": "Lucas 2:42",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién bautizó a Jesús?",
+   "a": "Juan el Bautista",
+   "wrong": [
+    "Pedro",
+    "Santiago"
+   ],
+   "ref": "Mateo 3:13",
+   "exp": ""
+  },
+  {
+   "q": "¿En qué río fue bautizado Jesús?",
+   "a": "El Jordán",
+   "wrong": [
+    "El Nilo",
+    "El Éufrates"
+   ],
+   "ref": "Mateo 3:13",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué descendió sobre Jesús cuando fue bautizado?",
+   "a": "El Espíritu como paloma",
+   "wrong": [
+    "Fuego del cielo",
+    "Un ángel"
+   ],
+   "ref": "Mateo 3:16",
+   "exp": ""
+  },
+  {
+   "q": "¿De qué se alimentaba Juan el Bautista?",
+   "a": "Langostas y miel silvestre",
+   "wrong": [
+    "Pan y pescado",
+    "Higos y dátiles"
+   ],
+   "ref": "Mateo 3:4",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántos días ayunó Jesús en el desierto?",
+   "a": "Cuarenta",
+   "wrong": [
+    "Siete",
+    "Veinte"
+   ],
+   "ref": "Mateo 4:2",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántos discípulos escogió Jesús?",
+   "a": "Doce",
+   "wrong": [
+    "Siete",
+    "Setenta"
+   ],
+   "ref": "Lucas 6:13",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué hermanos pescadores fueron de los primeros llamados?",
+   "a": "Simón Pedro y Andrés",
+   "wrong": [
+    "Felipe y Natanael",
+    "Mateo y Tomás"
+   ],
+   "ref": "Mateo 4:18-19",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué cobrador de impuestos fue llamado discípulo?",
+   "a": "Mateo",
+   "wrong": [
+    "Pedro",
+    "Juan"
+   ],
+   "ref": "Mateo 9:9",
+   "exp": ""
+  },
+  {
+   "q": "¿Quiénes eran los hijos de Zebedeo?",
+   "a": "Jacobo y Juan",
+   "wrong": [
+    "Pedro y Andrés",
+    "Felipe y Bartolomé"
+   ],
+   "ref": "Mateo 4:21",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuál fue el primer milagro de Jesús?",
+   "a": "Convirtió el agua en vino",
+   "wrong": [
+    "Sanó a un ciego",
+    "Multiplicó los panes"
+   ],
+   "ref": "Juan 2:1-11",
+   "exp": ""
+  },
+  {
+   "q": "¿En qué lugar fue la boda donde hizo ese milagro?",
+   "a": "Caná de Galilea",
+   "wrong": [
+    "Belén",
+    "Capernaum"
+   ],
+   "ref": "Juan 2:1",
+   "exp": ""
+  },
+  {
+   "q": "¿Cómo se llama el sermón que empieza con las bienaventuranzas?",
+   "a": "El Sermón del Monte",
+   "wrong": [
+    "El Sermón del Templo",
+    "El Sermón del Mar"
+   ],
+   "ref": "Mateo 5:1-3",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué oración enseñó Jesús a sus discípulos?",
+   "a": "El Padre Nuestro",
+   "wrong": [
+    "El Credo",
+    "El Salmo 23"
+   ],
+   "ref": "Mateo 6:9",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántos panes y peces tenían para alimentar a cinco mil?",
+   "a": "Cinco panes y dos peces",
+   "wrong": [
+    "Siete panes y tres peces",
+    "Doce panes y un pez"
+   ],
+   "ref": "Mateo 14:17",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántas canastas de sobras recogieron?",
+   "a": "Doce",
+   "wrong": [
+    "Siete",
+    "Cinco"
+   ],
+   "ref": "Mateo 14:20",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué hizo Jesús durante la tempestad en el mar?",
+   "a": "Calmó el viento y el mar",
+   "wrong": [
+    "Se escondió en la barca",
+    "Huyó a la orilla"
+   ],
+   "ref": "Marcos 4:39",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué discípulo caminó sobre el agua hacia Jesús?",
+   "a": "Pedro",
+   "wrong": [
+    "Juan",
+    "Andrés"
+   ],
+   "ref": "Mateo 14:29",
+   "exp": ""
+  },
+  {
+   "q": "¿A quién resucitó Jesús después de cuatro días en la tumba?",
+   "a": "Lázaro",
+   "wrong": [
+    "El hijo de la viuda",
+    "Jairo"
+   ],
+   "ref": "Juan 11:43-44",
+   "exp": ""
+  },
+  {
+   "q": "¿Cómo se llamaban las hermanas de Lázaro?",
+   "a": "Marta y María",
+   "wrong": [
+    "Ana y Lea",
+    "Rut y Noemí"
+   ],
+   "ref": "Juan 11:1",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién subió a un sicómoro para ver a Jesús?",
+   "a": "Zaqueo",
+   "wrong": [
+    "Bartimeo",
+    "Nicodemo"
+   ],
+   "ref": "Lucas 19:2-4",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién fue de noche a hablar con Jesús?",
+   "a": "Nicodemo",
+   "wrong": [
+    "José de Arimatea",
+    "Zaqueo"
+   ],
+   "ref": "Juan 3:1-2",
+   "exp": ""
+  },
+  {
+   "q": "¿Dónde habló Jesús con la mujer samaritana?",
+   "a": "En un pozo",
+   "wrong": [
+    "En el templo",
+    "En una barca"
+   ],
+   "ref": "Juan 4:6-7",
+   "exp": ""
+  },
+  {
+   "q": "¿Cómo se llama la parábola del hijo que gastó su herencia?",
+   "a": "El hijo pródigo",
+   "wrong": [
+    "El buen samaritano",
+    "El sembrador"
+   ],
+   "ref": "Lucas 15:11-32",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién ayudó al hombre herido en el camino a Jericó?",
+   "a": "Un samaritano",
+   "wrong": [
+    "Un sacerdote",
+    "Un levita"
+   ],
+   "ref": "Lucas 10:33",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué sembraba el sembrador de la parábola?",
+   "a": "Semilla",
+   "wrong": [
+    "Sal",
+    "Levadura"
+   ],
+   "ref": "Mateo 13:3",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué animal buscó el pastor que perdió uno de cien?",
+   "a": "Una oveja",
+   "wrong": [
+    "Una cabra",
+    "Un buey"
+   ],
+   "ref": "Lucas 15:4",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuántas vírgenes había en la parábola de las diez vírgenes?",
+   "a": "Diez",
+   "wrong": [
+    "Siete",
+    "Doce"
+   ],
+   "ref": "Mateo 25:1",
+   "exp": ""
+  },
+  {
+   "q": "¿A qué semilla comparó Jesús el reino de los cielos?",
+   "a": "A la semilla de mostaza",
+   "wrong": [
+    "A la de trigo",
+    "A la de cebada"
+   ],
+   "ref": "Mateo 13:31-32",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué ciego gritó \"Hijo de David, ten misericordia de mí\"?",
+   "a": "Bartimeo",
+   "wrong": [
+    "Zaqueo",
+    "Lázaro"
+   ],
+   "ref": "Marcos 10:46-47",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué hizo Jesús en el templo con los cambistas?",
+   "a": "Volcó sus mesas",
+   "wrong": [
+    "Los bendijo",
+    "Los ignoró"
+   ],
+   "ref": "Juan 2:15",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué lavó Jesús a sus discípulos en la última cena?",
+   "a": "Los pies",
+   "wrong": [
+    "Las manos",
+    "Los ojos"
+   ],
+   "ref": "Juan 13:5",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué fiesta celebró Jesús con sus discípulos antes de morir?",
+   "a": "La Pascua",
+   "wrong": [
+    "Pentecostés",
+    "Los Tabernáculos"
+   ],
+   "ref": "Lucas 22:15",
+   "exp": ""
+  },
+  {
+   "q": "¿Cuál dijo Jesús que es el mayor mandamiento?",
+   "a": "Amar a Dios y al prójimo",
+   "wrong": [
+    "Guardar el sábado",
+    "Dar el diezmo"
+   ],
+   "ref": "Mateo 22:37-39",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué discípulo traicionó a Jesús?",
+   "a": "Judas Iscariote",
+   "wrong": [
+    "Tomás",
+    "Santiago"
+   ],
+   "ref": "Mateo 26:14-16",
+   "exp": ""
+  },
+  {
+   "q": "¿Por cuántas monedas de plata lo traicionó?",
+   "a": "Treinta",
+   "wrong": [
+    "Diez",
+    "Cincuenta"
+   ],
+   "ref": "Mateo 26:15",
+   "exp": ""
+  },
+  {
+   "q": "¿En qué lugar oró Jesús antes de ser arrestado?",
+   "a": "Getsemaní",
+   "wrong": [
+    "Betel",
+    "Siloé"
+   ],
+   "ref": "Mateo 26:36",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué discípulo cortó la oreja del siervo del sumo sacerdote?",
+   "a": "Pedro",
+   "wrong": [
+    "Juan",
+    "Santiago"
+   ],
+   "ref": "Juan 18:10",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién negó a Jesús tres veces?",
+   "a": "Pedro",
+   "wrong": [
+    "Juan",
+    "Andrés"
+   ],
+   "ref": "Mateo 26:75",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué animal cantó después de la negación de Pedro?",
+   "a": "Un gallo",
+   "wrong": [
+    "Un búho",
+    "Una paloma"
+   ],
+   "ref": "Mateo 26:74",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué gobernador romano juzgó a Jesús?",
+   "a": "Poncio Pilato",
+   "wrong": [
+    "Herodes",
+    "Félix"
+   ],
+   "ref": "Mateo 27:2",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué preso fue liberado en lugar de Jesús?",
+   "a": "Barrabás",
+   "wrong": [
+    "Dimas",
+    "Caifás"
+   ],
+   "ref": "Mateo 27:26",
+   "exp": ""
+  },
+  {
+   "q": "¿En qué lugar fue crucificado Jesús?",
+   "a": "El Gólgota",
+   "wrong": [
+    "Getsemaní",
+    "El monte de los Olivos"
+   ],
+   "ref": "Mateo 27:33",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién pidió el cuerpo de Jesús para sepultarlo?",
+   "a": "José de Arimatea",
+   "wrong": [
+    "Pedro",
+    "Judas"
+   ],
+   "ref": "Mateo 27:57-60",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién fue la primera en ver a Jesús resucitado?",
+   "a": "María Magdalena",
+   "wrong": [
+    "Marta",
+    "Salomé"
+   ],
+   "ref": "Juan 20:14-16",
+   "exp": ""
+  },
+  {
+   "q": "¿Al cabo de cuántos días resucitó Jesús?",
+   "a": "Al tercer día",
+   "wrong": [
+    "Al séptimo día",
+    "Al día siguiente"
+   ],
+   "ref": "Lucas 24:46",
+   "exp": ""
+  },
+  {
+   "q": "¿Hacia qué lugar caminaban los dos discípulos cuando Jesús los acompañó?",
+   "a": "Emaús",
+   "wrong": [
+    "Damasco",
+    "Jericó"
+   ],
+   "ref": "Lucas 24:13-15",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué discípulo dudó de la resurrección hasta ver las marcas?",
+   "a": "Tomás",
+   "wrong": [
+    "Pedro",
+    "Felipe"
+   ],
+   "ref": "Juan 20:25",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué hizo Jesús ante sus discípulos después de cuarenta días?",
+   "a": "Ascendió al cielo",
+   "wrong": [
+    "Volvió a Belén",
+    "Se fue a Egipto"
+   ],
+   "ref": "Hechos 1:9",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué dijo Jesús que es él en Juan 14:6?",
+   "a": "El camino, la verdad y la vida",
+   "wrong": [
+    "La luz del templo",
+    "El maestro de todos"
+   ],
+   "ref": "Juan 14:6",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué prometió Jesús enviar para consolar a sus discípulos?",
+   "a": "El Espíritu Santo",
+   "wrong": [
+    "Un ángel",
+    "Un profeta"
+   ],
+   "ref": "Juan 14:26",
+   "exp": ""
+  },
+  {
+   "q": "¿Quién fue la madre de Juan el Bautista?",
+   "a": "Elisabet",
+   "wrong": [
+    "María Magdalena",
+    "Ana"
+   ],
+   "ref": "Lucas 1:57-60",
+   "exp": ""
+  },
+  {
+   "q": "¿Qué mujer ungió los pies de Jesús con perfume y los secó con su cabello?",
+   "a": "María, hermana de Lázaro",
+   "wrong": [
+    "Marta",
+    "Salomé"
+   ],
+   "ref": "Juan 12:3",
+   "exp": ""
+  }
+ ]
+}
