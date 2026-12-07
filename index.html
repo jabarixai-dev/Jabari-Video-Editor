@@ -369,6 +369,9 @@
           </label>
           <p class="hint">No folder: every step is an animated drawn screen (phone or browser with a moving cursor). With a folder: name the screenshots in order (1, 2, 3 ...), share the folder as <b>Anyone with the link</b>. A free vision AI reads each one, writes the explanation in your language and spotlights the part it talks about.</p>
         </div>
+        <label id="fxDraftLbl" class="check" hidden>
+          <input type="checkbox" id="fxDraft" checked> Write a draft first so I can edit it (recommended)
+        </label>
         <label for="fxChannel">Channel name in the corner (optional)
           <input id="fxChannel" type="text" maxlength="60">
         </label>
@@ -380,6 +383,14 @@
         <button id="fxForget" type="button" class="link">Disconnect GitHub on this phone</button>
       </section>
     </div>
+
+    <section class="step" id="fxDraftBox" hidden>
+      <h2><span class="badge">✎</span>Edit your draft</h2>
+      <p class="hint" id="fxDraftHint">Fix anything that is wrong, then press Make the video. Nothing is made until you do.</p>
+      <textarea id="fxDraftText" rows="22" spellcheck="false" style="width:100%;min-height:340px;font:14px/1.45 ui-monospace,Menlo,Consolas,monospace"></textarea>
+      <div class="actions"><button id="fxDraftMake" type="button" class="primary">Make the video from this draft</button><button id="fxDraftClose" type="button">Close</button></div>
+      <p id="fxDraftMsg" class="fxmsg"></p>
+    </section>
 
     <section class="step" id="fxRunsBox" hidden>
       <h2><span class="badge">3</span>Your videos</h2>
@@ -2099,7 +2110,7 @@
     lsSet('jve-fx-bg', $('fxBg').value); lsSet('jve-fx-style', $('fxStyle').value); lsSet('jve-fx-format', $('fxFormat').value);
     lsSet('jve-fx-lang', $('fxLang').value); lsSet('jve-fx-voice', $('fxVoice').value);
     lsSet('jve-fx-subs', $('fxSubs').value); lsSet('jve-fx-size', $('fxSize').value); lsSet('jve-fx-folder', $('fxFolder').value.trim());
-    var lesson = '';
+    var lesson = '', isDraft = false;
     if (mode !== 'long') {
       var shots = $('fxShots').value.trim();
       if (mode === 'tutorial' && shots && !/drive\.google\.com\/.*folders\//.test(shots)) { msg('Paste a Google Drive folder link, or clear the box.', 'warn'); $('fxShots').focus(); return; }
@@ -2109,6 +2120,9 @@
       lesson = JSON.stringify(mode === 'quiz'
         ? { mode: 'quiz', kind: $('fxKind').value, to_language: $('fxTo').value, level: $('fxLevel').value, seconds: Math.max(2, Math.min(15, Math.round(Number($('fxSecs').value) || 5))), words: Math.max(0, Math.min(150, Math.round(Number($('fxWords').value) || 0))) }
         : { mode: 'tutorial', folder: shots, notes: $('fxNotes').value.trim().slice(0, 700) });
+      if ($('fxDraft').checked && !(mode === 'tutorial' && shots)) {
+        var lj = JSON.parse(lesson); lj.draft_only = true; lesson = JSON.stringify(lj); isDraft = true;
+      }
     } else { lsSet('jve-fx-mode', 'long'); }
     $('fxStart').disabled = true;
     msg('Starting...');
@@ -2119,7 +2133,7 @@
                 channel_name: $('fxChannel').value.trim(),
                 backgrounds: $('fxBg').value, style: $('fxStyle').value, format: $('fxFormat').value, clips_folder: $('fxBg').value === 'stock' ? '' : $('fxFolder').value.trim() }
     }}).then(function () {
-      msg('Started. It shows in "Your videos" below in a few seconds.', 'good');
+      msg(isDraft ? 'Started. In about a minute your draft shows in "Your videos" below with an Edit button.' : 'Started. It shows in "Your videos" below in a few seconds.', 'good');
       lsSet('jve-fx-channel', $('fxChannel').value.trim());
       setTimeout(loadRuns, 6000);
     }).catch(function (e) {
@@ -2164,6 +2178,7 @@
     $('fxSize').parentNode.hidden = m !== 'long';
     $('fxSubs').parentNode.hidden = m === 'quiz';
     $('fxToLbl').hidden = $('fxKind').value === 'trivia';
+    $('fxDraftLbl').hidden = m === 'long';
     $('fxStart').textContent = m === 'quiz' ? 'Start quiz video' : m === 'tutorial' ? 'Start tutorial video' : 'Start video';
     $('fxTopic').placeholder = m === 'quiz' ? 'Animals, Food, Travel words...' : m === 'tutorial' ? 'How to install WhatsApp, How to open a bank account...' : 'Superar la ansiedad y confiar en Dios';
   }
@@ -2203,6 +2218,32 @@
 
   function stopTimer() { if (timer) { clearTimeout(timer); timer = null; } }
 
+
+  var draftSettings = null;
+  function openDraft(rel) {
+    var body = rel.body || '', m = /<!--SETTINGS:([\s\S]*?)-->/.exec(body);
+    try { draftSettings = m ? JSON.parse(m[1]) : null; } catch (e) { draftSettings = null; }
+    $('fxDraftText').value = body.replace(/<!--SETTINGS:[\s\S]*?-->/, '').trim() + '\n';
+    $('fxDraftBox').hidden = false;
+    $('fxDraftMsg').textContent = draftSettings ? '' : 'This draft has no saved settings, so it cannot be made from here.';
+    $('fxDraftBox').scrollIntoView({ behavior: 'smooth' });
+  }
+  $('fxDraftClose').addEventListener('click', function () { $('fxDraftBox').hidden = true; });
+  $('fxDraftMake').addEventListener('click', function () {
+    if (!draftSettings) return;
+    var st = draftSettings, lesson = Object.assign({}, st.lesson || {}, { draft_text: $('fxDraftText').value });
+    var txt = JSON.stringify(lesson);
+    if (txt.length > 60000) { $('fxDraftMsg').textContent = 'The draft is too long (limit about 60,000 characters). Delete some items.'; return; }
+    $('fxDraftMake').disabled = true;
+    $('fxDraftMsg').textContent = 'Starting...';
+    gh('/actions/workflows/long-video.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: {
+      topic: st.topic, minutes: String(st.minutes), voice: st.voice, language: st.language, subtitles: st.subtitles,
+      format: st.format, channel_name: st.channel_name || '', lesson: txt } } })
+      .then(function () { $('fxDraftMsg').textContent = 'Started. It shows in "Your videos" in a few seconds.'; $('fxDraftBox').hidden = true; setTimeout(loadRuns, 6000); })
+      .catch(function (e) { $('fxDraftMsg').textContent = 'Could not start: ' + e.message; })
+      .then(function () { $('fxDraftMake').disabled = false; });
+  });
+
   function loadRuns() {
     if (!token) return;
     stopTimer();
@@ -2234,7 +2275,14 @@
         }
         li.appendChild(st);
 
-        if (run.status === 'completed' && run.conclusion === 'success') {
+        if (run.status === 'completed' && run.conclusion === 'success' && /, draft\)/.test(run.display_title || '')) {
+          var drel = rels.filter(function (r) { return /^draft-/.test(r.tag_name) && new RegExp('-' + run.run_number + '$').test(r.tag_name); })[0];
+          if (drel) {
+            var eb = el('button', 'primary', 'Edit the draft'); eb.type = 'button';
+            eb.addEventListener('click', function () { openDraft(drel); });
+            li.appendChild(eb);
+          } else li.appendChild(el('div', 's', 'Draft not found yet - press Refresh.'));
+        } else if (run.status === 'completed' && run.conclusion === 'success') {
           var rel = rels.filter(function (r) { return /^video-/.test(r.tag_name) && new RegExp('-' + run.run_number + '$').test(r.tag_name); })[0];
           var body = rel ? (rel.body || '') : '';
           var links = [], re = /^DRIVE(?: (\d+)\/(\d+))?: (https:\/\/drive\.google\.com\/\S+)/gm, mm;

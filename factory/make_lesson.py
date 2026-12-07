@@ -434,7 +434,10 @@ def run_quiz(args, work, font, fontsdir, offline):
     n = args.words or max(3, int(round(args.minutes * 60 / (est + 0.2))))
     n = min(n, 150)
     log(f"Quiz: {n} words, {T}s timer, {mv.lang_name(l_from)} -> {mv.lang_name(l_to)}")
-    data = get_quiz_items(args, n, offline)
+    data = text_to_draft("vocab", args.draft_text) if args.draft_text else get_quiz_items(args, n, offline)
+    if args.draft_only:
+        draft_stop(args, "vocab", data, Path(args.out))
+        return None, None
     items = data["items"]
     palette = PALETTES[sum(map(ord, args.topic)) % len(PALETTES)]
     v_from = mv.pick_voice(args.voice, l_from)
@@ -630,11 +633,16 @@ def run_trivia(args, work, font, fontsdir, offline):
     n = args.words or max(3, int(round(args.minutes * 60 / est)))
     n = min(n, 150)
     log(f"Trivia: {n} questions, {T}s timer, {mv.lang_name(lang)}")
-    if args.questions_file:
+    if args.draft_text:
+        data = text_to_draft("trivia", args.draft_text)
+    elif args.questions_file:
         data = json.loads((Path(__file__).resolve().parent / "quizzes" / Path(args.questions_file).name).read_text(encoding="utf-8"))
         log(f"  using the prepared question file {args.questions_file}")
     else:
         data = get_trivia_items(args, n, offline)
+    if args.draft_only:
+        draft_stop(args, "trivia", data, Path(args.out))
+        return None, None
     items = data["items"]
     rnd = random.Random(args.topic + str(time.time()))
     for it in items:
@@ -1032,7 +1040,10 @@ def run_tutorial(args, work, font, fontsdir, offline):
     else:
         n = max(3, min(40, int(round(args.minutes * 60 / 24))))
         log(f"Tutorial: {n} drawn steps")
-        meta = get_tutorial(args, n, sub, offline)
+        meta = text_to_draft("tutorial", args.draft_text) if args.draft_text else get_tutorial(args, n, sub, offline)
+        if args.draft_only:
+            draft_stop(args, "tutorial", meta, Path(args.out))
+            return None, None
         step_data = meta["steps"]
         n = len(step_data)
     title = meta.get("title") or args.topic
@@ -1240,6 +1251,158 @@ def screenshot_scene(work, name, font, palette, fontsdir, no, total, st, voices,
     return seal(work, name, a, tr, sfx, font, palette, fontsdir, image=st["_path"], box=(fx, fy, fw, fh))
 
 
+# ---------------------------------------------------------------- DRAFTS (editable text before the video is made)
+
+
+def _pair(v):
+    a, _, b = v.partition(" | ")
+    return a.strip(), b.strip()
+
+
+def draft_to_text(kind, d):
+    L = [f"TITLE: {d.get('title', '')}"]
+    if kind == "tutorial":
+        L.append(f"TITLE_SUB: {d.get('title_sub', '')}")
+    for k in ("intro", "outro"):
+        v = d.get(k, "")
+        if isinstance(v, dict):
+            v = f"{v.get('t', '')} | {v.get('s', '')}".rstrip(" |")
+        L.append(f"{k.upper()}: {v}")
+    L.append("")
+    if kind == "trivia":
+        L.insert(0, "# Edit anything. In each question: the line with * is the correct answer, the lines with - are the wrong ones.")
+        for i, it in enumerate(d["items"], 1):
+            L += [f"Q{i}: {it['q']}", f"* {it['a']}"] + [f"- {w}" for w in it["wrong"]]
+            L.append(f"REF: {it.get('ref', '')}")
+            if it.get("exp"):
+                L.append(f"NOTE: {it['exp']}")
+            L.append("")
+    elif kind == "vocab":
+        L.insert(0, "# Edit anything. One WORD line per word: shown word = answer. EX line: example sentence | its translation. Delete a word by deleting its lines.")
+        for it in d["items"]:
+            L.append(f"WORD: {it['src']} = {it['dst']}")
+            if it.get("ex"):
+                L.append(f"EX: {it['ex']} | {it.get('ex_src', '')}")
+            L.append("")
+    else:
+        L.insert(0, "# Edit anything. SAY = what the teacher says (sentence | caption translation). BOARD lines appear on the board one by one (start the result with =>). SCREEN steps show a phone/browser.")
+        for x in d.get("recap", []):
+            m, t = sent(x)
+            L.append(f"RECAP: {m} | {t}".rstrip(" |"))
+        L.append("")
+        for i, st in enumerate(d["steps"], 1):
+            L.append(f"STEP {i}: {st.get('heading', '')}")
+            for x in st.get("say", []):
+                m, t = sent(x)
+                L.append(f"SAY: {m} | {t}".rstrip(" |"))
+            if st.get("board"):
+                L += [f"BOARD: {b}" for b in st["board"]]
+            else:
+                ui = st.get("ui") or {}
+                L.append(f"SCREEN: {ui.get('device', 'phone')} | {ui.get('title', '')} | {ui.get('action', 'tap')} | {int(ui.get('target', 0)) + 1} | {ui.get('typed', '')}")
+                L += [f"ITEM: {e.get('kind', 'button')} | {e.get('label', '')}" for e in ui.get("elements", []) if isinstance(e, dict)]
+            L.append("")
+    return "\n".join(L).strip() + "\n"
+
+
+def text_to_draft(kind, text):
+    head, items, cur = {}, [], None
+    recap = []
+    for raw in text.splitlines():
+        ln = raw.strip()
+        if not ln or ln.startswith("#"):
+            continue
+        up = ln.upper()
+        if kind == "trivia":
+            m = re.match(r"^Q\d*\s*[:.)]\s*(.+)", ln, re.I)
+            if m:
+                cur = {"q": m.group(1).strip(), "a": "", "wrong": [], "ref": "", "exp": ""}
+                items.append(cur)
+                continue
+            if cur is not None:
+                if ln.startswith("*"):
+                    cur["a"] = ln[1:].strip()
+                elif ln.startswith("-"):
+                    cur["wrong"].append(ln[1:].strip())
+                elif up.startswith("REF:"):
+                    cur["ref"] = ln[4:].strip()
+                elif up.startswith("NOTE:"):
+                    cur["exp"] = ln[5:].strip()
+                continue
+        elif kind == "vocab":
+            if up.startswith("WORD:"):
+                a, _, b = ln[5:].partition("=")
+                cur = {"src": a.strip(), "dst": b.strip(), "ex": "", "ex_src": ""}
+                items.append(cur)
+                continue
+            if up.startswith("EX:") and cur is not None:
+                cur["ex"], cur["ex_src"] = _pair(ln[3:])
+                continue
+        else:
+            m = re.match(r"^STEP\s*\d*\s*[:.)]\s*(.*)", ln, re.I)
+            if m:
+                cur = {"heading": m.group(1).strip(), "say": [], "board": [], "ui": {"elements": []}}
+                items.append(cur)
+                continue
+            if up.startswith("RECAP:"):
+                t, u = _pair(ln[6:])
+                recap.append({"t": t, "s": u})
+                continue
+            if cur is not None:
+                if up.startswith("SAY:"):
+                    t, u = _pair(ln[4:])
+                    cur["say"].append({"t": t, "s": u})
+                elif up.startswith("BOARD:"):
+                    cur["board"].append(ln[6:].strip())
+                elif up.startswith("SCREEN:"):
+                    f = [x.strip() for x in ln[7:].split("|")] + [""] * 5
+                    try:
+                        tg = max(0, int(f[3]) - 1)
+                    except ValueError:
+                        tg = 0
+                    cur["ui"].update({"device": f[0] or "phone", "title": f[1], "action": f[2] or "tap", "target": tg, "typed": f[4]})
+                elif up.startswith("ITEM:"):
+                    k, _, lab = ln[5:].partition("|")
+                    cur["ui"]["elements"].append({"kind": k.strip() or "button", "label": lab.strip()})
+                continue
+        k, _, v = ln.partition(":")
+        head[k.strip().upper()] = v.strip()
+    d = {"title": head.get("TITLE", ""), "title_sub": head.get("TITLE_SUB", ""), "items": [], "steps": []}
+    for k in ("intro", "outro"):
+        v = head.get(k.upper(), "")
+        d[k] = {"t": _pair(v)[0], "s": _pair(v)[1]} if kind == "tutorial" else v
+    if kind == "trivia":
+        for it in items:
+            if it["q"] and it["a"] and len(it["wrong"]) >= 2:
+                it["wrong"] = it["wrong"][:2]
+                d["items"].append(it)
+            else:
+                log(f"  draft: question skipped (needs one * answer and two - answers): {it['q'][:50]}")
+    elif kind == "vocab":
+        d["items"] = [it for it in items if it["src"] and it["dst"]]
+    else:
+        d["recap"] = recap
+        for st in items:
+            if not st["say"]:
+                continue
+            if st["board"]:
+                st["visual"] = "board"
+            elif st["ui"]["elements"]:
+                st["visual"] = "screen"
+            else:
+                st["visual"], st["board"] = "board", [st["heading"]]
+            d["steps"].append(st)
+    if not (d["items"] or d["steps"]):
+        raise RuntimeError("the draft has no usable questions/words/steps")
+    return d
+
+
+def draft_stop(args, kind, data, out):
+    """Draft-only run: write the editable text and stop before any voice or video work."""
+    (out / "draft.txt").write_text(draft_to_text(kind, data), encoding="utf-8")
+    log(f"Draft written ({len(data.get('items') or data.get('steps'))} items). No video made.")
+
+
 # ---------------------------------------------------------------- main
 
 
@@ -1271,6 +1434,8 @@ def main():
     ap.add_argument("--out", default="out")
     ap.add_argument("--work", default="work")
     ap.add_argument("--offline-test", action="store_true")
+    ap.add_argument("--draft-only", type=lambda v: str(v).lower() in ("1", "true", "yes"), default=False, help="write an editable text draft and stop")
+    ap.add_argument("--draft-text", default="", help="an (edited) draft to make the video from")
     ap.add_argument("--config", default="", help="JSON with extra settings from the app (mode, to_language, seconds, words, level, folder, notes)")
     args = ap.parse_args()
     if args.config.strip():
@@ -1301,6 +1466,8 @@ def main():
         files, meta = run_quiz(args, work, args.font, fontsdir, args.offline_test)
     else:
         files, meta = run_tutorial(args, work, args.font, fontsdir, args.offline_test)
+    if files is None:
+        return
     files = list(files)
     try:
         end = work / "scene_end.mp4"

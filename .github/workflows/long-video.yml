@@ -1,5 +1,5 @@
 name: Make long video
-run-name: "${{ inputs.topic }} (${{ inputs.minutes }} min${{ inputs.format == 'vertical' && ', vertical' || '' }}${{ inputs.style == 'dynamic' && ', dynamic' || '' }}${{ contains(inputs.lesson, 'quiz') && ', quiz' || '' }}${{ contains(inputs.lesson, 'tutorial') && ', tutorial' || '' }})"
+run-name: "${{ inputs.topic }} (${{ inputs.minutes }} min${{ inputs.format == 'vertical' && ', vertical' || '' }}${{ inputs.style == 'dynamic' && ', dynamic' || '' }}${{ contains(inputs.lesson, 'quiz') && ', quiz' || '' }}${{ contains(inputs.lesson, 'tutorial') && ', tutorial' || '' }}${{ contains(inputs.lesson, 'draft_only') && ', draft' || '' }})"
 
 on:
   workflow_dispatch:
@@ -140,7 +140,35 @@ jobs:
             exit 1
           }
 
+      - name: Publish the draft
+        if: ${{ contains(inputs.lesson, 'draft_only') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SETTINGS_TOPIC: ${{ inputs.topic }}
+          SETTINGS_MINUTES: ${{ inputs.minutes }}
+          SETTINGS_VOICE: ${{ inputs.voice || 'auto' }}
+          SETTINGS_LANGUAGE: ${{ inputs.language || 'es' }}
+          SETTINGS_SUBTITLES: ${{ inputs.subtitles || 'en' }}
+          SETTINGS_FORMAT: ${{ inputs.format || 'horizontal' }}
+          SETTINGS_CHANNEL: ${{ inputs.channel_name }}
+          SETTINGS_LESSON: ${{ inputs.lesson }}
+        run: |
+          TAG="draft-$(date -u +%Y%m%d-%H%M)-${{ github.run_number }}"
+          python - <<'PY'
+          import json, os
+          lesson = json.loads(os.environ['SETTINGS_LESSON'] or '{}')
+          lesson.pop('draft_only', None)
+          st = {'topic': os.environ['SETTINGS_TOPIC'], 'minutes': os.environ['SETTINGS_MINUTES'], 'voice': os.environ['SETTINGS_VOICE'],
+                'language': os.environ['SETTINGS_LANGUAGE'], 'subtitles': os.environ['SETTINGS_SUBTITLES'], 'format': os.environ['SETTINGS_FORMAT'],
+                'channel_name': os.environ['SETTINGS_CHANNEL'], 'lesson': lesson}
+          body = open('out/draft.txt', encoding='utf-8').read() + '\n<!--SETTINGS:' + json.dumps(st, ensure_ascii=False) + '-->\n'
+          open('out/draft_release.md', 'w', encoding='utf-8').write(body)
+          PY
+          gh release create "$TAG" out/draft.txt --title "Draft: ${{ inputs.topic }}" --notes-file out/draft_release.md --latest=false
+          echo "## Your draft is ready - open the app, edit it, then press Make the video" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Publish the link
+        if: ${{ !contains(inputs.lesson, 'draft_only') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -172,6 +200,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload to Google Drive
+        if: ${{ !contains(inputs.lesson, 'draft_only') }}
         env:
           GH_TOKEN: ${{ github.token }}
           GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
