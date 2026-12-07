@@ -105,3 +105,7 @@ Languages: es, en, fr, pt, de, it, ja, ko, zh, ar, hi, ru, tr, id, nl, sw, pl, v
 ## Drafts (edit the script before the video is made)
 
 Tick "Write a draft first so I can edit it" in the app (on by default) for long, quiz and tutorial videos. The AI writes only the text, a draft appears in "Your videos" with an Edit button, you fix it, then press "Make the video from this draft". Long-video draft format: `TITLE:`, `TITLE_SUB:`, `DESCRIPTION:`, then chapters starting `== 1: Title`, each paragraph begins with a `~ english footage words` line followed by one sentence per line as `spoken sentence | caption translation`. The video length follows the edited text (about 135 words per minute). Long drafts are sent gzip-compressed to fit GitHub's input limit.
+
+## Speech in the main editor
+
+Step 2 of the Editor has "Make the voice here". It reads the script lines (the part before `|`) with the same free Edge voices as the long videos, in the cloud (`speech.yml`, about a minute), then loads the MP3 as the voiceover with every line already timed. The temporary release is deleted after download. Needs the GitHub token saved in the Long video tab.

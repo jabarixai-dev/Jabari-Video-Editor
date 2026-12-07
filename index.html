@@ -2325,7 +2325,7 @@
         while (!rel && Date.now() - t0 < 25 * 60 * 1000) {
           await sleep(10000);
           say('Making the voice in the cloud... ' + Math.round((Date.now() - t0) / 1000) + ' s. Keep this page open.');
-          var list = await gh('/releases?per_page=20');
+          var list = await gh('/releases?per_page=60');
           rel = list.filter(function (r) { return r.name === 'Speech ' + nonce && r.assets && r.assets.length; })[0] || null;
           if (!rel) {
             var runs = await gh('/actions/workflows/speech.yml/runs?per_page=5');
