@@ -702,10 +702,11 @@ def tut_steps_prompt(topic, lang, sub, headings, start, count, total):
 Topic: {topic}. All steps in order: {json.dumps(headings, ensure_ascii=False)}.
 Write the details of steps {start + 1} to {start + len(sel)} of {total}: {json.dumps(sel, ensure_ascii=False)}.
 Narration language: {mv.lang_name(lang)}{subtxt}.
-Each step needs 2-4 short clear spoken sentences ("say") and a simple picture of the screen ("ui") that the viewer would see:
- device "phone" or "browser", "title" = screen title (max 3 words), "elements" = 3-5 items {{"kind": "button|field|toggle|menu|text|icon", "label": "very short label, max 16 chars, in {mv.lang_name(lang)}"}},
- "target" = index (from 0) of the element being explained, "action" = "tap" | "type" | "toggle" | "look", "typed" = sample text when action is type (else "").
-Return JSON only: {{"steps": [{{"heading": "...", "say": [{{"t": "...", "s": "..."}}], "ui": {{...}}}}]}}"""
+Each step needs 2-4 short clear spoken sentences ("say") and a "visual" that shows what is being taught:
+ - "visual": "board" for ANYTHING that is not using an app or website (math, languages, science, cooking, crafts, health, money, theory, habits...). "board" = 2-5 short lines (max 26 characters each) that appear one by one while the teacher speaks, showing the REAL content of the step: the actual numbers, calculation, words, formula or key phrase. Line i is shown while sentence i is spoken. The last line is the result or key idea and starts with "=> ". Example for a math trick: ["7 x 9 = ?", "Hold up 10 fingers", "Fold finger number 7", "6 fingers | 3 fingers", "=> 7 x 9 = 63"].
+ - "visual": "screen" ONLY when the step is about using a phone app or website. Then also give "ui": device "phone" or "browser", "title" = screen title (max 3 words), "elements" = 3-5 items {{"kind": "button|field|toggle|menu|text|icon", "label": "very short label, max 16 chars, in {mv.lang_name(lang)}"}}, "target" = index (from 0) of the element being explained, "action" = "tap" | "type" | "toggle" | "look", "typed" = sample text when action is type (else "").
+Lines and labels are in {mv.lang_name(lang)}.
+Return JSON only: {{"steps": [{{"heading": "...", "say": [{{"t": "...", "s": "..."}}], "visual": "board", "board": ["line", "line", "=> result"]}}, {{"heading": "...", "say": [...], "visual": "screen", "ui": {{...}}}}]}}"""
 
 
 def offline_tutorial(n):
@@ -872,7 +873,7 @@ def tutorial_step_scene(work, name, font, palette, fontsdir, no, total, step, vo
     ui = step.get("ui") or {}
     if mv.VERTICAL:
         dev_kind = str(ui.get("device", "phone")).startswith("b")
-        dw, dh = (W * 0.88, H * 0.30) if dev_kind else (W * 0.46, H * 0.46)
+        dw, dh = (W * 0.90, H * 0.34) if dev_kind else (W * 0.58, H * 0.54)
         dcx, dcy = W / 2, H * 0.47
         hfs = fit(head, 54, W * 0.80)
         a.circ(0.05, dur, 52, H * 0.075, 34, GOLD, 0, "\\fad(200,0)", layer=4)
@@ -901,6 +902,77 @@ def tutorial_step_scene(work, name, font, palette, fontsdir, no, total, step, vo
     sfx = [(0.1, "whoosh2", 0.3), (0.3, "pop", 0.5)]
     if click:
         sfx.append((th + 0.9, "click", 1.0))
+    return seal(work, name, a, tr, sfx, font, palette, fontsdir)
+
+
+def board_step_scene(work, name, font, palette, fontsdir, no, total, step, voices, sub_on):
+    """A teaching board: lines appear one by one while the teacher speaks (math, languages, theory...)."""
+    W, H = mv.W, mv.H
+    a, tr = A(), Track()
+    sents = [sent(x) for x in step.get("say", [])]
+    tr.pause(0.5)
+    cues = []
+    for (m, s), pcm in zip(sents, voices):
+        t0, t1 = tr.add(pcm)
+        cues.append((t0, t1 + 0.3, m, s))
+        tr.pause(0.4)
+    tr.pause(0.9)
+    dur = tr.t
+    a.sparkles(dur, 8)
+    head = str(step.get("heading", ""))
+    lines = [str(x).strip() for x in step.get("board", []) if str(x).strip()][:6] or [head]
+    if mv.VERTICAL:
+        hfs = fit(head, 54, W * 0.74)
+        a.circ(0.05, dur, 52, H * 0.075, 34, GOLD, 0, "\\fad(200,0)", layer=4)
+        a.text(0.05, dur, 52, H * 0.075, str(no), 38, "10141B", tags="\\b1", layer=6)
+        a.text(0.05, dur, W / 2 + 40, H * 0.075, wrap(head, hfs, W * 0.74), hfs, "FFFFFF", tags="\\b1\\fad(300,0)", layer=5)
+        bx, bw, by, bh = W * 0.06, W * 0.88, H * 0.17, H * 0.52
+        cap_x, cap_y, cap_w, an_c = W / 2, H * 0.80, W * 0.88, 5
+    else:
+        hl = wrap(head, 56, W * 0.38)
+        hfs = fit(max(hl, key=len), 56, W * 0.38)
+        a.circ(0.05, dur, W * 0.09, H * 0.17, 38, GOLD, 0, "\\fad(200,0)", layer=4)
+        a.text(0.05, dur, W * 0.09, H * 0.17, str(no), 44, "10141B", tags="\\b1", layer=6)
+        a.text(0.05, dur, W * 0.05, H * 0.36, hl, hfs, "FFFFFF", an=4, tags="\\b1\\fad(300,0)", layer=5)
+        bx, bw, by, bh = W * 0.47, W * 0.49, H * 0.10, H * 0.80
+        cap_x, cap_y, cap_w, an_c = W * 0.05, H * 0.66, W * 0.38, 4
+    a.shape(0.1, dur, bx, by, rrect(bw, bh, 34), "0A0E1F", 0x30, "\\fad(300,0)", layer=2)
+    a.shape(0.1, dur, bx, by, rrect(bw, bh, 34), "FFFFFF", 0xFF, "\\fad(300,0)", layer=3, bord=3, bcol=CYAN)
+    n = len(lines)
+    slot = min(bh / (n + 0.4), 150 if mv.VERTICAL else 130)
+    y0 = by + (bh - slot * n) / 2 + slot / 2
+    starts = []
+    for i in range(n):
+        if cues:
+            c = cues[min(i, len(cues) - 1)][0] - 0.1
+            if i >= len(cues):
+                c += 0.9 * (i - len(cues) + 1)
+        else:
+            c = 0.8 + i
+        starts.append(max(0.3, c))
+    sfx = [(0.1, "whoosh2", 0.3)]
+    for i, ln in enumerate(lines):
+        res = ln.startswith("=>")
+        txt = ln[2:].strip() if res else ln
+        txt = txt.replace("|", "   |   ")
+        y = y0 + i * slot
+        fs = fit(txt, 90 if res else 72, bw - 60)
+        end_bright = starts[i + 1] if i + 1 < n else dur
+        pop = "\\b1\\fscx60\\fscy60\\t(0,180,\\fscx108\\fscy108)\\t(180,320,\\fscx100\\fscy100)"
+        if res:
+            a.text(starts[i], dur, bx + bw / 2, y, txt, fs, GOLD, tags=pop, layer=6)
+            a.shape(starts[i] + 0.1, dur, bx + bw * 0.2, y + fs * 0.62, rect(bw * 0.6, 5), GOLD, 0, "\\fad(300,0)", layer=5)
+            sfx.append((starts[i], "ding", 0.8))
+        else:
+            a.text(starts[i], end_bright, bx + bw / 2, y, txt, fs, "FFFFFF", tags=pop, layer=6)
+            if end_bright < dur:
+                a.text(end_bright, dur, bx + bw / 2, y, txt, fs, "9FB0D6", tags="\\b1", layer=6)
+            sfx.append((starts[i], "pop", 0.6))
+    for t0, t1, m, s in cues:
+        ml = wrap(m, 36, cap_w)
+        a.text(t0, t1, cap_x, cap_y, ml, 36, "FFFFFF", an=an_c, bord=3, tags="\\fad(150,100)", layer=7)
+        if sub_on and s and s != m:
+            a.text(t0, t1, cap_x, cap_y + len(ml) * 24 + 32, wrap(s, 28, cap_w), 28, GOLD, an=an_c, bord=2, tags="\\fad(150,100)", layer=7)
     return seal(work, name, a, tr, sfx, font, palette, fontsdir)
 
 
@@ -979,7 +1051,9 @@ def run_tutorial(args, work, font, fontsdir, offline):
             vs = [voc[(j, k)] for k in range(len(st.get("say", [])))]
             if not vs:
                 continue
-            if st.get("_shot"):
+            if not st.get("_shot") and (st.get("visual") == "board" or (not st.get("ui") and st.get("board"))) and st.get("board"):
+                submit(board_step_scene(work, f"s_t{c0 + j:03d}", font, palette, fontsdir, c0 + j + 1, n, st, vs, bool(sub)))
+            elif st.get("_shot"):
                 submit(screenshot_scene(work, f"s_t{c0 + j:03d}", font, palette, fontsdir, c0 + j + 1, n, st, vs, bool(sub)))
             else:
                 submit(tutorial_step_scene(work, f"s_t{c0 + j:03d}", font, palette, fontsdir, c0 + j + 1, n, st, vs, bool(sub)))
