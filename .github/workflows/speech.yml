@@ -49,7 +49,7 @@ jobs:
           VOICE: ${{ inputs.voice }}
           RATE: ${{ inputs.rate }}
         run: |
-          cd factory && python speech.py --lines "$LINES" --language "$LANGUAGE" --voice "$VOICE" --rate "$RATE" \
+          cd factory && python speech.py --lines "$LINES" --language "$LANGUAGE" --voice "$VOICE" --rate="$RATE" \
             --out ../out --work "$RUNNER_TEMP/work"
       - name: Publish the voice
         env:
