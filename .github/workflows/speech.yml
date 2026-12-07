@@ -42,6 +42,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q -r factory/requirements.txt
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Read the lines aloud
         env:
           LINES: ${{ inputs.lines }}
