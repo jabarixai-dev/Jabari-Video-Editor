@@ -116,14 +116,14 @@ jobs:
         run: |
           set -o pipefail
           make_it() {
-            if [ -n "$LESSON" ]; then
+            if printf '%s' "$LESSON" | grep -q '"mode"'; then
               python factory/make_lesson.py --config "$LESSON" --topic "$TOPIC" --minutes "$MINUTES" \
                 --voice "$VOICE" --language "$LANGUAGE" --subtitles "$SUBTITLES" --channel "$CHANNEL" \
                 --format "$FORMAT" --out out --work "$RUNNER_TEMP/work"
             else
               python factory/make_video.py --topic "$TOPIC" --minutes "$MINUTES" \
                 --voice "$VOICE" --language "$LANGUAGE" --subtitles "$SUBTITLES" --text-size "$TEXT_SIZE" --style "$STYLE" \
-                --channel "$CHANNEL" \
+                --channel "$CHANNEL" --config "${LESSON:-{\}}" \
                 --backgrounds "$BACKGROUNDS" --clips-folder "$CLIPS_FOLDER" --format "$FORMAT" \
                 --out out --work "$RUNNER_TEMP/work"
             fi
@@ -152,6 +152,10 @@ jobs:
           SETTINGS_FORMAT: ${{ inputs.format || 'horizontal' }}
           SETTINGS_CHANNEL: ${{ inputs.channel_name }}
           SETTINGS_LESSON: ${{ inputs.lesson }}
+          SETTINGS_TEXT_SIZE: ${{ inputs.text_size || 'normal' }}
+          SETTINGS_STYLE: ${{ inputs.style || 'classic' }}
+          SETTINGS_BACKGROUNDS: ${{ inputs.backgrounds || 'stock' }}
+          SETTINGS_CLIPS: ${{ inputs.clips_folder }}
         run: |
           TAG="draft-$(date -u +%Y%m%d-%H%M)-${{ github.run_number }}"
           python - <<'PY'
@@ -160,7 +164,9 @@ jobs:
           lesson.pop('draft_only', None)
           st = {'topic': os.environ['SETTINGS_TOPIC'], 'minutes': os.environ['SETTINGS_MINUTES'], 'voice': os.environ['SETTINGS_VOICE'],
                 'language': os.environ['SETTINGS_LANGUAGE'], 'subtitles': os.environ['SETTINGS_SUBTITLES'], 'format': os.environ['SETTINGS_FORMAT'],
-                'channel_name': os.environ['SETTINGS_CHANNEL'], 'lesson': lesson}
+                'channel_name': os.environ['SETTINGS_CHANNEL'], 'lesson': lesson,
+                'text_size': os.environ['SETTINGS_TEXT_SIZE'], 'style': os.environ['SETTINGS_STYLE'],
+                'backgrounds': os.environ['SETTINGS_BACKGROUNDS'], 'clips_folder': os.environ['SETTINGS_CLIPS']}
           body = open('out/draft.txt', encoding='utf-8').read() + '\n<!--SETTINGS:' + json.dumps(st, ensure_ascii=False) + '-->\n'
           open('out/draft_release.md', 'w', encoding='utf-8').write(body)
           PY

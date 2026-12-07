@@ -399,6 +399,75 @@ def trim_to_words(paras, words):
 
 
 # --------------------------------------------------------------------------
+# Drafts: the written script as editable text (the app lets the user fix it first)
+# --------------------------------------------------------------------------
+
+def unpack_text(t):
+    """The app sends long drafts gzip+base64 compressed as 'gz:<data>'."""
+    if isinstance(t, str) and t.startswith("gz:"):
+        import base64
+        import gzip
+        return gzip.decompress(base64.b64decode(t[3:])).decode("utf-8")
+    return t
+
+
+def draft_to_text(outline, chapters):
+    L = ["# Edit anything. Each chapter has paragraphs. The ~ line gives 2-4 ENGLISH words for the footage of that paragraph.",
+         "# Each sentence is one line:  spoken sentence | translated caption  (the part after | is the second subtitle line).",
+         f"TITLE: {outline.get('title_es', '')}", f"TITLE_SUB: {outline.get('title_en', '')}",
+         f"DESCRIPTION: {' '.join(str(outline.get('description_es', '')).split())}", ""]
+    for i, (title, paras) in enumerate(chapters, 1):
+        L.append(f"== {i}: {title}")
+        for p in paras:
+            L.append(f"~ {p['search']}")
+            for x in p["sentences"]:
+                L.append(f"{x['es']} | {x['en']}".rstrip(" |") if x.get("en") else x["es"])
+            L.append("")
+    return "\n".join(L).strip() + "\n"
+
+
+def text_to_draft(text):
+    outline = {"title_es": "", "title_en": "", "description_es": "", "chapters": []}
+    chapters, cur, para = [], None, None
+    for raw in text.splitlines():
+        ln = raw.strip()
+        if not ln or ln.startswith("#"):
+            para = None if not ln else para
+            continue
+        m = re.match(r"^==\s*\d*\s*[:.)]?\s*(.*)", ln)
+        if m:
+            cur = (m.group(1).strip() or f"Chapter {len(chapters) + 1}", [])
+            chapters.append(cur)
+            para = None
+            continue
+        if cur is None:
+            k, _, v = ln.partition(":")
+            k = k.strip().upper()
+            if k == "TITLE":
+                outline["title_es"] = v.strip()
+            elif k == "TITLE_SUB":
+                outline["title_en"] = v.strip()
+            elif k == "DESCRIPTION":
+                outline["description_es"] = v.strip()
+            continue
+        if ln.startswith("~"):
+            para = {"search": ln[1:].strip() or "inspiring nature", "sentences": []}
+            cur[1].append(para)
+            continue
+        if para is None:
+            para = {"search": "inspiring nature", "sentences": []}
+            cur[1].append(para)
+        a, _, b = ln.partition(" | ")
+        para["sentences"].append({"es": a.strip(), "en": b.strip() if LANG["sub"] and LANG["sub"] != LANG["main"] else ""})
+    chapters = [(t, [p for p in ps if p["sentences"]]) for t, ps in chapters]
+    chapters = [(t, ps) for t, ps in chapters if ps]
+    if not chapters:
+        raise RuntimeError("the draft has no chapters (each chapter starts with a line like: == 1: Title)")
+    outline["chapters"] = [{"title_es": t, "idea": ""} for t, _ in chapters]
+    return outline, chapters
+
+
+# --------------------------------------------------------------------------
 # 2. VOICE (Edge TTS), sentence by sentence
 # --------------------------------------------------------------------------
 
@@ -1398,9 +1467,17 @@ def main():
     ap.add_argument("--font", default="Montserrat")
     ap.add_argument("--out", default="out")
     ap.add_argument("--work", default="work")
+    ap.add_argument("--config", default="", help="JSON from the app (draft_only, draft_text)")
+    ap.add_argument("--draft-only", type=lambda v: str(v).lower() in ("1", "true", "yes"), default=False)
+    ap.add_argument("--draft-text", default="")
     ap.add_argument("--offline-test", action="store_true",
                     help="no internet: canned script, tone audio, gradient backgrounds")
     args = ap.parse_args()
+    if args.config.strip():
+        for k, v in json.loads(args.config).items():
+            if k in ("draft_only", "draft_text") and v not in ("", None):
+                setattr(args, k, v)
+    args.draft_text = unpack_text(args.draft_text)
 
     set_format(args.format == "vertical", args.text_size)
     STYLE["dynamic"] = args.style == "dynamic"
@@ -1448,13 +1525,51 @@ def main():
         log("No footage source: using animated gradient backgrounds.")
 
     n_planned = max(1, math.ceil(target / 60 / CHAPTER_MINUTES))
-    if args.offline_test:
+    draft_chapters = None
+    if args.draft_text:
+        outline, draft_chapters = text_to_draft(args.draft_text)
+        n_planned = len(draft_chapters)
+        target = sum(count_words(ps) for _, ps in draft_chapters) / WORDS_PER_MINUTE * 60
+        log(f"Making the video from your edited draft: {n_planned} chapters, about {target / 60:.0f} minutes")
+    elif args.offline_test:
         outline = {"title_es": args.topic, "title_en": args.topic, "description_es": args.topic,
                    "chapters": [{"title_es": f"Capítulo {i + 1}"} for i in range(n_planned)]}
     else:
         log(f"Writing outline: {n_planned} chapters for {target / 60:.0f} minutes")
         outline = make_outline(args.topic, n_planned)
     log(f"Title: {outline.get('title_es')}")
+
+    if args.draft_only:
+        words_total = int(target / 60 * WORDS_PER_MINUTE)
+        chapters, written, ci, fails = [], 0, 0, 0
+        while written < words_total * 0.97 and ci < n_planned * 3 + 6:
+            words = int(min(CHAPTER_MINUTES * WORDS_PER_MINUTE, max(words_total - written, 150)))
+            if args.offline_test:
+                paras = offline_chapter(ci)
+            else:
+                paras = None
+                for attempt in range(3):
+                    try:
+                        log(f"Chapter {ci + 1}: writing ~{words} words")
+                        paras = make_chapter(args.topic, outline, ci, max(n_planned, ci + 1), [c[0] for c in chapters], words)
+                        break
+                    except Exception as e:
+                        log(f"  chapter {ci + 1} problem: {e}")
+                        time.sleep(15)
+                time.sleep(6)
+            if paras:
+                title_ch = outline["chapters"][ci]["title_es"] if ci < len(outline["chapters"]) else f"Extra {ci + 1}"
+                chapters.append((title_ch, paras))
+                written += count_words(paras)
+                fails = 0
+            else:
+                fails += 1
+                if fails >= 4:
+                    raise RuntimeError("the script writer kept failing (free limit reached?)")
+            ci += 1
+        (out / "draft.txt").write_text(draft_to_text(outline, chapters), encoding="utf-8")
+        log(f"Draft written: {len(chapters)} chapters, {written} words. No video made.")
+        return
 
     chapter_words = int(min(CHAPTER_MINUTES, target / 60) * WORDS_PER_MINUTE)
     stop_at = target - max(15.0, target * 0.03)  # within 15 s (or 3%) of the target is close enough
@@ -1467,6 +1582,13 @@ def main():
     def producer():
         voiced, ch_index, done_titles, failures = 0.0, 0, [], 0
         try:
+            if draft_chapters is not None:
+                for ci, (title_ch, paras) in enumerate(draft_chapters):
+                    log(f"Chapter {ci + 1}: voicing {sum(len(p['sentences']) for p in paras)} sentences")
+                    scenes = voice_paragraphs(paras, work, voice, args.rate, args.offline_test, f"c{ci:03d}")
+                    chapters_q.put(("chapter", scenes))
+                chapters_q.put(("end", None))
+                return
             while voiced < stop_at and ch_index < max_chapters:
                 remaining_min = (target - voiced) / 60
                 words = int(min(chapter_words, max(remaining_min, 0.25) * WORDS_PER_MINUTE))

@@ -1442,6 +1442,7 @@ def main():
         for k, v in json.loads(args.config).items():
             if hasattr(args, k.replace("-", "_")) and v not in ("", None):
                 setattr(args, k.replace("-", "_"), v)
+    args.draft_text = mv.unpack_text(args.draft_text)
     if not args.mode:
         sys.exit("--mode is required (quiz or tutorial)")
 

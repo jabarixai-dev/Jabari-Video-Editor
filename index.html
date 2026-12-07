@@ -369,7 +369,7 @@
           </label>
           <p class="hint">No folder: every step is an animated drawn screen (phone or browser with a moving cursor). With a folder: name the screenshots in order (1, 2, 3 ...), share the folder as <b>Anyone with the link</b>. A free vision AI reads each one, writes the explanation in your language and spotlights the part it talks about.</p>
         </div>
-        <label id="fxDraftLbl" class="check" hidden>
+        <label id="fxDraftLbl" class="check">
           <input type="checkbox" id="fxDraft" checked> Write a draft first so I can edit it (recommended)
         </label>
         <label for="fxChannel">Channel name in the corner (optional)
@@ -2123,7 +2123,10 @@
       if ($('fxDraft').checked && !(mode === 'tutorial' && shots)) {
         var lj = JSON.parse(lesson); lj.draft_only = true; lesson = JSON.stringify(lj); isDraft = true;
       }
-    } else { lsSet('jve-fx-mode', 'long'); }
+    } else {
+      lsSet('jve-fx-mode', 'long');
+      if ($('fxDraft').checked) { lesson = JSON.stringify({ draft_only: true }); isDraft = true; }
+    }
     $('fxStart').disabled = true;
     msg('Starting...');
     gh('/actions/workflows/long-video.yml/dispatches', { method: 'POST', body: {
@@ -2178,7 +2181,6 @@
     $('fxSize').parentNode.hidden = m !== 'long';
     $('fxSubs').parentNode.hidden = m === 'quiz';
     $('fxToLbl').hidden = $('fxKind').value === 'trivia';
-    $('fxDraftLbl').hidden = m === 'long';
     $('fxStart').textContent = m === 'quiz' ? 'Start quiz video' : m === 'tutorial' ? 'Start tutorial video' : 'Start video';
     $('fxTopic').placeholder = m === 'quiz' ? 'Animals, Food, Travel words...' : m === 'tutorial' ? 'How to install WhatsApp, How to open a bank account...' : 'Superar la ansiedad y confiar en Dios';
   }
@@ -2229,16 +2231,35 @@
     $('fxDraftBox').scrollIntoView({ behavior: 'smooth' });
   }
   $('fxDraftClose').addEventListener('click', function () { $('fxDraftBox').hidden = true; });
+  function gzipB64(text) {
+    if (typeof CompressionStream === 'undefined') return Promise.resolve(text);
+    var cs = new CompressionStream('gzip'), w = cs.writable.getWriter();
+    w.write(new TextEncoder().encode(text)); w.close();
+    return new Response(cs.readable).arrayBuffer().then(function (buf) {
+      var b = new Uint8Array(buf), bin = '';
+      for (var i = 0; i < b.length; i += 8192) bin += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+      return 'gz:' + btoa(bin);
+    });
+  }
   $('fxDraftMake').addEventListener('click', function () {
     if (!draftSettings) return;
-    var st = draftSettings, lesson = Object.assign({}, st.lesson || {}, { draft_text: $('fxDraftText').value });
-    var txt = JSON.stringify(lesson);
-    if (txt.length > 60000) { $('fxDraftMsg').textContent = 'The draft is too long (limit about 60,000 characters). Delete some items.'; return; }
+    var st = draftSettings, isQuiz = !!(st.lesson && st.lesson.mode);
+    var raw = $('fxDraftText').value;
     $('fxDraftMake').disabled = true;
     $('fxDraftMsg').textContent = 'Starting...';
-    gh('/actions/workflows/long-video.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: {
-      topic: st.topic, minutes: String(st.minutes), voice: st.voice, language: st.language, subtitles: st.subtitles,
-      format: st.format, channel_name: st.channel_name || '', lesson: txt } } })
+    (isQuiz ? Promise.resolve(raw) : gzipB64(raw)).then(function (dt) {
+      var txt = JSON.stringify(Object.assign({}, st.lesson || {}, { draft_text: dt }));
+      if (txt.length > 60000) throw new Error('The draft is too long (limit about 60,000 characters after packing). Delete some parts.');
+      var inp = { topic: st.topic, minutes: String(st.minutes), voice: st.voice, language: st.language, subtitles: st.subtitles,
+        format: st.format, channel_name: st.channel_name || '', lesson: txt };
+      if (!isQuiz) {
+        if (st.text_size) inp.text_size = st.text_size;
+        if (st.style) inp.style = st.style;
+        if (st.backgrounds) inp.backgrounds = st.backgrounds;
+        if (st.clips_folder) inp.clips_folder = st.clips_folder;
+      }
+      return gh('/actions/workflows/long-video.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: inp } });
+    })
       .then(function () { $('fxDraftMsg').textContent = 'Started. It shows in "Your videos" in a few seconds.'; $('fxDraftBox').hidden = true; setTimeout(loadRuns, 6000); })
       .catch(function (e) { $('fxDraftMsg').textContent = 'Could not start: ' + e.message; })
       .then(function () { $('fxDraftMake').disabled = false; });
