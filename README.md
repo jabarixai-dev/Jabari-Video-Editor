@@ -101,3 +101,7 @@ In the app's Long video tab, pick **What to make**:
 
 No stock footage is used. Files: `factory/make_lesson.py`; it runs from the same **Make long video** workflow (the `lesson` input is filled in by the app). Local test: `python factory/make_lesson.py --mode quiz --topic Casa --words 4 --offline-test`.
 Languages: es, en, fr, pt, de, it, ja, ko, zh, ar, hi, ru, tr, id, nl, sw, pl, vi, th (free Edge voices). Yoruba, Igbo and Hausa have no free voice.
+
+## Drafts (edit the script before the video is made)
+
+Tick "Write a draft first so I can edit it" in the app (on by default) for long, quiz and tutorial videos. The AI writes only the text, a draft appears in "Your videos" with an Edit button, you fix it, then press "Make the video from this draft". Long-video draft format: `TITLE:`, `TITLE_SUB:`, `DESCRIPTION:`, then chapters starting `== 1: Title`, each paragraph begins with a `~ english footage words` line followed by one sentence per line as `spoken sentence | caption translation`. The video length follows the edited text (about 135 words per minute). Long drafts are sent gzip-compressed to fit GitHub's input limit.
