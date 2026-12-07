@@ -1,0 +1,59 @@
+name: Speech
+run-name: "Speech ${{ inputs.nonce }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      lines:
+        description: "Lines to read (JSON list, filled in by the app)"
+        required: true
+        type: string
+      language:
+        description: "Language"
+        required: true
+        default: es
+        type: string
+      voice:
+        description: "Voice (auto = default female voice)"
+        required: false
+        default: auto
+        type: string
+      rate:
+        description: "Speed, e.g. -6% (slower) or +5% (faster)"
+        required: false
+        default: "-6%"
+        type: string
+      nonce:
+        description: "Id from the app so it can find its result"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  speech:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r factory/requirements.txt
+      - name: Read the lines aloud
+        env:
+          LINES: ${{ inputs.lines }}
+          LANGUAGE: ${{ inputs.language }}
+          VOICE: ${{ inputs.voice }}
+          RATE: ${{ inputs.rate }}
+        run: |
+          cd factory && python speech.py --lines "$LINES" --language "$LANGUAGE" --voice "$VOICE" --rate "$RATE" \
+            --out ../out --work "$RUNNER_TEMP/work"
+      - name: Publish the voice
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="speech-$(date -u +%Y%m%d-%H%M)-${{ github.run_number }}"
+          gh release create "$TAG" out/voice.mp3 --title "Speech ${{ inputs.nonce }}" --notes-file out/timings.json --latest=false --prerelease
