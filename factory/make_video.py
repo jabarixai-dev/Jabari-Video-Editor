@@ -154,11 +154,15 @@ def log(msg):
     print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
 
 
-def run(cmd, quiet=True):
-    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+def run(cmd, quiet=True, timeout=600):
+    try:
+        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"Command took too long (over {timeout // 60} min): {' '.join(cmd[:6])} ...")
     if res.returncode != 0:
-        sys.stderr.write(res.stderr[-3000:])
-        raise RuntimeError(f"Command failed: {' '.join(cmd[:6])} ...")
+        tail = (res.stderr or "").strip()[-600:]
+        log(f"ffmpeg stopped with code {res.returncode}. {tail or '(no message: the machine may have run out of memory)'}")
+        raise RuntimeError(f"Command failed (code {res.returncode}): {' '.join(cmd[:6])} ...")
     return res.stdout
 
 
@@ -1683,9 +1687,36 @@ def main():
                         cues = caption_cues(sc["lines"])
                         write_ass(ass, cues, english, args.font, args.channel, title, sc["duration"])
                     fut = pool.submit(render_scene, sc, clips, mp4, ass, GRADIENTS[idx % len(GRADIENTS)], fontsdir)
-                jobs.append((fut, sc, clips, source, cues, ass, mp4))
-            for fut, sc, clips, source, cues, ass, mp4 in jobs:
-                fut.result()
+                jobs.append((fut, sc, clips, source, cues, ass, mp4, shots))
+            for fut, sc, clips, source, cues, ass, mp4, shots in jobs:
+                try:
+                    fut.result()
+                except Exception as first_err:
+                    # one bad clip must not end the whole video: try again with different footage
+                    done_ok = False
+                    for attempt in (1, 2):
+                        log(f"  scene {len(scene_files) + 1} failed ({first_err}); retry {attempt} with other footage")
+                        try:
+                            mp4.unlink(missing_ok=True)
+                            if shots:
+                                alt = pexels or source
+                                new = []
+                                for d in shot_plan(sc):
+                                    sh = alt.shot(d)
+                                    if not sh:
+                                        break
+                                    new.append((sh[0], sh[1], d, sh[3]))
+                                render_scene_dynamic(sc, new or shots, mp4, ass, fontsdir)
+                            else:
+                                idx2 = len(scene_files)
+                                nclips = source.clips_for(sc["search"], sc["duration"]) if source else []
+                                render_scene(sc, nclips, mp4, ass, GRADIENTS[idx2 % len(GRADIENTS)], fontsdir)
+                            done_ok = True
+                            break
+                        except Exception as e2:
+                            first_err = e2
+                    if not done_ok:
+                        raise first_err
                 scene_files.append(mp4)
                 for c in cues:
                     all_cues.append({**c, "start": c["start"] + elapsed, "end": c["end"] + elapsed})
