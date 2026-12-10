@@ -2402,10 +2402,16 @@
     stopTimer();
     Promise.all([
       gh('/actions/workflows/long-video.yml/runs?per_page=8'),
-      gh('/releases?per_page=30').catch(function () { return []; })
+      gh('/releases?per_page=30').catch(function () { return []; }),
+      gh('/actions/workflows/youtube-upload.yml/runs?per_page=30').catch(function () { return { workflow_runs: [] }; })
     ]).then(function (res) {
       var runs = res[0].workflow_runs || [];
       var rels = res[1] || [];
+      var ups = {}, upBusy = false;
+      (res[2].workflow_runs || []).forEach(function (u) {
+        var m = /video (\d+)$/.exec(u.name || u.display_title || '');
+        if (m && !ups[m[1]]) ups[m[1]] = u;
+      });
       var list = $('fxRuns');
       list.textContent = '';
       if (!runs.length) { list.appendChild(el('li', 'hint', 'No videos yet. Start one above.')); return; }
@@ -2471,6 +2477,22 @@
               var a = el('a', '', 'On YouTube' + (y.privacy ? ' (' + y.privacy + ')' : '') + ': ' + y.url); a.href = y.url; a.target = '_blank'; a.rel = 'noopener';
               var d = el('div', 's'); d.appendChild(a); li.appendChild(d);
             });
+            var up = ups[String(run.run_number)];
+            if (up) {
+              var ud = el('div', 's'), upill = el('span', 'pill');
+              if (up.status !== 'completed') {
+                upBusy = busy = true; upill.classList.add('go'); upill.textContent = 'Uploading to YouTube';
+                ud.appendChild(upill); ud.appendChild(document.createTextNode('started ' + ago(up.run_started_at || up.created_at) + '. Big videos take 5 to 15 minutes. This updates by itself.'));
+                li.appendChild(ud);
+              } else if (up.conclusion !== 'success') {
+                var fm = null, fre = /^YOUTUBE FAILED: (.*)$/gm, fx;
+                while ((fx = fre.exec(body))) fm = fx[1];
+                upill.classList.add('bad'); upill.textContent = 'YouTube upload failed';
+                ud.appendChild(upill); ud.appendChild(document.createTextNode(ago(up.updated_at) + '. ' + (fm || 'Open the details to see why.') + ' '));
+                var fa = el('a', '', 'Details'); fa.href = up.html_url; fa.target = '_blank'; fa.rel = 'noopener'; ud.appendChild(fa);
+                li.appendChild(ud);
+              }
+            }
             var ytBtn = el('button', '', 'Post to YouTube'); ytBtn.type = 'button'; ytBtn.style.marginTop = '8px';
             var ytBox = el('div'); ytBox.hidden = true; ytBox.style.marginTop = '8px';
             var tm = /^TITLE: (.*)$/m.exec(body), dm = /DESCRIPTION:\n([\s\S]*?)(?:\n(?:NOTE: |DRIVE|YOUTUBE: )|$)/.exec(body);
@@ -2507,8 +2529,9 @@
               gh('/actions/workflows/youtube-upload.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: {
                 release_tag: String(run.run_number), title: tIn.value.trim(), description: dIn.value, privacy: pv.value, slot: chSel.value } } })
                 .then(function () {
-                  ytMsg.textContent = 'Started. The upload runs in the cloud (uses none of your data) and the YouTube link appears here in a few minutes. Press Refresh.';
-                  setTimeout(loadRuns, 240000);
+                  ytMsg.textContent = 'Started. Watch the status line above: it shows Uploading, then the YouTube link (or the reason if it fails).';
+                  ytBox.hidden = true;
+                  setTimeout(loadRuns, 8000); setTimeout(loadRuns, 25000);
                 }, function (e) { ytMsg.textContent = 'Could not start: ' + e.message; })
                 .then(function () { go.disabled = false; });
             });
@@ -2554,7 +2577,7 @@
         list.appendChild(li);
       });
       if (busy) $('tabVideos').setAttribute('data-busy', '1'); else $('tabVideos').removeAttribute('data-busy');
-      if (busy && !$('factoryView').hidden) timer = setTimeout(loadRuns, 60000);
+      if (busy && !$('factoryView').hidden) timer = setTimeout(loadRuns, upBusy ? 20000 : 60000);
     }).catch(function (e) {
       $('fxRuns').textContent = '';
       $('fxRuns').appendChild(el('li', 'hint', 'Could not load videos: ' + e.message));
