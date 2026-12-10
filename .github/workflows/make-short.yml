@@ -89,12 +89,14 @@ jobs:
           START: ${{ inputs.start }}
         run: |
           [ -n "$GDRIVE_REFRESH_TOKEN" ] || { echo "Google Drive is not set up, so there is no download link." | tee -a "$RUNNER_TEMP/s.log"; exit 0; }
-          cd factory && python - <<'PY'
+          set -o pipefail
+          cd factory && python - <<'PY' 2>&1 | tee -a "$RUNNER_TEMP/s.log"
           import os, sys
+          from pathlib import Path
           import upload_drive as ud
           t = ud.access_token(); f = ud.get_folder(t)
           start = os.environ["START"].replace(":", "-")
-          fid = ud.upload(os.path.join(os.environ["RUNNER_TEMP"], "short.mp4"), f"Short from video {os.environ['RUN_NO']} at {start}.mp4", t, f)
+          fid = ud.upload(Path(os.environ["RUNNER_TEMP"]) / "short.mp4", f"Short from video {os.environ['RUN_NO']} at {start}.mp4", t, f)
           ud.share(fid, t)
           open(os.path.join(os.environ["RUNNER_TEMP"], "drive.txt"), "w").write(f"https://drive.google.com/file/d/{fid}/view?usp=sharing")
           PY
