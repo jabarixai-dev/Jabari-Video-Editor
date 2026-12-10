@@ -46,7 +46,7 @@ jobs:
           gh release download "$TAG" --pattern '*.srt' --dir "$RUNNER_TEMP/dl" || true
       - name: Install the listener (only needed when there are no subtitles)
         run: |
-          if ls "$RUNNER_TEMP"/dl/*.srt >/dev/null 2>&1 && [ "$(ls "$RUNNER_TEMP"/dl/*.srt | wc -l)" = 1 ]; then echo "one subtitles file, no listener needed"; else pip install -q faster-whisper; fi
+          if ls "$RUNNER_TEMP"/dl/*.srt >/dev/null 2>&1 && [ "$(ls "$RUNNER_TEMP"/dl/*.srt | wc -l)" = 1 ]; then echo "one subtitles file, no listener needed"; else pip install -q faster-whisper "av>=14"; fi
       - name: Find the best moments
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}

@@ -70,7 +70,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core
       - name: Install the listener (only for captions)
         if: ${{ inputs.captions == 'yes' }}
-        run: pip install -q faster-whisper
+        run: pip install -q faster-whisper "av>=14"
       - name: Find and download the video
         env:
           GH_TOKEN: ${{ github.token }}
