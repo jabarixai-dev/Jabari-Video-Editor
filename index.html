@@ -2404,6 +2404,14 @@
               else { inp.select(); document.execCommand('copy'); done(); }
             });
             box.appendChild(inp); box.appendChild(btn); li.appendChild(box);
+            var fid = /\/d\/([\w-]+)/.exec(lk.url) || /[?&]id=([\w-]+)/.exec(lk.url);
+            if (fid) {
+              var sv = el('a', 'btn', 'Save to phone'); sv.href = 'https://drive.google.com/uc?export=download&confirm=t&id=' + fid[1];
+              sv.target = '_blank'; sv.rel = 'noopener';
+              sv.setAttribute('aria-label', 'Save this video to your phone' + (lk.part ? ', part ' + lk.part : ''));
+              sv.style.cssText = 'display:inline-block;margin-top:8px;padding:10px 16px;border:1px solid var(--accent);border-radius:12px;color:var(--accent);text-decoration:none;font-weight:600';
+              li.appendChild(sv);
+            }
           });
           var relMin = rel && /\(([\d.]+) min\)/.exec(rel.name || '');
           if (rel && links.length === 1 && !links[0].part && relMin && Number(relMin[1]) > 58) {
