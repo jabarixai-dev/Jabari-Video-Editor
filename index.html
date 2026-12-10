@@ -177,6 +177,26 @@
   .run .del { min-height: 36px; padding: 6px 12px; font-size: 13px; }
   .run.gone { opacity: .55; }
   .cleanup { display: grid; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .bnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); gap: 4px; }
+  .bnav button { border: 0; background: none; color: var(--muted); min-height: 48px; padding: 6px 4px; border-radius: 10px; font-size: 13px; font-weight: 600; display: grid; gap: 2px; justify-items: center; align-content: center; position: relative; }
+  .bnav button svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .bnav button[aria-current="page"] { background: var(--accent); color: var(--accent-ink); }
+  .bnav button[data-busy="1"]::after { content: ""; position: absolute; top: 6px; right: calc(50% - 20px); width: 9px; height: 9px; border-radius: 50%; background: var(--focus); }
+  body { padding-bottom: 96px; }
+  #factoryView { max-width: 760px; margin-inline: auto; }
+  #factoryView[data-view="create"] #fxRunsBox, #factoryView[data-view="create"] #fxDraftBox, #factoryView[data-view="create"] #fxChatBox { display: none; }
+  #factoryView[data-view="videos"] > .panel, #factoryView[data-view="videos"] #fxChatBox { display: none; }
+  #factoryView[data-view="live"] > .panel, #factoryView[data-view="live"] #fxRunsBox, #factoryView[data-view="live"] #fxDraftBox { display: none; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 10px; }
+  .chips button { min-height: 36px; padding: 6px 14px; font-size: 13px; border-radius: 99px; }
+  .chips button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  #fxRuns[data-filter="video"] li:not([data-kind="video"]), #fxRuns[data-filter="draft"] li:not([data-kind="draft"]), #fxRuns[data-filter="failed"] li:not([data-kind="failed"]) { display: none; }
+  details.more { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--field); display: grid; gap: 12px; }
+  details.more > summary::after { content: '\25BE'; margin-left: auto; padding-left: 10px; }
+  details.more[open] > summary::after { content: '\25B4'; }
+  details.more > summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+  .connected { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .connected b { color: var(--good); }
   @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 </style>
 
@@ -186,15 +206,10 @@
     <p>Paste your Spanish script, add your voiceover and get a finished video with English subtitles. Everything runs in this page, so it costs nothing and nothing is uploaded.</p>
   </header>
 
-  <nav class="tabs" role="tablist" aria-label="Mode">
-    <button type="button" role="tab" id="tabShort" aria-selected="true" aria-controls="editorView">Editor</button>
-    <button type="button" role="tab" id="tabLong" aria-selected="false" aria-controls="factoryView">Long video (cloud)</button>
-  </nav>
-
   <section id="factoryView" class="fx" hidden aria-label="Long video factory">
     <div class="panel">
       <section class="step" id="fxSetup">
-        <h2><span class="badge">1</span>Connect GitHub (one time)</h2>
+        <h2><span class="badge">&#9881;</span>Connect GitHub (one time)</h2>
         <p class="hint">The long videos are made in your GitHub repo's free cloud. This page needs a token to press Run for you. It stays only in this browser on this phone.</p>
         <ol>
           <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub: new fine-grained token</a>.</li>
@@ -212,7 +227,8 @@
       </section>
 
       <section class="step" id="fxMake" hidden>
-        <h2><span class="badge">2</span>Make a long video</h2>
+        <div class="connected"><span><b>&#9679;</b> Connected to GitHub</span><button id="fxForget" type="button" class="link">Disconnect on this phone</button></div>
+        <h2><span class="badge">2</span>Make a video</h2>
         <label for="fxTopic">Topic (any language)
           <input id="fxTopic" type="text" maxlength="200" placeholder="Superar la ansiedad y confiar en Dios">
         </label>
@@ -259,58 +275,6 @@
           <label for="fxVoice">Voice
             <select id="fxVoice"></select>
           </label>
-          <label for="fxSubs">Second subtitle line
-            <select id="fxSubs">
-              <option value="en">English</option>
-              <option value="es">Spanish</option>
-              <option value="fr">French</option>
-              <option value="pt">Portuguese</option>
-              <option value="de">German</option>
-              <option value="it">Italian</option>
-              <option value="ja">Japanese</option>
-              <option value="ko">Korean</option>
-              <option value="zh">Chinese (Mandarin)</option>
-              <option value="ar">Arabic</option>
-              <option value="hi">Hindi</option>
-              <option value="ru">Russian</option>
-              <option value="tr">Turkish</option>
-              <option value="id">Indonesian</option>
-              <option value="nl">Dutch</option>
-              <option value="sw">Swahili</option>
-              <option value="pl">Polish</option>
-              <option value="vi">Vietnamese</option>
-              <option value="th">Thai</option>
-              <option value="none">None</option>
-            </select>
-          </label>
-          <label for="fxSize">Text size
-            <select id="fxSize">
-              <option value="normal">Normal (bigger than before)</option>
-              <option value="large">Large</option>
-              <option value="xlarge">Extra large</option>
-            </select>
-          </label>
-        </div>
-        <div id="fxLongOnly">
-        <label for="fxStyle">Editing style
-          <select id="fxStyle">
-            <option value="classic">Classic: calm, long shots</option>
-            <option value="dynamic">Dynamic: fast cuts, punchy text, cinematic</option>
-          </select>
-        </label>
-        <label for="fxBg">Backgrounds
-          <select id="fxBg">
-            <option value="stock">Stock footage (Pixabay)</option>
-            <option value="own">Only my own clips and photos</option>
-            <option value="mix">Mix: my clips + stock footage</option>
-          </select>
-        </label>
-        <div id="fxOwnBox" hidden>
-          <label for="fxFolder">Google Drive folder link with your clips
-            <input id="fxFolder" type="text" inputmode="url" spellcheck="false" placeholder="https://drive.google.com/drive/folders/...">
-          </label>
-          <p class="hint">Put your videos and photos in one Drive folder, tap Share, set General access to <b>Anyone with the link</b>, copy the link and paste it here. Use clips shaped like your chosen format (landscape for horizontal, upright for vertical); others get cropped. Each clip is reused and starts at a different point.</p>
-        </div>
         </div>
         <div id="fxQuizBox" hidden>
           <label for="fxKind">Quiz type
@@ -369,19 +333,72 @@
           </label>
           <p class="hint">No folder: every step is an animated drawn screen (phone or browser with a moving cursor). With a folder: name the screenshots in order (1, 2, 3 ...), share the folder as <b>Anyone with the link</b>. A free vision AI reads each one, writes the explanation in your language and spotlights the part it talks about.</p>
         </div>
-        <label id="fxDraftLbl" class="check">
-          <input type="checkbox" id="fxDraft" checked> Write a draft first so I can edit it (recommended)
+        <details class="more" id="fxMore"><summary>More options: subtitles, text size, style, backgrounds, channel name</summary>
+          <label for="fxSubs">Second subtitle line
+            <select id="fxSubs">
+              <option value="en">English</option>
+              <option value="es">Spanish</option>
+              <option value="fr">French</option>
+              <option value="pt">Portuguese</option>
+              <option value="de">German</option>
+              <option value="it">Italian</option>
+              <option value="ja">Japanese</option>
+              <option value="ko">Korean</option>
+              <option value="zh">Chinese (Mandarin)</option>
+              <option value="ar">Arabic</option>
+              <option value="hi">Hindi</option>
+              <option value="ru">Russian</option>
+              <option value="tr">Turkish</option>
+              <option value="id">Indonesian</option>
+              <option value="nl">Dutch</option>
+              <option value="sw">Swahili</option>
+              <option value="pl">Polish</option>
+              <option value="vi">Vietnamese</option>
+              <option value="th">Thai</option>
+              <option value="none">None</option>
+            </select>
+          </label>
+          <label for="fxSize">Text size
+            <select id="fxSize">
+              <option value="normal">Normal (bigger than before)</option>
+              <option value="large">Large</option>
+              <option value="xlarge">Extra large</option>
+            </select>
+          </label>
+        <div id="fxLongOnly">
+        <label for="fxStyle">Editing style
+          <select id="fxStyle">
+            <option value="classic">Classic: calm, long shots</option>
+            <option value="dynamic">Dynamic: fast cuts, punchy text, cinematic</option>
+          </select>
         </label>
+        <label for="fxBg">Backgrounds
+          <select id="fxBg">
+            <option value="stock">Stock footage (Pixabay)</option>
+            <option value="own">Only my own clips and photos</option>
+            <option value="mix">Mix: my clips + stock footage</option>
+          </select>
+        </label>
+        <div id="fxOwnBox" hidden>
+          <label for="fxFolder">Google Drive folder link with your clips
+            <input id="fxFolder" type="text" inputmode="url" spellcheck="false" placeholder="https://drive.google.com/drive/folders/...">
+          </label>
+          <p class="hint">Put your videos and photos in one Drive folder, tap Share, set General access to <b>Anyone with the link</b>, copy the link and paste it here. Use clips shaped like your chosen format (landscape for horizontal, upright for vertical); others get cropped. Each clip is reused and starts at a different point.</p>
+        </div>
+        </div>
         <label for="fxChannel">Channel name in the corner (optional)
           <input id="fxChannel" type="text" maxlength="60">
+        </label>
+        </details>
+        <label id="fxDraftLbl" class="check">
+          <input type="checkbox" id="fxDraft" checked> Write a draft first so I can edit it (recommended)
         </label>
         <div class="actions">
           <button id="fxStart" type="button" class="primary">Start video</button>
         </div>
         <p id="fxMsg" class="fxmsg" role="status" aria-live="polite"></p>
         <p class="hint">About 1 hour of cloud time per hour of video. You can close this page; come back later for the link. Uses almost no data.</p>
-        <button id="fxForget" type="button" class="link">Disconnect GitHub on this phone</button>
-      </section>
+              </section>
     </div>
 
     <section class="step" id="fxDraftBox" hidden>
@@ -393,8 +410,15 @@
     </section>
 
     <section class="step" id="fxRunsBox" hidden>
-      <h2><span class="badge">3</span>Your videos</h2>
+      <h2><span class="badge">&#9654;</span>My videos</h2>
       <p class="hint">When a video is ready, copy its Google Drive link and paste it into your playout service. Videos longer than 58 minutes come as parts (Part 1, Part 2...), each with its own link; import them all and play them in order. Don't press play on the link here: that would download the video.</p>
+      <div class="chips" id="fxFilter" role="group" aria-label="Filter videos">
+        <button type="button" data-f="all" aria-pressed="true">All</button>
+        <button type="button" data-f="video" aria-pressed="false">Videos</button>
+        <button type="button" data-f="draft" aria-pressed="false">Drafts</button>
+        <button type="button" data-f="failed" aria-pressed="false">Failed</button>
+      </div>
+      <p id="fxVidMsg" class="fxmsg" role="status" aria-live="polite"></p>
       <ul id="fxRuns" class="runs"></ul>
       <div class="actions"><button id="fxRefresh" type="button">Refresh</button></div>
       <div class="cleanup">
@@ -413,7 +437,7 @@
     </section>
 
     <section class="step" id="fxChatBox" hidden>
-      <h2><span class="badge">4</span>Live chat assistant</h2>
+      <h2><span class="badge">&#9679;</span>Live chat assistant</h2>
       <p class="hint">An AI that answers your viewers in the live chat while you stream: it welcomes new people, answers questions and thanks Super Chats. It runs in the cloud, so your phone uses no data. Start it once your stream is live.</p>
       <label for="ckStream">Your stream link or channel @handle
         <input id="ckStream" type="text" inputmode="url" spellcheck="false" placeholder="https://youtube.com/live/... or @yourchannel">
@@ -625,6 +649,14 @@
       </section>
     </div>
   </div>
+
+  <nav class="bnav" aria-label="Main sections">
+    <button type="button" id="tabShort" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg>Editor</button>
+    <button type="button" id="tabCreate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Create</button>
+    <button type="button" id="tabVideos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M9 4v5M15 4v5"/></svg>My videos</button>
+    <button type="button" id="tabLive"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.7 4.7a10.4 10.4 0 0 0 0 14.6M19.3 4.7a10.4 10.4 0 0 1 0 14.6"/></svg>Live</button>
+  </nav>
+
 </main>
 <audio id="voice" preload="auto" hidden></audio>
 
@@ -2057,17 +2089,33 @@
   var token = lsGet(KEY) || '';
   var timer = null;
 
-  // Tabs
-  function showTab(long) {
-    $('tabShort').setAttribute('aria-selected', String(!long));
-    $('tabLong').setAttribute('aria-selected', String(long));
-    $('editorView').hidden = long;
-    $('factoryView').hidden = !long;
-    lsSet('jve-tab', long ? 'long' : 'short');
-    if (long) { refreshUI(); loadRuns(); } else stopTimer();
+  // Sections (bottom bar)
+  var VIEWS = { editor: 'tabShort', create: 'tabCreate', videos: 'tabVideos', live: 'tabLive' };
+  var view = 'editor';
+  function showView(v) {
+    if (!VIEWS[v]) v = 'editor';
+    if (!token && v !== 'editor') v = 'create';
+    view = v;
+    Object.keys(VIEWS).forEach(function (k) {
+      var b = $(VIEWS[k]);
+      if (k === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    var fac = v !== 'editor';
+    $('editorView').hidden = fac;
+    $('factoryView').hidden = !fac;
+    $('factoryView').setAttribute('data-view', v);
+    lsSet('jve-view', v); lsSet('jve-tab', fac ? 'long' : 'short');
+    var hp = document.querySelector('.head p'); if (hp) hp.hidden = fac;
+    window.scrollTo(0, 0);
+    if (fac) { refreshUI(); if (v === 'videos') loadRuns(); } else stopTimer();
   }
-  $('tabShort').addEventListener('click', function () { showTab(false); });
-  $('tabLong').addEventListener('click', function () { showTab(true); });
+  Object.keys(VIEWS).forEach(function (k) { $(VIEWS[k]).addEventListener('click', function () { showView(k); }); });
+  document.querySelectorAll('#fxFilter button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      $('fxRuns').setAttribute('data-filter', b.getAttribute('data-f'));
+      document.querySelectorAll('#fxFilter button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    });
+  });
 
   function gh(path, opts) {
     opts = opts || {};
@@ -2160,8 +2208,10 @@
                 channel_name: $('fxChannel').value.trim(),
                 backgrounds: $('fxBg').value, style: $('fxStyle').value, format: $('fxFormat').value, clips_folder: $('fxBg').value === 'stock' ? '' : $('fxFolder').value.trim() }
     }}).then(function () {
-      msg(isDraft ? 'Started. In about a minute your draft shows in "Your videos" below with an Edit button.' : 'Started. It shows in "Your videos" below in a few seconds.', 'good');
       lsSet('jve-fx-channel', $('fxChannel').value.trim());
+      showView('videos');
+      var vm = $('fxVidMsg'); vm.className = 'fxmsg good';
+      vm.textContent = isDraft ? 'Started. In about a minute your draft shows here with an Edit button.' : 'Started. It shows here in a few seconds.';
       setTimeout(loadRuns, 6000);
     }).catch(function (e) {
       msg('Could not start: ' + e.message + (e.status === 401 || e.status === 403 ? ' (token expired or missing Actions permission?)' : ''), 'warn');
@@ -2362,6 +2412,7 @@
       var busy = false;
       runs.forEach(function (run) {
         var li = el('li', 'run');
+        li.setAttribute('data-kind', run.status === 'completed' && run.conclusion !== 'success' ? 'failed' : (/, draft\)/.test(run.display_title || '') ? 'draft' : 'video'));
         li.appendChild(el('div', 't', run.display_title || 'Long video'));
         var st = el('div', 's');
         var pill = el('span', 'pill');
@@ -2502,6 +2553,7 @@
         li.appendChild(row);
         list.appendChild(li);
       });
+      if (busy) $('tabVideos').setAttribute('data-busy', '1'); else $('tabVideos').removeAttribute('data-busy');
       if (busy && !$('factoryView').hidden) timer = setTimeout(loadRuns, 60000);
     }).catch(function (e) {
       $('fxRuns').textContent = '';
@@ -2570,7 +2622,7 @@
     if (document.hidden) stopTimer(); else if (!$('factoryView').hidden) loadRuns();
   });
 
-  if (lsGet('jve-tab') === 'long') showTab(true); else refreshUI();
+  (function () { var v = lsGet('jve-view') || (lsGet('jve-tab') === 'long' ? 'create' : 'editor'); if (v !== 'editor') showView(v); else refreshUI(); })();
 })();
 </script>
 </body>
