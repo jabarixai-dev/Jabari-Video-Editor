@@ -1,0 +1,73 @@
+name: Post to YouTube
+run-name: "Post to YouTube: video ${{ inputs.release_tag }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Run number of the finished video (the number at the end of its release tag)"
+        required: true
+        type: string
+      title:
+        description: "YouTube title"
+        required: true
+        type: string
+      description:
+        description: "YouTube description"
+        required: false
+        default: ""
+        type: string
+      privacy:
+        description: "private, unlisted or public"
+        required: true
+        default: private
+        type: string
+      language:
+        description: "Audio language code, e.g. es (optional)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests
+      - name: Find and download the video
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_NO: ${{ inputs.release_tag }}
+        run: |
+          TAG=$(gh release list --limit 200 --json tagName --jq ".[].tagName" | grep -E "^video-.*-${RUN_NO}$" | head -1)
+          [ -n "$TAG" ] || { echo "No finished video found for number $RUN_NO"; exit 1; }
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          gh release download "$TAG" --pattern video.mp4 --dir "$RUNNER_TEMP"
+      - name: Upload to YouTube
+        env:
+          GH_TOKEN: ${{ github.token }}
+          YT_UPLOAD_REFRESH_TOKEN: ${{ secrets.YT_UPLOAD_REFRESH_TOKEN }}
+          YT_UPLOAD_CLIENT_ID: ${{ secrets.YT_UPLOAD_CLIENT_ID }}
+          YT_UPLOAD_CLIENT_SECRET: ${{ secrets.YT_UPLOAD_CLIENT_SECRET }}
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          TITLE: ${{ inputs.title }}
+          DESCRIPTION: ${{ inputs.description }}
+          PRIVACY: ${{ inputs.privacy }}
+          LANGUAGE: ${{ inputs.language }}
+        run: |
+          python factory/youtube_upload.py "$RUNNER_TEMP/video.mp4" --title "$TITLE" --description "$DESCRIPTION" \
+            --privacy "$PRIVACY" --language "$LANGUAGE" | tee "$RUNNER_TEMP/yt.log"
+          LINK=$(grep '^YOUTUBE: ' "$RUNNER_TEMP/yt.log" | tail -1)
+          [ -n "$LINK" ] || exit 1
+          gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/body.md"
+          printf '\n%s (%s)\n' "$LINK" "$PRIVACY" >> "$RUNNER_TEMP/body.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/body.md"
+          echo "## Posted to YouTube" >> "$GITHUB_STEP_SUMMARY"; echo "$LINK" >> "$GITHUB_STEP_SUMMARY"

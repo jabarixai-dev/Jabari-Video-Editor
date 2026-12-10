@@ -109,3 +109,8 @@ Tick "Write a draft first so I can edit it" in the app (on by default) for long,
 ## Speech in the main editor
 
 Step 2 of the Editor has "Make the voice here". It reads the script lines (the part before `|`) with the same free Edge voices as the long videos, in the cloud (`speech.yml`, about a minute), then loads the MP3 as the voiceover with every line already timed. The temporary release is deleted after download. Needs the GitHub token saved in the Long video tab.
+
+## Post to YouTube from the app
+
+Each finished video has **Post to YouTube** (title and description filled in, you can edit them, choose Private / Unlisted / Public). The upload runs in the cloud (`youtube-upload.yml`), so it uses none of the phone's data, and the YouTube link appears under the video.
+One-time setup: in the same Google Cloud project used for Drive, open APIs & Services → Library → enable **YouTube Data API v3**. Then in the OAuth Playground (gear icon → "Use your own OAuth credentials", same client ID and secret) authorize the scope `https://www.googleapis.com/auth/youtube.upload`, signing in with the Google account that owns the channel to post to (pick the channel if asked), exchange the code and copy the **Refresh token**. Save it as repo secret `YT_UPLOAD_REFRESH_TOKEN`. (Optional: `YT_UPLOAD_CLIENT_ID` and `YT_UPLOAD_CLIENT_SECRET`; if missing, the Drive client is reused.) If the Google app is in "Testing" mode, tokens expire after 7 days: in the Google Cloud console, OAuth consent screen → Publish app, so the token keeps working. Channels that are not phone-verified can only upload videos up to 15 minutes. Default limit: 100 uploads a day.

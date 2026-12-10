@@ -2413,6 +2413,43 @@
               li.appendChild(sv);
             }
           });
+          if (rel) {
+            var yts = [], yre = /^YOUTUBE: (https:\/\/youtu\.be\/\S+)(?: \((\w+)\))?/gm, ym;
+            while ((ym = yre.exec(body))) yts.push({ url: ym[1], privacy: ym[2] || '' });
+            yts.forEach(function (y) {
+              var a = el('a', '', 'On YouTube' + (y.privacy ? ' (' + y.privacy + ')' : '') + ': ' + y.url); a.href = y.url; a.target = '_blank'; a.rel = 'noopener';
+              var d = el('div', 's'); d.appendChild(a); li.appendChild(d);
+            });
+            var ytBtn = el('button', '', 'Post to YouTube'); ytBtn.type = 'button'; ytBtn.style.marginTop = '8px';
+            var ytBox = el('div'); ytBox.hidden = true; ytBox.style.marginTop = '8px';
+            var tm = /^TITLE: (.*)$/m.exec(body), dm = /DESCRIPTION:\n([\s\S]*?)(?:\n(?:NOTE: |DRIVE|YOUTUBE: )|$)/.exec(body);
+            var tIn = el('input'); tIn.type = 'text'; tIn.maxLength = 100; tIn.value = (tm ? tm[1] : (rel.name || '').replace(/\s*\([\d.]+ min\)$/, '')).slice(0, 100);
+            tIn.setAttribute('aria-label', 'YouTube title');
+            var dIn = el('textarea'); dIn.rows = 6; dIn.maxLength = 4900; dIn.value = dm ? dm[1].trim() : ''; dIn.setAttribute('aria-label', 'YouTube description');
+            var pv = el('select'); pv.setAttribute('aria-label', 'Who can see it');
+            [['private', 'Private (only you, safest to check first)'], ['unlisted', 'Unlisted (anyone with the link)'], ['public', 'Public']].forEach(function (o) {
+              var op = el('option', '', o[1]); op.value = o[0]; pv.appendChild(op);
+            });
+            var go = el('button', 'primary', 'Upload to my channel'); go.type = 'button';
+            var ytMsg = el('div', 's');
+            ytBox.appendChild(el('div', 's', 'Title')); ytBox.appendChild(tIn);
+            ytBox.appendChild(el('div', 's', 'Description')); ytBox.appendChild(dIn);
+            ytBox.appendChild(el('div', 's', 'Who can see it')); ytBox.appendChild(pv);
+            ytBox.appendChild(go); ytBox.appendChild(ytMsg);
+            ytBtn.addEventListener('click', function () { ytBox.hidden = !ytBox.hidden; });
+            go.addEventListener('click', function () {
+              if (!tIn.value.trim()) { ytMsg.textContent = 'Write a title first.'; return; }
+              go.disabled = true; ytMsg.textContent = 'Starting...';
+              gh('/actions/workflows/youtube-upload.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: {
+                release_tag: String(run.run_number), title: tIn.value.trim(), description: dIn.value, privacy: pv.value } } })
+                .then(function () {
+                  ytMsg.textContent = 'Started. The upload runs in the cloud (uses none of your data) and the YouTube link appears here in a few minutes. Press Refresh.';
+                  setTimeout(loadRuns, 240000);
+                }, function (e) { ytMsg.textContent = 'Could not start: ' + e.message; })
+                .then(function () { go.disabled = false; });
+            });
+            li.appendChild(ytBtn); li.appendChild(ytBox);
+          }
           var relMin = rel && /\(([\d.]+) min\)/.exec(rel.name || '');
           if (rel && links.length === 1 && !links[0].part && relMin && Number(relMin[1]) > 58) {
             var sp = el('button', '', splitting[run.run_number] ? 'Splitting...' : 'Split into parts under 1 hour'); sp.type = 'button';
