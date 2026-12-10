@@ -22,6 +22,11 @@ on:
         required: true
         default: private
         type: string
+      slot:
+        description: "Which channel: 1, 2 or 3 (secrets YT_UPLOAD_REFRESH_TOKEN, _2, _3)"
+        required: false
+        default: "1"
+        type: string
       language:
         description: "Audio language code, e.g. es (optional)"
         required: false
@@ -53,7 +58,10 @@ jobs:
       - name: Upload to YouTube
         env:
           GH_TOKEN: ${{ github.token }}
-          YT_UPLOAD_REFRESH_TOKEN: ${{ secrets.YT_UPLOAD_REFRESH_TOKEN }}
+          RT_1: ${{ secrets.YT_UPLOAD_REFRESH_TOKEN }}
+          RT_2: ${{ secrets.YT_UPLOAD_REFRESH_TOKEN_2 }}
+          RT_3: ${{ secrets.YT_UPLOAD_REFRESH_TOKEN_3 }}
+          SLOT: ${{ inputs.slot }}
           YT_UPLOAD_CLIENT_ID: ${{ secrets.YT_UPLOAD_CLIENT_ID }}
           YT_UPLOAD_CLIENT_SECRET: ${{ secrets.YT_UPLOAD_CLIENT_SECRET }}
           GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
@@ -63,6 +71,12 @@ jobs:
           PRIVACY: ${{ inputs.privacy }}
           LANGUAGE: ${{ inputs.language }}
         run: |
+          case "$SLOT" in
+            2) export YT_UPLOAD_REFRESH_TOKEN="$RT_2"; NEED=YT_UPLOAD_REFRESH_TOKEN_2;;
+            3) export YT_UPLOAD_REFRESH_TOKEN="$RT_3"; NEED=YT_UPLOAD_REFRESH_TOKEN_3;;
+            *) export YT_UPLOAD_REFRESH_TOKEN="$RT_1"; NEED=YT_UPLOAD_REFRESH_TOKEN;;
+          esac
+          [ -n "$YT_UPLOAD_REFRESH_TOKEN" ] || { echo "Channel $SLOT is not set up yet: add the repository secret $NEED (see the README)."; exit 1; }
           python factory/youtube_upload.py "$RUNNER_TEMP/video.mp4" --title "$TITLE" --description "$DESCRIPTION" \
             --privacy "$PRIVACY" --language "$LANGUAGE" | tee "$RUNNER_TEMP/yt.log"
           LINK=$(grep '^YOUTUBE: ' "$RUNNER_TEMP/yt.log" | tail -1)

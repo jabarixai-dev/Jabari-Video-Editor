@@ -2430,18 +2430,31 @@
             [['private', 'Private (only you, safest to check first)'], ['unlisted', 'Unlisted (anyone with the link)'], ['public', 'Public']].forEach(function (o) {
               var op = el('option', '', o[1]); op.value = o[0]; pv.appendChild(op);
             });
-            var go = el('button', 'primary', 'Upload to my channel'); go.type = 'button';
+            var names = (function () { try { return JSON.parse(lsGet('jve-yt-names') || '') || {}; } catch (e) { return {}; } })();
+            var chSel = el('select'); chSel.setAttribute('aria-label', 'Which channel');
+            [1, 2, 3].forEach(function (n) { var op = el('option', '', names[n] || (n === 1 ? 'Main channel' : 'Channel ' + n)); op.value = String(n); chSel.appendChild(op); });
+            chSel.value = lsGet('jve-yt-slot') || '1';
+            var rn = el('button', '', 'Rename channels'); rn.type = 'button'; rn.style.marginLeft = '8px';
+            rn.addEventListener('click', function () {
+              [1, 2, 3].forEach(function (n) {
+                var v = window.prompt('Name for channel ' + n + (n === 1 ? ' (your first token)' : ' (secret YT_UPLOAD_REFRESH_TOKEN_' + n + ')'), names[n] || (n === 1 ? 'Main channel' : 'Channel ' + n));
+                if (v && v.trim()) names[n] = v.trim().slice(0, 30);
+              });
+              lsSet('jve-yt-names', JSON.stringify(names)); loadRuns();
+            });
+            var go = el('button', 'primary', 'Upload to this channel'); go.type = 'button';
             var ytMsg = el('div', 's');
             ytBox.appendChild(el('div', 's', 'Title')); ytBox.appendChild(tIn);
             ytBox.appendChild(el('div', 's', 'Description')); ytBox.appendChild(dIn);
+            ytBox.appendChild(el('div', 's', 'Channel')); ytBox.appendChild(chSel); ytBox.appendChild(rn);
             ytBox.appendChild(el('div', 's', 'Who can see it')); ytBox.appendChild(pv);
             ytBox.appendChild(go); ytBox.appendChild(ytMsg);
             ytBtn.addEventListener('click', function () { ytBox.hidden = !ytBox.hidden; });
             go.addEventListener('click', function () {
               if (!tIn.value.trim()) { ytMsg.textContent = 'Write a title first.'; return; }
-              go.disabled = true; ytMsg.textContent = 'Starting...';
+              lsSet('jve-yt-slot', chSel.value); go.disabled = true; ytMsg.textContent = 'Starting...';
               gh('/actions/workflows/youtube-upload.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: {
-                release_tag: String(run.run_number), title: tIn.value.trim(), description: dIn.value, privacy: pv.value } } })
+                release_tag: String(run.run_number), title: tIn.value.trim(), description: dIn.value, privacy: pv.value, slot: chSel.value } } })
                 .then(function () {
                   ytMsg.textContent = 'Started. The upload runs in the cloud (uses none of your data) and the YouTube link appears here in a few minutes. Press Refresh.';
                   setTimeout(loadRuns, 240000);
