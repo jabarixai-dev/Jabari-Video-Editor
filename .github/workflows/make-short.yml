@@ -33,6 +33,11 @@ on:
         required: false
         default: ""
         type: string
+      captions:
+        description: "yes = listen to the clip and burn big captions in"
+        required: false
+        default: "no"
+        type: string
       post:
         description: "yes = also post it to YouTube"
         required: false
@@ -62,7 +67,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q requests
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core
+      - name: Install the listener (only for captions)
+        if: ${{ inputs.captions == 'yes' }}
+        run: pip install -q faster-whisper
       - name: Find and download the video
         env:
           GH_TOKEN: ${{ github.token }}
@@ -77,8 +85,9 @@ jobs:
           START: ${{ inputs.start }}
           LENGTH: ${{ inputs.length }}
           MODE: ${{ inputs.mode }}
+          CAPTIONS: ${{ inputs.captions }}
         run: |
-          python factory/make_short.py "$RUNNER_TEMP/video.mp4" --start "$START" --length "$LENGTH" --mode "$MODE" --out "$RUNNER_TEMP/short.mp4" 2>&1 | tee -a "$RUNNER_TEMP/s.log"
+          python factory/make_short.py "$RUNNER_TEMP/video.mp4" --start "$START" --length "$LENGTH" --mode "$MODE" --captions "$CAPTIONS" --out "$RUNNER_TEMP/short.mp4" 2>&1 | tee -a "$RUNNER_TEMP/s.log"
           test "${PIPESTATUS[0]}" = 0
       - name: Save to Google Drive
         env:

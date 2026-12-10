@@ -1,0 +1,78 @@
+name: Suggest Short moments
+run-name: "Suggest moments: video ${{ inputs.release_tag }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Run number of the finished video"
+        required: true
+        type: string
+      count:
+        description: "How many moments to suggest"
+        required: false
+        default: "5"
+        type: string
+      length:
+        description: "Wanted length of each Short in seconds"
+        required: false
+        default: "45"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  moments:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Find the video
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_NO: ${{ inputs.release_tag }}
+        run: |
+          TAG=$(gh release list --limit 200 --json tagName --jq ".[].tagName" | grep -E "^video-.*-${RUN_NO}$" | head -1)
+          [ -n "$TAG" ] || { echo "No finished video found for number $RUN_NO" | tee -a "$RUNNER_TEMP/m.log"; exit 1; }
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/dl"
+          gh release download "$TAG" --pattern video.mp4 --dir "$RUNNER_TEMP/dl"
+          gh release download "$TAG" --pattern '*.srt' --dir "$RUNNER_TEMP/dl" || true
+      - name: Install the listener (only needed when there are no subtitles)
+        run: |
+          if ls "$RUNNER_TEMP"/dl/*.srt >/dev/null 2>&1 && [ "$(ls "$RUNNER_TEMP"/dl/*.srt | wc -l)" = 1 ]; then echo "one subtitles file, no listener needed"; else pip install -q faster-whisper; fi
+      - name: Find the best moments
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          COUNT: ${{ inputs.count }}
+          LENGTH: ${{ inputs.length }}
+        run: |
+          set -o pipefail
+          python factory/suggest_moments.py "$RUNNER_TEMP/dl/video.mp4" --srt-dir "$RUNNER_TEMP/dl" --count "$COUNT" --length "$LENGTH" \
+            --out "$RUNNER_TEMP/moments.json" --work "$RUNNER_TEMP/work" 2>&1 | tee -a "$RUNNER_TEMP/m.log"
+      - name: Save the suggestions on the video
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" --json body --jq .body | grep -v '^MOMENTS' > "$RUNNER_TEMP/body.md" || true
+          printf '\nMOMENTS: %s\n' "$(cat "$RUNNER_TEMP/moments.json")" >> "$RUNNER_TEMP/body.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/body.md"
+      - name: Record why it failed
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -n "$TAG" ] || exit 0
+          WHY=$(grep -v '^$' "$RUNNER_TEMP/m.log" 2>/dev/null | tail -1 | cut -c1-300)
+          [ -n "$WHY" ] || WHY="It stopped before it started. Open the details."
+          gh release view "$TAG" --json body --jq .body | grep -v '^MOMENTS' > "$RUNNER_TEMP/body2.md" || true
+          printf '\nMOMENTS FAILED: %s\n' "$WHY" >> "$RUNNER_TEMP/body2.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/body2.md"
