@@ -120,3 +120,7 @@ More channels: repeat the Playground steps signed in as that channel's Google ac
 ## App layout
 
 A bottom bar switches between **Editor**, **Create** (make quiz, tutorial or long videos; rare options sit under "More options"), **My videos** (filter All / Videos / Drafts / Failed; Save to phone, Copy link, Post to YouTube, Delete) and **Live** (chat assistant). After you start a video the app jumps to My videos, and a dot on that button shows while something is being made.
+
+## Shorts from your videos
+
+Under each finished video, **Make a Short (vertical clip)**: type where it starts (minutes:seconds) and the length (5 to 180 s). The cloud (`make-short.yml`) cuts a 9:16 clip (whole picture on a blurred background, or fill-the-screen crop), saves it to Drive (Save to phone) and, if you tick the box, posts it to the channel you choose. The description of a posted Short links to the full video when that video is on YouTube. The API cannot set YouTube's "Related video" link, so add it once in YouTube Studio: Content, the Short, Details, Related video (https://support.google.com/youtube/answer/14075157).

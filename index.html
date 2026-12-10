@@ -2403,8 +2403,14 @@
     Promise.all([
       gh('/actions/workflows/long-video.yml/runs?per_page=8'),
       gh('/releases?per_page=30').catch(function () { return []; }),
-      gh('/actions/workflows/youtube-upload.yml/runs?per_page=30').catch(function () { return { workflow_runs: [] }; })
+      gh('/actions/workflows/youtube-upload.yml/runs?per_page=30').catch(function () { return { workflow_runs: [] }; }),
+      gh('/actions/workflows/make-short.yml/runs?per_page=30').catch(function () { return { workflow_runs: [] }; })
     ]).then(function (res) {
+      var shorts = {};
+      (res[3].workflow_runs || []).forEach(function (u) {
+        var m = /video (\d+)$/.exec(u.name || u.display_title || '');
+        if (m) (shorts[m[1]] = shorts[m[1]] || []).push(u);
+      });
       var runs = res[0].workflow_runs || [];
       var rels = res[1] || [];
       var ups = {}, upBusy = false;
@@ -2536,6 +2542,81 @@
                 .then(function () { go.disabled = false; });
             });
             li.appendChild(ytBtn); li.appendChild(ytBox);
+            // ---- Shorts cut from this video
+            var shortRuns = shorts[String(run.run_number)] || [];
+            var sre = /^SHORT: (.*?) \| (\S+) \| (.*)$/gm, sm, shortsDone = [];
+            while ((sm = sre.exec(body))) shortsDone.push({ label: sm[1], drive: sm[2], yt: sm[3] });
+            shortsDone.forEach(function (sd) {
+              var d = el('div', 's'); d.appendChild(document.createTextNode('Short ' + sd.label + ': '));
+              if (sd.drive !== '-') {
+                var fidm = /\/d\/([\w-]+)/.exec(sd.drive);
+                var a1 = el('a', '', 'Save to phone'); a1.href = fidm ? 'https://drive.google.com/uc?export=download&confirm=t&id=' + fidm[1] : sd.drive; a1.target = '_blank'; a1.rel = 'noopener';
+                d.appendChild(a1); d.appendChild(document.createTextNode('  '));
+              }
+              var ym2 = /(https:\/\/youtu\.be\/\S+)(?: \((\w+)\))?/.exec(sd.yt);
+              if (ym2) { var a2 = el('a', '', 'On YouTube' + (ym2[2] ? ' (' + ym2[2] + ')' : '')); a2.href = ym2[1]; a2.target = '_blank'; a2.rel = 'noopener'; d.appendChild(a2); }
+              li.appendChild(d);
+            });
+            var sr0 = shortRuns[0];
+            if (sr0) {
+              var sd2 = el('div', 's'), sp = el('span', 'pill');
+              if (sr0.status !== 'completed') {
+                upBusy = busy = true; sp.classList.add('go'); sp.textContent = 'Making a Short';
+                sd2.appendChild(sp); sd2.appendChild(document.createTextNode('started ' + ago(sr0.run_started_at || sr0.created_at) + '. About 2 to 10 minutes. This updates by itself.')); li.appendChild(sd2);
+              } else if (sr0.conclusion !== 'success') {
+                var sfm = null, sfre = /^SHORT FAILED: (.*)$/gm, sfx;
+                while ((sfx = sfre.exec(body))) sfm = sfx[1];
+                sp.classList.add('bad'); sp.textContent = 'Short failed';
+                sd2.appendChild(sp); sd2.appendChild(document.createTextNode(ago(sr0.updated_at) + '. ' + (sfm || 'Open the details to see why.') + ' '));
+                var sfa = el('a', '', 'Details'); sfa.href = sr0.html_url; sfa.target = '_blank'; sfa.rel = 'noopener'; sd2.appendChild(sfa); li.appendChild(sd2);
+              }
+            }
+            var shBtn = el('button', '', 'Make a Short (vertical clip)'); shBtn.type = 'button'; shBtn.style.marginTop = '8px';
+            var shBox = el('div'); shBox.hidden = true; shBox.style.marginTop = '8px';
+            var lastYt = yts.length ? yts[yts.length - 1].url : '';
+            var baseTitle = (tm ? tm[1] : (rel.name || '').replace(/\s*\([\d.]+ min\)$/, ''));
+            var stIn = el('input'); stIn.type = 'text'; stIn.placeholder = 'e.g. 12:30'; stIn.value = '0:00'; stIn.setAttribute('aria-label', 'Where the Short starts');
+            var lnIn = el('input'); lnIn.type = 'number'; lnIn.min = '5'; lnIn.max = '180'; lnIn.value = '45'; lnIn.setAttribute('aria-label', 'Length in seconds');
+            var fitSel = el('select'); fitSel.setAttribute('aria-label', 'How to fit it');
+            [['fit', 'Whole picture on a blurred background (nothing is cut off)'], ['crop', 'Fill the screen (cuts the sides)']].forEach(function (o) { var op = el('option', '', o[1]); op.value = o[0]; fitSel.appendChild(op); });
+            var shT = el('input'); shT.type = 'text'; shT.maxLength = 100; shT.value = baseTitle.slice(0, 90); shT.setAttribute('aria-label', 'Short title');
+            var shD = el('textarea'); shD.rows = 4; shD.maxLength = 1000;
+            shD.value = (lastYt ? 'Watch the full video: ' + lastYt + '\n\n' : '') + '#Shorts'; shD.setAttribute('aria-label', 'Short description');
+            var postChk = el('input'); postChk.type = 'checkbox'; postChk.id = 'shp' + run.run_number;
+            var postLbl = el('label', 'check'); postLbl.setAttribute('for', postChk.id); postLbl.appendChild(postChk); postLbl.appendChild(document.createTextNode(' Also post it to YouTube when it is ready'));
+            var shNames = (function () { try { return JSON.parse(lsGet('jve-yt-names') || '') || {}; } catch (e) { return {}; } })();
+            var shCh = el('select'); shCh.setAttribute('aria-label', 'Which channel');
+            [1, 2, 3].forEach(function (n) { var op = el('option', '', shNames[n] || (n === 1 ? 'Main channel' : 'Channel ' + n)); op.value = String(n); shCh.appendChild(op); });
+            shCh.value = lsGet('jve-yt-slot') || '1';
+            var shPv = el('select'); shPv.setAttribute('aria-label', 'Who can see it');
+            [['private', 'Private (check it first)'], ['unlisted', 'Unlisted'], ['public', 'Public']].forEach(function (o) { var op = el('option', '', o[1]); op.value = o[0]; shPv.appendChild(op); });
+            var shGo = el('button', 'primary', 'Make the Short'); shGo.type = 'button';
+            var shMsg = el('div', 's');
+            shBox.appendChild(el('div', 's', 'Open the video, find the moment you want and type the time it starts (minutes:seconds).'));
+            shBox.appendChild(el('div', 's', 'Starts at')); shBox.appendChild(stIn);
+            shBox.appendChild(el('div', 's', 'Length in seconds (5 to 180)')); shBox.appendChild(lnIn);
+            shBox.appendChild(el('div', 's', 'Fit')); shBox.appendChild(fitSel);
+            shBox.appendChild(postLbl);
+            shBox.appendChild(el('div', 's', 'If posting: title')); shBox.appendChild(shT);
+            shBox.appendChild(el('div', 's', 'Description (it already links to the full video if that is on YouTube)')); shBox.appendChild(shD);
+            shBox.appendChild(el('div', 's', 'Channel')); shBox.appendChild(shCh);
+            shBox.appendChild(el('div', 's', 'Who can see it')); shBox.appendChild(shPv);
+            shBox.appendChild(shGo); shBox.appendChild(shMsg);
+            shBtn.addEventListener('click', function () { shBox.hidden = !shBox.hidden; });
+            shGo.addEventListener('click', function () {
+              if (!/^(\d+:){0,2}\d+(\.\d+)?$/.test(stIn.value.trim())) { shMsg.textContent = 'Type the start like 12:30 (minutes:seconds).'; return; }
+              var ln = Math.round(Number(lnIn.value) || 0);
+              if (ln < 5 || ln > 180) { shMsg.textContent = 'Length must be between 5 and 180 seconds.'; return; }
+              if (postChk.checked && !shT.value.trim()) { shMsg.textContent = 'Write a title to post it.'; return; }
+              lsSet('jve-yt-slot', shCh.value); shGo.disabled = true; shMsg.textContent = 'Starting...';
+              gh('/actions/workflows/make-short.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: {
+                release_tag: String(run.run_number), start: stIn.value.trim(), length: String(ln), mode: fitSel.value,
+                title: shT.value.trim(), description: shD.value, post: postChk.checked ? 'yes' : 'no', privacy: shPv.value, slot: shCh.value } } })
+                .then(function () { shMsg.textContent = 'Started. Watch the status line above.'; shBox.hidden = true; setTimeout(loadRuns, 8000); setTimeout(loadRuns, 25000); },
+                  function (e) { shMsg.textContent = 'Could not start: ' + e.message; })
+                .then(function () { shGo.disabled = false; });
+            });
+            li.appendChild(shBtn); li.appendChild(shBox);
           }
           var relMin = rel && /\(([\d.]+) min\)/.exec(rel.name || '');
           if (rel && links.length === 1 && !links[0].part && relMin && Number(relMin[1]) > 58) {

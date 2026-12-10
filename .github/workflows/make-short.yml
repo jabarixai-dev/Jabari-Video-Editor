@@ -1,0 +1,148 @@
+name: Make a Short
+run-name: "Make a Short: video ${{ inputs.release_tag }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Run number of the finished video"
+        required: true
+        type: string
+      start:
+        description: "Where the Short starts, e.g. 12:30"
+        required: true
+        default: "0:00"
+        type: string
+      length:
+        description: "Length in seconds (3 to 180)"
+        required: true
+        default: "45"
+        type: string
+      mode:
+        description: "fit (whole picture on a blurred background) or crop (fill the screen)"
+        required: false
+        default: fit
+        type: string
+      title:
+        description: "YouTube title (only used when posting)"
+        required: false
+        default: ""
+        type: string
+      description:
+        description: "YouTube description (only used when posting)"
+        required: false
+        default: ""
+        type: string
+      post:
+        description: "yes = also post it to YouTube"
+        required: false
+        default: "no"
+        type: string
+      privacy:
+        description: "private, unlisted or public"
+        required: false
+        default: private
+        type: string
+      slot:
+        description: "Which channel: 1, 2 or 3"
+        required: false
+        default: "1"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Find and download the video
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_NO: ${{ inputs.release_tag }}
+        run: |
+          TAG=$(gh release list --limit 200 --json tagName --jq ".[].tagName" | grep -E "^video-.*-${RUN_NO}$" | head -1)
+          [ -n "$TAG" ] || { echo "No finished video found for number $RUN_NO"; exit 1; }
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          gh release download "$TAG" --pattern video.mp4 --dir "$RUNNER_TEMP"
+      - name: Cut the Short
+        env:
+          START: ${{ inputs.start }}
+          LENGTH: ${{ inputs.length }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          python factory/make_short.py "$RUNNER_TEMP/video.mp4" --start "$START" --length "$LENGTH" --mode "$MODE" --out "$RUNNER_TEMP/short.mp4" 2>&1 | tee -a "$RUNNER_TEMP/s.log"
+          test "${PIPESTATUS[0]}" = 0
+      - name: Save to Google Drive
+        env:
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+          RUN_NO: ${{ inputs.release_tag }}
+          START: ${{ inputs.start }}
+        run: |
+          [ -n "$GDRIVE_REFRESH_TOKEN" ] || { echo "Google Drive is not set up, so there is no download link." | tee -a "$RUNNER_TEMP/s.log"; exit 0; }
+          cd factory && python - <<'PY'
+          import os, sys
+          import upload_drive as ud
+          t = ud.access_token(); f = ud.get_folder(t)
+          start = os.environ["START"].replace(":", "-")
+          fid = ud.upload(os.path.join(os.environ["RUNNER_TEMP"], "short.mp4"), f"Short from video {os.environ['RUN_NO']} at {start}.mp4", t, f)
+          ud.share(fid, t)
+          open(os.path.join(os.environ["RUNNER_TEMP"], "drive.txt"), "w").write(f"https://drive.google.com/file/d/{fid}/view?usp=sharing")
+          PY
+      - name: Post to YouTube
+        if: ${{ inputs.post == 'yes' }}
+        env:
+          RT_1: ${{ secrets.YT_UPLOAD_REFRESH_TOKEN }}
+          RT_2: ${{ secrets.YT_UPLOAD_REFRESH_TOKEN_2 }}
+          RT_3: ${{ secrets.YT_UPLOAD_REFRESH_TOKEN_3 }}
+          SLOT: ${{ inputs.slot }}
+          YT_UPLOAD_CLIENT_ID: ${{ secrets.YT_UPLOAD_CLIENT_ID }}
+          YT_UPLOAD_CLIENT_SECRET: ${{ secrets.YT_UPLOAD_CLIENT_SECRET }}
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          TITLE: ${{ inputs.title }}
+          DESCRIPTION: ${{ inputs.description }}
+          PRIVACY: ${{ inputs.privacy }}
+        run: |
+          case "$SLOT" in
+            2) export YT_UPLOAD_REFRESH_TOKEN="$RT_2"; NEED=YT_UPLOAD_REFRESH_TOKEN_2;;
+            3) export YT_UPLOAD_REFRESH_TOKEN="$RT_3"; NEED=YT_UPLOAD_REFRESH_TOKEN_3;;
+            *) export YT_UPLOAD_REFRESH_TOKEN="$RT_1"; NEED=YT_UPLOAD_REFRESH_TOKEN;;
+          esac
+          [ -n "$YT_UPLOAD_REFRESH_TOKEN" ] || { echo "Channel $SLOT is not set up yet: add the repository secret $NEED (see the README)." | tee -a "$RUNNER_TEMP/s.log"; exit 1; }
+          set -o pipefail
+          python factory/youtube_upload.py "$RUNNER_TEMP/short.mp4" --title "${TITLE:-Short}" --description "$DESCRIPTION" \
+            --privacy "$PRIVACY" 2>&1 | tee -a "$RUNNER_TEMP/s.log"
+          grep '^YOUTUBE: ' "$RUNNER_TEMP/s.log" | tail -1 | sed 's/^YOUTUBE: //' > "$RUNNER_TEMP/yt.txt"
+      - name: Note the Short on the video
+        env:
+          GH_TOKEN: ${{ github.token }}
+          START: ${{ inputs.start }}
+          LENGTH: ${{ inputs.length }}
+          PRIVACY: ${{ inputs.privacy }}
+        run: |
+          D=$(cat "$RUNNER_TEMP/drive.txt" 2>/dev/null || true); Y=$(cat "$RUNNER_TEMP/yt.txt" 2>/dev/null || true)
+          [ -z "$Y" ] || Y="$Y ($PRIVACY)"
+          gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/body.md"
+          printf '\nSHORT: from %s, %ss | %s | %s\n' "$START" "$LENGTH" "${D:--}" "${Y:--}" >> "$RUNNER_TEMP/body.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/body.md"
+      - name: Record why it failed
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -n "$TAG" ] || exit 0
+          WHY=$(grep -v '^$' "$RUNNER_TEMP/s.log" 2>/dev/null | tail -1 | cut -c1-300)
+          [ -n "$WHY" ] || WHY="The Short stopped before it started. Open the details."
+          gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/body2.md"
+          printf '\nSHORT FAILED: %s\n' "$WHY" >> "$RUNNER_TEMP/body2.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/body2.md"
