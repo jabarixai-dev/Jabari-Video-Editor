@@ -728,7 +728,7 @@ class StockFootage:
                 got += 1
         return added
 
-    def shot(self, seconds):
+    def shot(self, seconds, query=""):
         """(path, start, seconds, is_image) for one short cut; the pool keeps growing early on."""
         if not hasattr(self, "pool") or len(self.pool) < 24:
             self._pool_grow(6)
@@ -843,7 +843,30 @@ class OwnClips:
                 self.durations[path] = 0.0
         return self.durations[path]
 
-    def _next(self):
+    @staticmethod
+    def _words(text):
+        return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 1}
+
+    def _match(self, query):
+        """Items whose file name shares words with the paragraph's footage words (best overlap first).
+        Name a screenshot 'league-table.png' and tag a paragraph '~ league table' to show exactly that one."""
+        q = self._words(query or "")
+        if not q:
+            return None
+        best, top = [], 0
+        for it in self.items:
+            n = len(q & self._words(Path(it["name"]).stem))
+            if n > top:
+                best, top = [it], n
+            elif n == top and n > 0:
+                best.append(it)
+        return random.choice(best) if best else None
+
+    def _next(self, query=""):
+        m = self._match(query)
+        if m is not None:
+            self.last = self.items.index(m)
+            return m
         if not self.order:
             self.order = list(range(len(self.items)))
             random.shuffle(self.order)
@@ -853,9 +876,9 @@ class OwnClips:
         self.last = i
         return self.items[i]
 
-    def shot(self, seconds):
+    def shot(self, seconds, query=""):
         for _ in range(len(self.items) + 2):
-            item = self._next()
+            item = self._next(query)
             try:
                 path = self._fetch(item)
             except Exception as e:
@@ -875,7 +898,7 @@ class OwnClips:
         plan, total, tries = [], 0.0, 0
         while total < seconds and tries < len(self.items) * 3 + 5:
             tries += 1
-            item = self._next()
+            item = self._next(query)
             try:
                 path = self._fetch(item)
             except Exception as e:
@@ -1340,15 +1363,25 @@ def render_scene_dynamic(scene, shots, out_mp4, ass_path, fontsdir, T=0.22):
         L = use + (T if i < n - 1 else 0) + 0.1
         zoom_in = random.random() < 0.7
         z0, z1 = (1.0, 1.13) if zoom_in else (1.13, 1.0)
-        flip = ",hflip" if random.random() < 0.35 else ""
+        if is_image:  # screenshots: only a gentle push so no row near the edge is cut
+            z0, z1 = (1.0, 1.05) if zoom_in else (1.05, 1.0)
+        flip = ",hflip" if (random.random() < 0.35 and not is_image) else ""
         if is_image:
             cmd += ["-loop", "1", "-framerate", str(FPS), "-t", f"{L:.2f}", "-i", str(path)]
         else:
             if start > 0:
                 cmd += ["-ss", f"{start:.2f}"]
             cmd += ["-stream_loop", "-1", "-t", f"{L:.2f}", "-i", str(path)]
+        if is_image:
+            # screenshots: the whole picture, sharp, over a blurred copy (nothing cut off, text never mirrored)
+            src = (f"[{i}:v]fps={FPS},split=2[bg{i}][fg{i}];"
+                   f"[bg{i}]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=28:4[b{i}];"
+                   f"[fg{i}]scale={W}:{H}:force_original_aspect_ratio=decrease[f{i}];"
+                   f"[b{i}][f{i}]overlay=(W-w)/2:(H-h)/2")
+        else:
+            src = (f"[{i}:v]fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}{flip}")
         filters.append(
-            f"[{i}:v]fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}{flip},"
+            f"{src},"
             f"scale=w='2*trunc({W}*({z0}+({z1 - z0})*t/{L:.3f})/2)':h=-2:eval=frame,crop={W}:{H},"
             f"setsar=1,format=yuv420p,trim=0:{L:.3f},setpts=PTS-STARTPTS[s{i}]")
     last, offset, cuts = "s0", 0.0, []
@@ -1518,7 +1551,8 @@ def main():
     own = None
     if args.backgrounds in ("own", "mix"):
         own = OwnClips(work / "own", args.clips_folder or os.environ.get("CLIPS_FOLDER", ""),
-                       os.environ.get("GDRIVE_API_KEY", "").strip(), args.clips_dir) or None
+                       os.environ.get("GDRIVE_API_KEY", "").strip(),
+                       args.clips_dir or (args.clips_folder[5:] if args.clips_folder.startswith("repo:") else "")) or None
         if not own:
             log("Your clips folder is empty or unreadable" + (", using stock footage instead." if pexels or not args.offline_test else "."))
             if not pexels and not args.offline_test:
@@ -1662,7 +1696,7 @@ def main():
                             src = own if random.random() < 0.5 else pexels
                         else:
                             src = source
-                        sh = src.shot(d) or (pexels.shot(d) if pexels and src is not pexels else None)
+                        sh = src.shot(d, sc["search"]) or (pexels.shot(d) if pexels and src is not pexels else None)
                         if not sh:
                             break
                         shots.append((sh[0], sh[1], d, sh[3]))
