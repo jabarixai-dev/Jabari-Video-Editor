@@ -56,10 +56,25 @@ def main():
         ud.share(fid, token)
         links.append(f"https://drive.google.com/file/d/{fid}/view?usp=sharing")
 
+    thumb_line = ""
+    thumb = Path(args.video).parent / "thumbnail.jpg"
+    if thumb.exists():
+        try:
+            tid = ud.upload(thumb, f"{args.name} - thumbnail.jpg", token, folder)
+            ud.share(tid, token)
+            thumb_line = f"THUMBNAIL: https://drive.google.com/open?id={tid}"
+        except Exception as e:  # the video matters more than the picture
+            print(f"Thumbnail not uploaded: {e}")
+
     old = sh("gh", "release", "view", args.tag, "-R", repo, "--json", "body", "--jq", ".body")
     old_ids = set(DRIVE_ID.findall(old))
-    body = DRIVE_LINE.sub("", old).rstrip()
+    body = DRIVE_LINE.sub("", old)
+    if thumb_line:
+        body = re.sub(r"^THUMBNAIL: .*$", "", body, flags=re.M)
+    body = body.rstrip()
     lines = [f"DRIVE: {links[0]}"] if n == 1 else [f"DRIVE {i}/{n}: {l}" for i, l in enumerate(links, 1)]
+    if thumb_line:
+        lines.append(thumb_line)
     Path("notes.txt").write_text(body + "\n\n" + "\n".join(lines) + "\n")
     sh("gh", "release", "edit", args.tag, "-R", repo, "--notes-file", "notes.txt")
 

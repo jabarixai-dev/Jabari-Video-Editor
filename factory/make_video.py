@@ -1459,6 +1459,44 @@ def render_endcard(out_mp4, ass_path, font, fontsdir, seconds=5.0):
          "-r", str(FPS), "-g", str(FPS * 2), "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
          "-video_track_timescale", "15360", str(out_mp4)])
 
+def render_titlecard(out_mp4, ass_path, font, fontsdir, title, subtitle, channel, thumb_jpg, seconds=2.0):
+    """A clean opening card: the title big and centred on a dark background with a gold bar.
+    One frame of it is saved as thumbnail.jpg so the same design can be used as the YouTube thumbnail."""
+    x, y = W // 2, int(H * 0.46)
+    usable = W - 2 * (CAP["side"] + 10)
+    t = plain(title).upper()
+    fs = int(CAP["title"] * 2.4)
+    while math.ceil(len(t) * fs * 0.62 / usable) * fs * 1.15 > H * 0.52 and fs > 26:
+        fs = int(fs * 0.92)
+    lines = math.ceil(len(t) * fs * 0.62 / usable)
+    block = lines * fs * 1.15
+    bar_y = int(y + block / 2 + fs * 0.35)
+    ev = [f"Dialogue: 3,{ass_time(0)},{ass_time(seconds)},TITLE,,0,0,0,,{{\\fs{fs}\\pos({x},{y})\\fad(200,0)\\bord6\\shad3}}{ass_text(t)}",
+          f"Dialogue: 2,{ass_time(0)},{ass_time(seconds)},GHOST,,0,0,0,,{{\\an7\\bord0\\shad0\\1c{GOLD}\\p1\\pos({x - 130},{bar_y})\\fad(200,0)}}m 0 0 l 260 0 260 10 0 10{{\\p0}}"]
+    sub = plain(subtitle or "")
+    if sub:
+        ev.append(f"Dialogue: 3,{ass_time(0)},{ass_time(seconds)},TITLE,,0,0,0,,"
+                  f"{{\\fs{int(CAP["title_en"] * 1.5)}\\pos({x},{bar_y + int(CAP['title_en'] * 1.9)})\\1c{GOLD}\\bord3\\shad1\\fad(200,0)}}{ass_text(sub)}")
+    if channel:
+        ev.append(f"Dialogue: 3,{ass_time(0)},{ass_time(seconds)},BRAND,,0,0,0,,{ass_text(channel)}")
+    Path(ass_path).write_text(_ass_head(font) + "\n".join(ev) + "\n", encoding="utf-8")
+    ass_esc = str(ass_path).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+    fd = str(fontsdir).replace(":", "\\:")
+    run(["ffmpeg", "-y", "-v", "error",
+         "-f", "lavfi", "-i", f"gradients=s={W}x{H}:r={FPS}:c0=0x080a12:c1=0x2b2208:speed=0.01:d={seconds + 0.5:.2f}",
+         "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
+         "-filter_complex", f"[0:v]trim=0:{seconds:.2f},setpts=PTS-STARTPTS,setsar=1,vignette=angle=PI/3.5,"
+                            f"subtitles='{ass_esc}':fontsdir='{fd}',format=yuv420p[v]",
+         "-map", "[v]", "-map", "1:a", "-t", f"{seconds:.2f}",
+         "-c:v", "libx264", "-preset", "superfast", "-crf", "20",
+         "-r", str(FPS), "-g", str(FPS * 2), "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
+         "-video_track_timescale", "15360", str(out_mp4)])
+    try:
+        run(["ffmpeg", "-y", "-v", "error", "-ss", f"{min(seconds - 0.1, 1.0):.2f}", "-i", str(out_mp4), "-frames:v", "1", "-q:v", "2", str(thumb_jpg)])
+    except Exception as e:
+        log(f"  thumbnail not saved: {e}")
+
+
 # --------------------------------------------------------------------------
 # 5. OUTPUT HELPERS
 # --------------------------------------------------------------------------
@@ -1509,6 +1547,7 @@ def main():
     ap.add_argument("--text-size", default="normal", choices=list(TEXT_SCALES))
     ap.add_argument("--backgrounds", default="stock", choices=["stock", "own", "mix"],
                     help="stock footage, your own clips (Drive folder), or a mix of both")
+    ap.add_argument("--title-card", default="yes", help="yes = open with a 2 second title card (also saved as thumbnail.jpg), no = start straight away")
     ap.add_argument("--clips-folder", default="", help="link to a Google Drive folder shared as 'anyone with the link'")
     ap.add_argument("--clips-dir", default="", help="local folder of your own clips (testing)")
     ap.add_argument("--channel", default="", help="channel name shown small in the top-left corner")
@@ -1527,7 +1566,7 @@ def main():
     args = ap.parse_args()
     if args.config.strip():
         for k, v in json.loads(args.config).items():
-            if k in ("draft_only", "draft_text") and v not in ("", None):
+            if k in ("draft_only", "draft_text", "title_card") and v not in ("", None):
                 setattr(args, k, v)
     args.draft_text = unpack_text(args.draft_text)
 
@@ -1684,6 +1723,17 @@ def main():
     scene_files, all_cues = [], []
     elapsed = 0.0
     problem = None
+    use_card = str(args.title_card).lower() not in ("no", "false", "0", "off")
+    if use_card:
+        try:
+            card = scenes_dir / "scene_title.mp4"
+            render_titlecard(card, work / "title.ass", args.font, fontsdir, outline.get("title_es", args.topic),
+                             outline.get("title_en", ""), args.channel, out / "thumbnail.jpg")
+            scene_files.append(card)
+            elapsed += 2.0
+        except Exception as e:
+            log(f"  title card skipped: {e}")
+            use_card = False
     pool = ThreadPoolExecutor(max_workers=2)
     try:
         while True:
@@ -1702,7 +1752,7 @@ def main():
                 else:
                     source = own or pexels
                 ass = work / f"scene_{idx:04d}.ass"
-                title = (outline.get("title_es", args.topic), outline.get("title_en", "")) if idx == 0 else None
+                title = (outline.get("title_es", args.topic), outline.get("title_en", "")) if (idx == 0 and not use_card) else None
                 mp4 = scenes_dir / f"scene_{idx:04d}.mp4"
                 shots = []
                 if STYLE["dynamic"] and source:
@@ -1720,7 +1770,7 @@ def main():
                     cues = dyn_cues(sc["lines"])
                     try:
                         make_sfx(work)
-                        mix_sfx(sc["wav"], sfx_events([x[2] for x in shots], cues, idx == 0))
+                        mix_sfx(sc["wav"], sfx_events([x[2] for x in shots], cues, idx == (1 if use_card else 0)))
                     except Exception as e:
                         log(f"  sound effects skipped: {e}")
                     write_ass_dynamic(ass, cues, english, args.font, args.channel, title, sc["duration"])

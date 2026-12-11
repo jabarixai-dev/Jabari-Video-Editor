@@ -188,7 +188,7 @@ jobs:
             echo "> **Note:** $PROBLEM" >> "$GITHUB_STEP_SUMMARY"
           fi
           shopt -s nullglob
-          gh release create "$TAG" out/video.mp4 out/*.srt out/youtube.txt \
+          gh release create "$TAG" out/video.mp4 out/*.srt out/*.jpg out/youtube.txt \
             --title "$TITLE ($MIN min)" --notes-file out/youtube.txt --latest=false
           URL="https://github.com/${{ github.repository }}/releases/download/$TAG/video.mp4"
           {
