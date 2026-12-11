@@ -132,6 +132,21 @@ VOICES.update({
 DEFAULT_VOICE.update({"ja": "nanami", "ko": "sunhi", "zh": "xiaoxiao", "ar": "zariyah", "hi": "swara",
                       "ru": "svetlana", "tr": "emel", "id": "gadis", "nl": "colette", "sw": "zuri",
                       "pl": "zofia", "vi": "hoaimy", "th": "premwadee"})
+# Male voices (free Edge neural voices)
+VOICES.update({
+    "jorge": "es-MX-JorgeNeural", "alonso": "es-US-AlonsoNeural", "alvaro": "es-ES-AlvaroNeural",
+    "gonzalo": "es-CO-GonzaloNeural", "tomas": "es-AR-TomasNeural",
+    "guy": "en-US-GuyNeural", "andrew": "en-US-AndrewNeural", "ryan": "en-GB-RyanNeural",
+    "abeo": "en-NG-AbeoNeural", "william": "en-AU-WilliamNeural",
+    "henri": "fr-FR-HenriNeural", "antoine": "fr-CA-AntoineNeural",
+    "antonio": "pt-BR-AntonioNeural", "duarte": "pt-PT-DuarteNeural",
+    "conrad": "de-DE-ConradNeural", "diego": "it-IT-DiegoNeural",
+    "keita": "ja-JP-KeitaNeural", "injoon": "ko-KR-InJoonNeural", "yunxi": "zh-CN-YunxiNeural",
+    "hamed": "ar-SA-HamedNeural", "madhur": "hi-IN-MadhurNeural", "dmitry": "ru-RU-DmitryNeural",
+    "ahmet": "tr-TR-AhmetNeural", "ardi": "id-ID-ArdiNeural", "maarten": "nl-NL-MaartenNeural",
+    "rafiki": "sw-KE-RafikiNeural", "marek": "pl-PL-MarekNeural", "namminh": "vi-VN-NamMinhNeural",
+    "niwat": "th-TH-NiwatNeural",
+})
 LANG = {"main": "es", "sub": "en"}  # set in main()
 
 
