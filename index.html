@@ -386,6 +386,9 @@
           <label for="fxHi">Key word look
             <select id="fxHi"><option value="gold">Gold (default)</option><option value="purple">White on a purple box</option></select>
           </label>
+          <label for="fxCapLang">Caption language
+            <select id="fxCapLang"><option value="both">Both lines (narration + translation)</option><option value="en">Only the translation line (English), bigger</option></select>
+          </label>
           <label for="fxCard">Opening title card
             <select id="fxCard">
               <option value="yes">Yes: 2 seconds, also saved as a thumbnail picture</option>
@@ -2336,7 +2339,7 @@
     }).then(function () { $('fxStart').disabled = false; });
   });
   $('fxChannel').value = lsGet('jve-fx-channel') || '';
-  [['fxCard', 'yes'], ['fxRate', '-6%'], ['fxSubBtn', 'no'], ['fxHi', 'gold'], ['fxCapY', '0.75']].forEach(function (p) {
+  [['fxCard', 'yes'], ['fxRate', '+10%'], ['fxSubBtn', 'yes'], ['fxHi', 'purple'], ['fxCapY', '0.62'], ['fxCapLang', 'both']].forEach(function (p) {
     var e = $(p[0]); e.value = lsGet('jve-' + p[0]) || p[1]; if (!e.value) e.value = p[1];
     e.addEventListener('change', function () { lsSet('jve-' + p[0], e.value); });
   });
@@ -2376,11 +2379,12 @@
   function cardOpt() {
     var o = {}, g = function (id) { var e = document.getElementById(id); return e ? e.value : ''; };
     if (g('fxCard') && g('fxCard') !== 'yes') o.title_card = g('fxCard');
-    if (g('fxRate') && g('fxRate') !== '-6%') o.rate = g('fxRate');
+    if (g('fxRate')) o.rate = g('fxRate');
     if (g('fxPhoto').trim()) o.speaker_photo = g('fxPhoto').trim();
     if (g('fxSubBtn') === 'yes') o.subscribe_button = 'yes';
-    if (g('fxHi') === 'purple') o.highlight = 'purple';
-    if (g('fxCapY') && g('fxCapY') !== '0.75') o.caption_y = g('fxCapY');
+    if (g('fxHi')) o.highlight = g('fxHi');
+    if (g('fxCapY')) o.caption_y = g('fxCapY');
+    if (g('fxCapLang') === 'en') o.caption_lang = 'en';
     return o;
   }
   function fillVoices(keep) {
@@ -2391,7 +2395,7 @@
   $('fxLang').value = lsGet('jve-fx-lang') || 'es';
   fillVoices(lsGet('jve-fx-voice'));
   $('fxSubs').value = lsGet('jve-fx-subs') || 'en';
-  $('fxSize').value = lsGet('jve-fx-size') || 'normal';
+  $('fxSize').value = lsGet('jve-fx-size') || 'large';
   $('fxLang').addEventListener('change', function () {
     fillVoices();
     if ($('fxSubs').value === $('fxLang').value) $('fxSubs').value = $('fxLang').value === 'en' ? 'none' : 'en';

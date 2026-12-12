@@ -1005,6 +1005,24 @@ def caption_cues(lines):
     return cues
 
 
+def _key_markup(text, size, bold_first=False):
+    """ASS text where *word* marks become bigger key words: gold, or white on a purple box."""
+    out = []
+    for tok in text.split():
+        m = re.match(r"^(\W*)\*(.+?)\*(\W*)$", tok)
+        if m:
+            pre, w, post = m.groups()
+            big = int(size * 1.22)
+            if OVERLAY.get("highlight") == "purple":
+                on, off = f"{{\\fs{big}\\c&H00FFFFFF&\\3c&H00B0206E&\\bord14\\shad0}}", f"{{\\fs{size}\\3c&H00000000&\\bord3.4\\shad1.5}}"
+            else:
+                on, off = f"{{\\fs{big}\\c{GOLD}}}", f"{{\\fs{size}\\c&H00FFFFFF&}}"
+            out.append(ass_text(pre) + on + ass_text(w) + off + ass_text(post))
+        else:
+            out.append(ass_text(tok.replace("*", "")))
+    return " ".join(out)
+
+
 def write_ass(path, cues, english, font, channel, title=None, scene_end=None):
     # Captions sit ~70% down; English line ends at 75% (bottom 25% clear).
     es_margin = int(H * (1 - OVERLAY.get("caption_y", 0.75))) + (int(CAP["en"] * 1.3) + 6 if english else 0)
@@ -1056,12 +1074,18 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         if has_en:
             ev.append(f"Dialogue: 3,{ass_time(0.6)},{ass_time(5.0)},TITLEEN,,0,0,0,,"
                       f"{{\\fad(600,500)\\fs{fs_en}\\pos({W // 2},{en_y})}}{ass_text(en_t)}")
+    en_only = english and OVERLAY.get("caption_lang") == "en"
     for c in cues:
+        if en_only:
+            if c["en"]:  # only the English line, in the big style, with key words highlighted
+                ev.append(f"Dialogue: 1,{ass_time(c['start'])},{ass_time(c['end'])},ES,,0,0,{en_margin},,"
+                          f"{{\\fad(120,80)\\fs{int(CAP['es'] * 1.2)}}}{_key_markup(c['en'], int(CAP['es'] * 1.2))}")
+            continue
         ev.append(f"Dialogue: 1,{ass_time(c['start'])},{ass_time(c['end'])},ES,,0,0,0,,"
                   f"{{\\fad(120,80)}}{ass_text(c['es'])}")
         if english and c["en"]:
             ev.append(f"Dialogue: 1,{ass_time(c['start'])},{ass_time(c['end'])},EN,,0,0,0,,"
-                      f"{{\\fad(120,80)}}{ass_text(c['en'])}")
+                      f"{{\\fad(120,80)}}{ass_text(plain(c['en']))}")
     Path(path).write_text(head + "\n".join(ev) + "\n", encoding="utf-8")
 
 
@@ -1504,7 +1528,7 @@ def render_titlecard(out_mp4, ass_path, font, fontsdir, title, subtitle, channel
 # --------------------------------------------------------------------------
 # Speaker picture (pulses with the voice) and animated SUBSCRIBE button
 # --------------------------------------------------------------------------
-OVERLAY = {"photo": None, "subscribe": False, "highlight": "gold", "caption_y": 0.75}
+OVERLAY = {"photo": None, "subscribe": False, "highlight": "gold", "caption_y": 0.75, "caption_lang": "both"}
 SUBSCRIBE_WORD = {"es": "SUSCRÍBETE", "en": "SUBSCRIBE", "fr": "ABONNE-TOI", "pt": "INSCREVA-SE", "de": "ABONNIEREN", "it": "ISCRIVITI"}
 SUBSCRIBED_WORD = {"es": "SUSCRITO", "en": "SUBSCRIBED", "fr": "ABONNÉ", "pt": "INSCRITO", "de": "ABONNIERT", "it": "ISCRITTO"}
 
@@ -1735,6 +1759,8 @@ def main():
     ap.add_argument("--speaker-photo", default="", help="Google Drive link (anyone with the link) or repo:path of a picture shown in a small circle that pulses with the voice")
     ap.add_argument("--subscribe-button", default="no", help="yes = animated SUBSCRIBE button every few scenes")
     ap.add_argument("--caption-y", default="0.75", help="how far down the captions sit (0.75 = low, 0.5 = middle, 0.38 = upper third)")
+    ap.add_argument("--caption-lang", default="both", choices=["both", "en"],
+                    help="both = narration + second language lines, en = only the second language line, bigger, with key words highlighted")
     ap.add_argument("--highlight", default="gold", help="key word look: gold or purple (a purple box behind the word)")
     ap.add_argument("--title-card", default="yes", help="yes = open with a 2 second title card (also saved as thumbnail.jpg), thumb = no title in the video, only thumbnail.jpg, no = nothing")
     ap.add_argument("--clips-folder", default="", help="link to a Google Drive folder shared as 'anyone with the link'")
@@ -1755,7 +1781,7 @@ def main():
     args = ap.parse_args()
     if args.config.strip():
         for k, v in json.loads(args.config).items():
-            if k in ("draft_only", "draft_text", "title_card", "rate", "speaker_photo", "subscribe_button", "highlight", "caption_y") and v not in ("", None):
+            if k in ("draft_only", "draft_text", "title_card", "rate", "speaker_photo", "subscribe_button", "highlight", "caption_y", "caption_lang") and v not in ("", None):
                 setattr(args, k, v)
     args.draft_text = unpack_text(args.draft_text)
 
@@ -1937,6 +1963,7 @@ def main():
     OVERLAY["photo"] = load_speaker_photo(args.speaker_photo, work)
     OVERLAY["subscribe"] = str(args.subscribe_button).lower() in ("yes", "true", "1", "on")
     OVERLAY["highlight"] = str(args.highlight).lower()
+    OVERLAY["caption_lang"] = str(args.caption_lang).lower()
     try:
         OVERLAY["caption_y"] = min(0.8, max(0.3, float(args.caption_y)))
     except Exception:
