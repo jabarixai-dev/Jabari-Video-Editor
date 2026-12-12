@@ -584,6 +584,17 @@
           <label for="bgFiles">Add your own photos or videos
             <input id="bgFiles" type="file" accept="image/*,video/*" multiple>
           </label>
+          <details class="syncbox" id="stBox">
+            <summary>No clips? Get free stock footage here (small files)</summary>
+            <label for="stockQ">What should the footage show? (English words, separated by commas)
+              <input id="stockQ" type="text" value="sunrise, ocean waves, city night, mountains" spellcheck="false" placeholder="sunrise, ocean waves, city night">
+            </label>
+            <label for="stockN">How many clips
+              <select id="stockN"><option value="4">4</option><option value="6" selected>6</option><option value="8">8</option><option value="10">10</option></select>
+            </label>
+            <div class="actions"><button id="stockGo" type="button" class="primary">Get the clips</button></div>
+            <p class="hint" id="stockMsg">Each clip is about 8 seconds and 1 to 2 MB, in the shape of your video (vertical or horizontal). They are saved on this phone like your own files. Needs the GitHub token saved in the Long video tab.</p>
+          </details>
           <ul id="bgList" class="bglist"></ul>
           <p class="hint" id="bgHint">With more than one background, the video changes between them. When the list runs out it reshuffles and keeps going until the recording ends. Short video clips of a few MB work best. Their own sound is not used. What you add here is saved on this phone, so it is still here next time, even offline.</p>
         </fieldset>
@@ -2113,6 +2124,7 @@
 
   window.JVE = {
     lines: function () { return parseScript().map(function (l) { return l.es; }); },
+    addBg: function (files) { addBgFiles(files); },
     setVoice: async function (file, starts) {
       await loadVoice(file);
       var lines = parseScript();
@@ -2458,6 +2470,7 @@
     if (!draftSettings) return;
     var st = draftSettings, isQuiz = !!(st.lesson && st.lesson.mode);
     var raw = $('fxDraftText').value;
+    if (!isQuiz && !/^==\s*\d+/m.test(raw)) { $('fxDraftMsg').textContent = 'The text has no chapters (each chapter starts with a line like == 1: Title). Paste the whole draft again, or close this box and reopen the draft.'; return; }
     $('fxDraftMake').disabled = true;
     $('fxDraftMsg').textContent = 'Starting...';
     (isQuiz ? Promise.resolve(raw) : gzipB64(raw)).then(function (dt) {
@@ -2532,6 +2545,45 @@
         gh('/releases/' + rel.id, { method: 'DELETE' }).catch(function () {});
       } catch (e) { say('Could not make the voice: ' + e.message, 'warn'); }
       busy = false; $('spMake').disabled = false;
+    });
+    $('stockGo').addEventListener('click', async function () {
+      if (busy) return;
+      var msg = $('stockMsg');
+      function sayS(t, c) { msg.textContent = t; msg.className = 'hint' + (c ? ' ' + c : ''); }
+      if (!token) { sayS('Save your GitHub token in the Long video tab first.', 'warn'); return; }
+      var qs = $('stockQ').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 10);
+      if (!qs.length) { sayS('Type at least one word, like sunrise.', 'warn'); return; }
+      var vertical = /^\d+x\d+$/.test($('format').value) && +$('format').value.split('x')[1] > +$('format').value.split('x')[0];
+      busy = true; $('stockGo').disabled = true;
+      var nonce = 's' + Date.now().toString(36);
+      try {
+        sayS('Starting...');
+        await gh('/actions/workflows/stock-clips.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: {
+          queries: JSON.stringify(qs), format: vertical ? 'vertical' : 'horizontal', count: $('stockN').value, nonce: nonce } } });
+        var rel = null, t0 = Date.now();
+        while (!rel && Date.now() - t0 < 15 * 60 * 1000) {
+          await sleep(10000);
+          sayS('Getting the clips in the cloud... ' + Math.round((Date.now() - t0) / 1000) + ' s. Keep this page open.');
+          var list = await gh('/releases?per_page=60');
+          rel = list.filter(function (r) { return r.name === 'Stock ' + nonce && r.assets && r.assets.length; })[0] || null;
+          if (!rel) {
+            var runs = await gh('/actions/workflows/stock-clips.yml/runs?per_page=5');
+            var mine = (runs.workflow_runs || []).filter(function (r) { return r.name === 'Stock ' + nonce; })[0];
+            if (mine && mine.status === 'completed' && mine.conclusion !== 'success') throw new Error('the run failed. Try other words, or open the Actions tab on GitHub to see why.');
+          }
+        }
+        if (!rel) throw new Error('it took too long');
+        var assets = rel.assets.filter(function (a) { return /\.mp4$/.test(a.name); }), files = [];
+        for (var i = 0; i < assets.length; i++) {
+          sayS('Downloading clip ' + (i + 1) + ' of ' + assets.length + '...');
+          var blob = await download(assets[i]);
+          files.push(new File([blob], assets[i].name, { type: 'video/mp4' }));
+        }
+        window.JVE.addBg(files);
+        sayS('Done. ' + files.length + ' clips were added to your backgrounds.', 'good');
+        gh('/releases/' + rel.id, { method: 'DELETE' }).catch(function () {});
+      } catch (e) { sayS('Could not get the clips: ' + e.message, 'warn'); }
+      busy = false; $('stockGo').disabled = false;
     });
   })();
 

@@ -1,0 +1,55 @@
+name: Stock clips
+run-name: "Stock ${{ inputs.nonce }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      queries:
+        description: "Search words (JSON list, filled in by the app)"
+        required: true
+        type: string
+      format:
+        description: "vertical or horizontal"
+        required: false
+        default: vertical
+        type: string
+      count:
+        description: "How many clips (1 to 10)"
+        required: false
+        default: "6"
+        type: string
+      nonce:
+        description: "Id from the app so it can find its result"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  stock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r factory/requirements.txt
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Get the clips
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          QUERIES: ${{ inputs.queries }}
+          FORMAT: ${{ inputs.format }}
+          COUNT: ${{ inputs.count }}
+        run: |
+          cd factory && python stock_pack.py --queries "$QUERIES" --format "$FORMAT" --count "$COUNT" --out ../out --work "$RUNNER_TEMP/work"
+      - name: Publish the clips
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="stock-$(date -u +%Y%m%d-%H%M)-${{ github.run_number }}"
+          gh release create "$TAG" out/*.mp4 --title "Stock ${{ inputs.nonce }}" --notes-file out/stock.json --latest=false --prerelease
