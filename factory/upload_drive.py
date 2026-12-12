@@ -66,12 +66,13 @@ def get_folder(token):
 
 def upload(path, name, token, folder):
     size = path.stat().st_size
+    mime = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".srt": "text/plain"}.get(path.suffix.lower(), "video/mp4")
     r = requests.post("https://www.googleapis.com/upload/drive/v3/files",
                       params={"uploadType": "resumable", "fields": "id"},
                       headers={"Authorization": f"Bearer {token}",
-                               "X-Upload-Content-Type": "video/mp4",
+                               "X-Upload-Content-Type": mime,
                                "X-Upload-Content-Length": str(size)},
-                      json={"name": name, "parents": [folder], "mimeType": "video/mp4"}, timeout=60)
+                      json={"name": name, "parents": [folder], "mimeType": mime}, timeout=60)
     check(r, "Starting the upload")
     session = r.headers["Location"]
     sent = 0
