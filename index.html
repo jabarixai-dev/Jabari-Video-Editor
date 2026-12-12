@@ -358,6 +358,26 @@
               <option value="none">None</option>
             </select>
           </label>
+          <label for="fxRate">Speaking speed
+            <select id="fxRate">
+              <option value="-12%">Slower (-12%)</option>
+              <option value="-6%">Calm (default)</option>
+              <option value="+0%">Normal</option>
+              <option value="+10%">A bit faster (+10%)</option>
+              <option value="+20%">Fast (+20%)</option>
+              <option value="+30%">Very fast (+30%)</option>
+            </select>
+          </label>
+          <label for="fxPhoto">Speaker picture (optional)
+            <input type="url" id="fxPhoto" inputmode="url" placeholder="Google Drive link to your photo (anyone with the link)">
+          </label>
+          <p class="hint">Your picture appears in a small circle at the top right and pulses with the voice.</p>
+          <label for="fxSubBtn">Animated SUBSCRIBE button
+            <select id="fxSubBtn"><option value="no">No</option><option value="yes">Yes, every few scenes</option></select>
+          </label>
+          <label for="fxHi">Key word look
+            <select id="fxHi"><option value="gold">Gold (default)</option><option value="purple">White on a purple box</option></select>
+          </label>
           <label for="fxCard">Opening title card
             <select id="fxCard">
               <option value="yes">Yes: 2 seconds, also saved as a thumbnail picture</option>
@@ -2226,8 +2246,12 @@
     }).then(function () { $('fxStart').disabled = false; });
   });
   $('fxChannel').value = lsGet('jve-fx-channel') || '';
-  $('fxCard').value = lsGet('jve-fx-card') || 'yes';
-  $('fxCard').addEventListener('change', function () { lsSet('jve-fx-card', $('fxCard').value); });
+  [['fxCard', 'yes'], ['fxRate', '-6%'], ['fxSubBtn', 'no'], ['fxHi', 'gold']].forEach(function (p) {
+    var e = $(p[0]); e.value = lsGet('jve-' + p[0]) || p[1]; if (!e.value) e.value = p[1];
+    e.addEventListener('change', function () { lsSet('jve-' + p[0], e.value); });
+  });
+  $('fxPhoto').value = lsGet('jve-fxPhoto') || '';
+  $('fxPhoto').addEventListener('change', function () { lsSet('jve-fxPhoto', $('fxPhoto').value.trim()); });
   $('fxBg').value = lsGet('jve-fx-bg') || 'stock';
   $('fxStyle').value = lsGet('jve-fx-style') || 'classic';
   $('fxFormat').value = lsGet('jve-fx-format') || 'vertical';
@@ -2253,7 +2277,15 @@
     th: [['premwadee', 'Premwadee - female'], ['niwat', 'Niwat - male']]
   };
   var LANGUAGE_NAMES = { es: 'Spanish', en: 'English', fr: 'French', pt: 'Portuguese', de: 'German', it: 'Italian', ja: 'Japanese', ko: 'Korean', zh: 'Chinese', ar: 'Arabic', hi: 'Hindi', ru: 'Russian', tr: 'Turkish', id: 'Indonesian', nl: 'Dutch', sw: 'Swahili', pl: 'Polish', vi: 'Vietnamese', th: 'Thai' };
-  function cardOpt() { var c = document.getElementById('fxCard'); return c && c.value !== 'yes' ? { title_card: c.value } : {}; }
+  function cardOpt() {
+    var o = {}, g = function (id) { var e = document.getElementById(id); return e ? e.value : ''; };
+    if (g('fxCard') && g('fxCard') !== 'yes') o.title_card = g('fxCard');
+    if (g('fxRate') && g('fxRate') !== '-6%') o.rate = g('fxRate');
+    if (g('fxPhoto').trim()) o.speaker_photo = g('fxPhoto').trim();
+    if (g('fxSubBtn') === 'yes') o.subscribe_button = 'yes';
+    if (g('fxHi') === 'purple') o.highlight = 'purple';
+    return o;
+  }
   function fillVoices(keep) {
     var v = $('fxVoice'); v.textContent = '';
     (VOICES[$('fxLang').value] || []).forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; v.appendChild(op); });

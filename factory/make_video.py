@@ -1257,6 +1257,10 @@ def write_ass_dynamic(path, cues, english, font, channel, title=None, scene_end=
             ms = int(wt * 1000)
             size = f"\\fs{key}" if k else f"\\fs{big}"
             color = f"\\c{GOLD}" if k else "\\c&H00FFFFFF&"
+            if k and OVERLAY.get("highlight") == "purple":  # white word on a chunky purple box
+                color = "\\c&H00FFFFFF&\\3c&H00B0206E&\\bord14\\shad0"
+            elif OVERLAY.get("highlight") == "purple":
+                color = "\\c&H00FFFFFF&\\3c&H00000000&\\bord4\\shad3"
             # word-by-word reveal: each word snaps in at its own moment, key words glow then settle
             glow = f"\\blur6\\t({ms},{ms + 220},\\blur0)" if k else ""
             main.append(f"{{{size}{color}\\alpha&HFF&\\t({ms},{ms + 50},\\alpha&H00&){glow}}}{w}")
@@ -1498,6 +1502,166 @@ def render_titlecard(out_mp4, ass_path, font, fontsdir, title, subtitle, channel
 
 
 # --------------------------------------------------------------------------
+# Speaker picture (pulses with the voice) and animated SUBSCRIBE button
+# --------------------------------------------------------------------------
+OVERLAY = {"photo": None, "subscribe": False, "highlight": "gold"}
+SUBSCRIBE_WORD = {"es": "SUSCRÍBETE", "en": "SUBSCRIBE", "fr": "ABONNE-TOI", "pt": "INSCREVA-SE", "de": "ABONNIEREN", "it": "ISCRIVITI"}
+SUBSCRIBED_WORD = {"es": "SUSCRITO", "en": "SUBSCRIBED", "fr": "ABONNÉ", "pt": "INSCRITO", "de": "ABONNIERT", "it": "ISCRITTO"}
+
+
+def load_speaker_photo(spec, work):
+    """'repo:path' or a Google Drive link (shared with 'anyone with the link') -> local image path, or None."""
+    spec = (spec or "").strip()
+    if not spec:
+        return None
+    try:
+        import requests
+        from PIL import Image
+        if spec.startswith("repo:"):
+            path = Path(spec[5:])
+        else:
+            m = re.search(r"/d/([\w-]+)|[?&]id=([\w-]+)", spec)
+            if not m:
+                raise ValueError("this is not a Google Drive link to a picture")
+            fid = m.group(1) or m.group(2)
+            r = requests.get("https://drive.google.com/uc", params={"export": "download", "id": fid}, timeout=60)
+            r.raise_for_status()
+            path = work / "speaker_photo.img"
+            path.write_bytes(r.content)
+        Image.open(path).convert("RGB")
+        return path
+    except Exception as e:
+        log(f"Speaker picture skipped: {e}. Check the link is shared with 'anyone with the link' and is a picture.")
+        return None
+
+
+def _envelope(wav_path, fps, frames):
+    """Loudness per video frame, 0..1, with a fast attack and a slow release (looks like a speaker)."""
+    import array
+    import wave
+    with wave.open(str(wav_path), "rb") as w:
+        sr, nch = w.getframerate(), w.getnchannels()
+        data = array.array("h")
+        data.frombytes(w.readframes(w.getnframes()))
+    if nch > 1:
+        data = data[::nch]
+    per = max(1, int(sr / fps))
+    raw = []
+    for i in range(frames):
+        seg = data[i * per:(i + 1) * per]
+        raw.append((sum(v * v for v in seg) / len(seg)) ** 0.5 if seg else 0.0)
+    top = sorted(raw)[int(len(raw) * 0.95)] if raw else 1.0
+    top = max(top, 1.0)
+    env, prev = [], 0.0
+    for r in raw:
+        e = min(1.0, r / top)
+        prev = e if e > prev else prev * 0.82 + e * 0.18
+        env.append(prev)
+    return env
+
+
+def _subscribe_ass(path, seconds, font, start=3.5, dur=6.5):
+    """Red SUBSCRIBE pill that pops in at the bottom right, gets 'clicked' (turns grey, SUBSCRIBED) and fades."""
+    ph = int(min(W, H) * 0.11)
+    pw = int(ph * 3.9)
+    r = ph / 2
+    cx, cy = W - 34 - pw // 2, int(H * 0.86)
+    word = SUBSCRIBE_WORD.get(LANG["main"], "SUBSCRIBE")
+    done = SUBSCRIBED_WORD.get(LANG["main"], "SUBSCRIBED")
+    k = 0.5523
+    def circ(ox):
+        return (f"m {ox:.0f} {r:.0f} b {ox:.0f} {r * (1 - k):.0f} {ox + r * (1 - k):.0f} 0 {ox + r:.0f} 0 "
+                f"b {ox + r * (1 + k):.0f} 0 {ox + 2 * r:.0f} {r * (1 - k):.0f} {ox + 2 * r:.0f} {r:.0f} "
+                f"b {ox + 2 * r:.0f} {r * (1 + k):.0f} {ox + r * (1 + k):.0f} {2 * r:.0f} {ox + r:.0f} {2 * r:.0f} "
+                f"b {ox + r * (1 - k):.0f} {2 * r:.0f} {ox:.0f} {r * (1 + k):.0f} {ox:.0f} {r:.0f}")
+    pill = f"{circ(0)} {circ(pw - 2 * r)} m {r:.0f} 0 l {pw - r:.0f} 0 {pw - r:.0f} {ph} {r:.0f} {ph}"
+    t0, t1, tc = ass_time(start), ass_time(start + dur), 3.0 * 1000
+    pop = "\\fscx40\\fscy40\\t(0,260,\\fscx112\\fscy112)\\t(260,420,\\fscx100\\fscy100)"
+    press = f"\\t({int(tc)},{int(tc) + 120},\\fscx92\\fscy92)\\t({int(tc) + 120},{int(tc) + 260},\\fscx100\\fscy100)"
+    ev = [
+        f"Dialogue: 6,{t0},{t1},GHOST,,0,0,0,,{{\\an5\\pos({cx},{cy})\\bord0\\shad0\\1c&H001010E0&\\fad(0,350){pop}{press}"
+        f"\\t({int(tc)},{int(tc) + 160},\\1c&H00404040&)\\p1}}{pill}{{\\p0}}",
+        f"Dialogue: 7,{t0},{ass_time(start + 3.0)},TITLE,,0,0,0,,{{\\an5\\pos({cx},{cy})\\fs{int(ph * 0.46)}\\bord0\\shad0\\fad(120,0)"
+        f"\\fscx40\\fscy40\\t(0,260,\\fscx112\\fscy112)\\t(260,420,\\fscx100\\fscy100)}}{word}",
+        f"Dialogue: 7,{ass_time(start + 3.0)},{t1},TITLE,,0,0,0,,{{\\an5\\pos({cx},{cy})\\fs{int(ph * 0.42)}\\bord0\\shad0\\fad(80,350)}}{done}",
+        # click ripple
+        f"Dialogue: 5,{ass_time(start + 3.0)},{ass_time(start + 3.5)},GHOST,,0,0,0,,{{\\an5\\pos({cx},{cy})\\bord3\\3c&H00FFFFFF&\\1a&HFF&\\shad0"
+        f"\\fscx100\\fscy100\\t(0,500,\\fscx135\\fscy150\\3a&HFF&)\\p1}}{pill}{{\\p0}}",
+    ]
+    Path(path).write_text(_ass_head(font) + "\n".join(ev) + "\n", encoding="utf-8")
+
+
+def add_overlays(mp4, wav, duration, scene_no, work, font, fontsdir):
+    """Second pass on a finished scene: pulsing speaker picture (top right) and/or the SUBSCRIBE animation."""
+    photo = OVERLAY["photo"]
+    sub = OVERLAY["subscribe"] and scene_no % 3 == 1 and duration >= 11
+    if not photo and not sub:
+        return
+    mp4 = Path(mp4)
+    tmp = mp4.with_suffix(".fx.mp4")
+    inputs = ["-i", str(mp4)]
+    chain, last = [], "0:v"
+    size = int(min(W, H) * 0.30)
+    frames = int(duration * FPS) + 2
+    if photo:
+        inputs += ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{size}x{size}", "-r", str(FPS), "-i", "-"]
+        chain.append(f"[0:v][1:v]overlay=x={W - size - int(W * 0.03)}:y={int(H * 0.06)}:shortest=1[o]")
+        last = "o"
+    if sub:
+        ass = work / f"fx_{scene_no:04d}.ass"
+        _subscribe_ass(ass, duration, font)
+        ass_esc = str(ass).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+        fd = str(fontsdir).replace(":", "\\:")
+        chain.append(f"[{last}]subtitles='{ass_esc}':fontsdir='{fd}'[o2]")
+        last = "o2"
+    chain.append(f"[{last}]format=yuv420p[vout]")
+    cmd = (["ffmpeg", "-y", "-v", "error"] + inputs + ["-filter_complex", ";".join(chain), "-map", "[vout]", "-map", "0:a",
+           "-c:v", "libx264", "-preset", "superfast", "-crf", "24", "-maxrate", "1500k", "-bufsize", "3000k",
+           "-r", str(FPS), "-g", str(FPS * 2), "-c:a", "copy", "-video_track_timescale", "15360", str(tmp)])
+    if not photo:
+        run(cmd)
+    else:
+        from PIL import Image, ImageDraw
+        base = Image.open(photo).convert("RGB")
+        side = min(base.size)
+        base = base.crop(((base.width - side) // 2, (base.height - side) // 2, (base.width + side) // 2, (base.height + side) // 2))
+        d0 = int(size * 0.74)
+        base = base.resize((d0, d0), Image.LANCZOS)
+        mask = Image.new("L", (d0, d0), 0)
+        ImageDraw.Draw(mask).ellipse((0, 0, d0 - 1, d0 - 1), fill=255)
+        circle = Image.new("RGBA", (d0, d0), (0, 0, 0, 0))
+        circle.paste(base, (0, 0), mask)
+        env = _envelope(wav, FPS, frames)
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        try:
+            for i in range(frames):
+                e = env[i] if i < len(env) else 0.0
+                sc_ = 1.0 + 0.16 * e
+                dd = int(d0 * sc_)
+                frame = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+                dr = ImageDraw.Draw(frame)
+                cxy = size // 2
+                ring_r = d0 / 2 * (1.12 + 0.30 * e)  # pulse ring grows with the voice
+                dr.ellipse((cxy - ring_r, cxy - ring_r, cxy + ring_r, cxy + ring_r), outline=(255, 215, 55, int(60 + 170 * e)), width=max(3, size // 45))
+                pic = circle.resize((dd, dd), Image.BILINEAR)
+                rim = ImageDraw.Draw(pic)
+                rim.ellipse((0, 0, dd - 1, dd - 1), outline=(255, 255, 255, 255), width=max(3, size // 60))
+                frame.alpha_composite(pic, (cxy - dd // 2, cxy - dd // 2))
+                proc.stdin.write(frame.tobytes())
+        except BrokenPipeError:
+            pass
+        finally:
+            try:
+                proc.stdin.close()
+            except Exception:
+                pass
+        err = proc.stderr.read().decode("utf-8", "ignore")
+        if proc.wait() != 0:
+            raise RuntimeError(f"speaker picture pass failed: {err[-400:]}")
+    tmp.replace(mp4)
+
+
+# --------------------------------------------------------------------------
 # 5. OUTPUT HELPERS
 # --------------------------------------------------------------------------
 
@@ -1547,6 +1711,9 @@ def main():
     ap.add_argument("--text-size", default="normal", choices=list(TEXT_SCALES))
     ap.add_argument("--backgrounds", default="stock", choices=["stock", "own", "mix"],
                     help="stock footage, your own clips (Drive folder), or a mix of both")
+    ap.add_argument("--speaker-photo", default="", help="Google Drive link (anyone with the link) or repo:path of a picture shown in a small circle that pulses with the voice")
+    ap.add_argument("--subscribe-button", default="no", help="yes = animated SUBSCRIBE button every few scenes")
+    ap.add_argument("--highlight", default="gold", help="key word look: gold or purple (a purple box behind the word)")
     ap.add_argument("--title-card", default="yes", help="yes = open with a 2 second title card (also saved as thumbnail.jpg), thumb = no title in the video, only thumbnail.jpg, no = nothing")
     ap.add_argument("--clips-folder", default="", help="link to a Google Drive folder shared as 'anyone with the link'")
     ap.add_argument("--clips-dir", default="", help="local folder of your own clips (testing)")
@@ -1566,7 +1733,7 @@ def main():
     args = ap.parse_args()
     if args.config.strip():
         for k, v in json.loads(args.config).items():
-            if k in ("draft_only", "draft_text", "title_card") and v not in ("", None):
+            if k in ("draft_only", "draft_text", "title_card", "rate", "speaker_photo", "subscribe_button", "highlight") and v not in ("", None):
                 setattr(args, k, v)
     args.draft_text = unpack_text(args.draft_text)
 
@@ -1745,6 +1912,17 @@ def main():
         except Exception as e:
             log(f"  title card skipped: {e}")
             use_card = False
+    OVERLAY["photo"] = load_speaker_photo(args.speaker_photo, work)
+    OVERLAY["subscribe"] = str(args.subscribe_button).lower() in ("yes", "true", "1", "on")
+    OVERLAY["highlight"] = str(args.highlight).lower()
+
+    def render_job(fn, fargs, sc_, mp4_, scene_no):
+        fn(*fargs)
+        try:
+            add_overlays(mp4_, sc_["wav"], sc_["duration"], scene_no, work, args.font, fontsdir)
+        except Exception as e:  # the plain scene is still good
+            log(f"  picture/subscribe overlay skipped on scene {scene_no}: {e}")
+
     pool = ThreadPoolExecutor(max_workers=2)
     try:
         while True:
@@ -1785,7 +1963,7 @@ def main():
                     except Exception as e:
                         log(f"  sound effects skipped: {e}")
                     write_ass_dynamic(ass, cues, english, args.font, args.channel, title, sc["duration"])
-                    fut = pool.submit(render_scene_dynamic, sc, shots, mp4, ass, fontsdir)
+                    fut = pool.submit(render_job, render_scene_dynamic, (sc, shots, mp4, ass, fontsdir), sc, mp4, idx)
                 else:
                     clips = source.clips_for(sc["search"], sc["duration"]) if source else []
                     if source and not clips:
@@ -1796,7 +1974,7 @@ def main():
                     else:
                         cues = caption_cues(sc["lines"])
                         write_ass(ass, cues, english, args.font, args.channel, title, sc["duration"])
-                    fut = pool.submit(render_scene, sc, clips, mp4, ass, GRADIENTS[idx % len(GRADIENTS)], fontsdir)
+                    fut = pool.submit(render_job, render_scene, (sc, clips, mp4, ass, GRADIENTS[idx % len(GRADIENTS)], fontsdir), sc, mp4, idx)
                 jobs.append((fut, sc, clips, source, cues, ass, mp4, shots))
             for fut, sc, clips, source, cues, ass, mp4, shots in jobs:
                 try:
@@ -1821,6 +1999,10 @@ def main():
                                 idx2 = len(scene_files)
                                 nclips = source.clips_for(sc["search"], sc["duration"]) if source else []
                                 render_scene(sc, nclips, mp4, ass, GRADIENTS[idx2 % len(GRADIENTS)], fontsdir)
+                            try:
+                                add_overlays(mp4, sc["wav"], sc["duration"], len(scene_files), work, args.font, fontsdir)
+                            except Exception as e3:
+                                log(f"  overlay skipped: {e3}")
                             done_ok = True
                             break
                         except Exception as e2:
