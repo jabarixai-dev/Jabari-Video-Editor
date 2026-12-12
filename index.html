@@ -2737,6 +2737,12 @@
             shD.value = (lastYt ? 'Watch the full video: ' + lastYt + '\n\n' : '') + '#Shorts'; shD.setAttribute('aria-label', 'Short description');
             var capChk = el('input'); capChk.type = 'checkbox'; capChk.id = 'shc' + run.run_number; capChk.checked = true;
             var capLbl = el('label', 'check'); capLbl.setAttribute('for', capChk.id); capLbl.appendChild(capChk); capLbl.appendChild(document.createTextNode(' Add big captions (the app listens to the clip; takes a few extra minutes)'));
+            var hkSel = el('select'); hkSel.setAttribute('aria-label', 'Hook line at the start');
+            [['auto', 'Hook: pick the strongest line for me (big text for the first 3 seconds)'], ['own', 'Hook: I will type my own line'], ['no', 'No hook line']].forEach(function (o) { var op = el('option', '', o[1]); op.value = o[0]; hkSel.appendChild(op); });
+            var hkIn = el('input'); hkIn.type = 'text'; hkIn.maxLength = 70; hkIn.placeholder = 'e.g. Why is United still losing?'; hkIn.hidden = true; hkIn.setAttribute('aria-label', 'Your hook line');
+            hkSel.addEventListener('change', function () { hkIn.hidden = hkSel.value !== 'own'; });
+            var trChk = el('input'); trChk.type = 'checkbox'; trChk.id = 'sht' + run.run_number; trChk.checked = true;
+            var trLbl = el('label', 'check'); trLbl.setAttribute('for', trChk.id); trLbl.appendChild(trChk); trLbl.appendChild(document.createTextNode(' Start on the first spoken word (cuts dead air at the start)'));
             var postChk = el('input'); postChk.type = 'checkbox'; postChk.id = 'shp' + run.run_number;
             var postLbl = el('label', 'check'); postLbl.setAttribute('for', postChk.id); postLbl.appendChild(postChk); postLbl.appendChild(document.createTextNode(' Also post it to YouTube when it is ready'));
             var shNames = (function () { try { return JSON.parse(lsGet('jve-yt-names') || '') || {}; } catch (e) { return {}; } })();
@@ -2790,7 +2796,7 @@
             shBox.appendChild(el('div', 's', 'Starts at')); shBox.appendChild(stIn);
             shBox.appendChild(el('div', 's', 'Length in seconds (5 to 180)')); shBox.appendChild(lnIn);
             shBox.appendChild(el('div', 's', 'Fit')); shBox.appendChild(fitSel);
-            shBox.appendChild(capLbl);
+            shBox.appendChild(capLbl); shBox.appendChild(hkSel); shBox.appendChild(hkIn); shBox.appendChild(trLbl);
             shBox.appendChild(postLbl);
             shBox.appendChild(el('div', 's', 'If posting: title')); shBox.appendChild(shT);
             shBox.appendChild(el('div', 's', 'Description (it already links to the full video if that is on YouTube)')); shBox.appendChild(shD);
@@ -2804,9 +2810,11 @@
               var ln = Math.round(Number(lnIn.value) || 0);
               if (ln < 5 || ln > 180) { shMsg.textContent = 'Length must be between 5 and 180 seconds.'; return; }
               if (postChk.checked && !shT.value.trim()) { shMsg.textContent = 'Write a title to post it.'; return; }
+              if (hkSel.value === 'own' && !hkIn.value.trim()) { shMsg.textContent = 'Type your hook line, or choose another hook option.'; return; }
               lsSet('jve-yt-slot', shCh.value); shGo.disabled = true; shMsg.textContent = 'Starting...';
               gh('/actions/workflows/make-short.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: {
                 release_tag: String(run.run_number), start: stIn.value.trim(), length: String(ln), mode: fitSel.value, captions: capChk.checked ? 'yes' : 'no',
+                hook: hkSel.value === 'auto' ? 'auto' : (hkSel.value === 'own' ? hkIn.value.trim() : ''), trim_silence: trChk.checked ? 'yes' : 'no',
                 title: shT.value.trim(), description: shD.value, post: postChk.checked ? 'yes' : 'no', privacy: shPv.value, slot: shCh.value } } })
                 .then(function () { shMsg.textContent = 'Started. Watch the status line above.'; shBox.hidden = true; setTimeout(loadRuns, 8000); setTimeout(loadRuns, 25000); },
                   function (e) { shMsg.textContent = 'Could not start: ' + e.message; })
