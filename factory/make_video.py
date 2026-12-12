@@ -1007,8 +1007,8 @@ def caption_cues(lines):
 
 def write_ass(path, cues, english, font, channel, title=None, scene_end=None):
     # Captions sit ~70% down; English line ends at 75% (bottom 25% clear).
-    es_margin = int(H * 0.25) + (int(CAP["en"] * 1.3) + 6 if english else 0)
-    en_margin = int(H * 0.25)
+    es_margin = int(H * (1 - OVERLAY.get("caption_y", 0.75))) + (int(CAP["en"] * 1.3) + 6 if english else 0)
+    en_margin = int(H * (1 - OVERLAY.get("caption_y", 0.75)))
     head = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {W}
@@ -1225,7 +1225,7 @@ def write_ass_dynamic(path, cues, english, font, channel, title=None, scene_end=
     """Kinetic captions about 70% down (bottom 25% kept clear): bold italic capitals,
     the key word bigger and gold, glitch ghosts and a slide/scale pop on entry."""
     x = W // 2
-    sub_y = int(H * 0.75)
+    sub_y = int(H * OVERLAY.get("caption_y", 0.75))
     main_y = sub_y - (int(CAP["en"] * DYN_SUB * 1.3) + 10 if english else 0)
     ev = []
     end_all = max([c["end"] for c in cues] + [scene_end or 1])
@@ -1504,9 +1504,23 @@ def render_titlecard(out_mp4, ass_path, font, fontsdir, title, subtitle, channel
 # --------------------------------------------------------------------------
 # Speaker picture (pulses with the voice) and animated SUBSCRIBE button
 # --------------------------------------------------------------------------
-OVERLAY = {"photo": None, "subscribe": False, "highlight": "gold"}
+OVERLAY = {"photo": None, "subscribe": False, "highlight": "gold", "caption_y": 0.75}
 SUBSCRIBE_WORD = {"es": "SUSCRÍBETE", "en": "SUBSCRIBE", "fr": "ABONNE-TOI", "pt": "INSCREVA-SE", "de": "ABONNIEREN", "it": "ISCRIVITI"}
 SUBSCRIBED_WORD = {"es": "SUSCRITO", "en": "SUBSCRIBED", "fr": "ABONNÉ", "pt": "INSCRITO", "de": "ABONNIERT", "it": "ISCRITTO"}
+
+
+def overlay_whole_video(video, work, spec_photo, subscribe, font, fontsdir):
+    """Quiz and tutorial videos: one pass over the finished video (speaker picture + SUBSCRIBE every minute)."""
+    OVERLAY["photo"] = load_speaker_photo(spec_photo, work)
+    OVERLAY["subscribe"] = str(subscribe).lower() in ("yes", "true", "1", "on")
+    if not OVERLAY["photo"] and not OVERLAY["subscribe"]:
+        return
+    dur = float(run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)]).strip() or 0)
+    wav = Path(work) / "final_audio.wav"
+    run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-vn", "-ac", "1", "-ar", "16000", "-sample_fmt", "s16", str(wav)])
+    starts = [3.5 + 60 * k for k in range(int(max(0, dur - 10) // 60) + 1) if 3.5 + 60 * k + 6.5 < dur]
+    add_overlays(video, wav, dur, 0, Path(work), font, fontsdir, starts=starts or [3.5])
+    wav.unlink(missing_ok=True)
 
 
 def load_speaker_photo(spec, work):
@@ -1560,7 +1574,7 @@ def _envelope(wav_path, fps, frames):
     return env
 
 
-def _subscribe_ass(path, seconds, font, start=3.5, dur=6.5):
+def _subscribe_ass(path, seconds, font, starts=(3.5,), dur=6.5):
     """Red SUBSCRIBE pill that pops in at the bottom right, gets 'clicked' (turns grey, SUBSCRIBED) and fades."""
     ph = int(min(W, H) * 0.11)
     pw = int(ph * 3.9)
@@ -1575,6 +1589,13 @@ def _subscribe_ass(path, seconds, font, start=3.5, dur=6.5):
                 f"b {ox + 2 * r:.0f} {r * (1 + k):.0f} {ox + r * (1 + k):.0f} {2 * r:.0f} {ox + r:.0f} {2 * r:.0f} "
                 f"b {ox + r * (1 - k):.0f} {2 * r:.0f} {ox:.0f} {r * (1 + k):.0f} {ox:.0f} {r:.0f}")
     pill = f"{circ(0)} {circ(pw - 2 * r)} m {r:.0f} 0 l {pw - r:.0f} 0 {pw - r:.0f} {ph} {r:.0f} {ph}"
+    ev = []
+    for start in starts:
+        ev += _subscribe_events(start, dur, cx, cy, ph, pill, word, done)
+    Path(path).write_text(_ass_head(font) + "\n".join(ev) + "\n", encoding="utf-8")
+
+
+def _subscribe_events(start, dur, cx, cy, ph, pill, word, done):
     t0, t1, tc = ass_time(start), ass_time(start + dur), 3.0 * 1000
     pop = "\\fscx40\\fscy40\\t(0,260,\\fscx112\\fscy112)\\t(260,420,\\fscx100\\fscy100)"
     press = f"\\t({int(tc)},{int(tc) + 120},\\fscx92\\fscy92)\\t({int(tc) + 120},{int(tc) + 260},\\fscx100\\fscy100)"
@@ -1588,13 +1609,13 @@ def _subscribe_ass(path, seconds, font, start=3.5, dur=6.5):
         f"Dialogue: 5,{ass_time(start + 3.0)},{ass_time(start + 3.5)},GHOST,,0,0,0,,{{\\an5\\pos({cx},{cy})\\bord3\\3c&H00FFFFFF&\\1a&HFF&\\shad0"
         f"\\fscx100\\fscy100\\t(0,500,\\fscx135\\fscy150\\3a&HFF&)\\p1}}{pill}{{\\p0}}",
     ]
-    Path(path).write_text(_ass_head(font) + "\n".join(ev) + "\n", encoding="utf-8")
+    return ev
 
 
-def add_overlays(mp4, wav, duration, scene_no, work, font, fontsdir):
+def add_overlays(mp4, wav, duration, scene_no, work, font, fontsdir, starts=None):
     """Second pass on a finished scene: pulsing speaker picture (top right) and/or the SUBSCRIBE animation."""
     photo = OVERLAY["photo"]
-    sub = OVERLAY["subscribe"] and scene_no % 3 == 1 and duration >= 11
+    sub = OVERLAY["subscribe"] and (bool(starts) or (scene_no % 3 == 1 and duration >= 11))
     if not photo and not sub:
         return
     mp4 = Path(mp4)
@@ -1609,7 +1630,7 @@ def add_overlays(mp4, wav, duration, scene_no, work, font, fontsdir):
         last = "o"
     if sub:
         ass = work / f"fx_{scene_no:04d}.ass"
-        _subscribe_ass(ass, duration, font)
+        _subscribe_ass(ass, duration, font, tuple(starts) if starts else (3.5,))
         ass_esc = str(ass).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
         fd = str(fontsdir).replace(":", "\\:")
         chain.append(f"[{last}]subtitles='{ass_esc}':fontsdir='{fd}'[o2]")
@@ -1617,7 +1638,7 @@ def add_overlays(mp4, wav, duration, scene_no, work, font, fontsdir):
     chain.append(f"[{last}]format=yuv420p[vout]")
     cmd = (["ffmpeg", "-y", "-v", "error"] + inputs + ["-filter_complex", ";".join(chain), "-map", "[vout]", "-map", "0:a",
            "-c:v", "libx264", "-preset", "superfast", "-crf", "24", "-maxrate", "1500k", "-bufsize", "3000k",
-           "-r", str(FPS), "-g", str(FPS * 2), "-c:a", "copy", "-video_track_timescale", "15360", str(tmp)])
+           "-r", str(FPS), "-g", str(FPS * 2), "-c:a", "copy", "-video_track_timescale", "15360"] + (["-movflags", "+faststart"] if starts is not None else []) + [str(tmp)])
     if not photo:
         run(cmd)
     else:
@@ -1713,6 +1734,7 @@ def main():
                     help="stock footage, your own clips (Drive folder), or a mix of both")
     ap.add_argument("--speaker-photo", default="", help="Google Drive link (anyone with the link) or repo:path of a picture shown in a small circle that pulses with the voice")
     ap.add_argument("--subscribe-button", default="no", help="yes = animated SUBSCRIBE button every few scenes")
+    ap.add_argument("--caption-y", default="0.75", help="how far down the captions sit (0.75 = low, 0.5 = middle, 0.38 = upper third)")
     ap.add_argument("--highlight", default="gold", help="key word look: gold or purple (a purple box behind the word)")
     ap.add_argument("--title-card", default="yes", help="yes = open with a 2 second title card (also saved as thumbnail.jpg), thumb = no title in the video, only thumbnail.jpg, no = nothing")
     ap.add_argument("--clips-folder", default="", help="link to a Google Drive folder shared as 'anyone with the link'")
@@ -1733,7 +1755,7 @@ def main():
     args = ap.parse_args()
     if args.config.strip():
         for k, v in json.loads(args.config).items():
-            if k in ("draft_only", "draft_text", "title_card", "rate", "speaker_photo", "subscribe_button", "highlight") and v not in ("", None):
+            if k in ("draft_only", "draft_text", "title_card", "rate", "speaker_photo", "subscribe_button", "highlight", "caption_y") and v not in ("", None):
                 setattr(args, k, v)
     args.draft_text = unpack_text(args.draft_text)
 
@@ -1915,6 +1937,10 @@ def main():
     OVERLAY["photo"] = load_speaker_photo(args.speaker_photo, work)
     OVERLAY["subscribe"] = str(args.subscribe_button).lower() in ("yes", "true", "1", "on")
     OVERLAY["highlight"] = str(args.highlight).lower()
+    try:
+        OVERLAY["caption_y"] = min(0.8, max(0.3, float(args.caption_y)))
+    except Exception:
+        OVERLAY["caption_y"] = 0.75
 
     def render_job(fn, fargs, sc_, mp4_, scene_no):
         fn(*fargs)

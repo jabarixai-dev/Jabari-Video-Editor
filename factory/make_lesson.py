@@ -1429,6 +1429,8 @@ def main():
     ap.add_argument("--clips-dir", default="", help="tutorial: local screenshots folder (testing)")
     ap.add_argument("--notes", default="", help="tutorial: notes per screenshot, e.g. '1: tap the green button; 3: type your name'")
     ap.add_argument("--format", default="horizontal", choices=["horizontal", "vertical"])
+    ap.add_argument("--speaker-photo", default="", help="Google Drive link (anyone with the link) of a picture shown in a small pulsing circle")
+    ap.add_argument("--subscribe-button", default="no", help="yes = animated SUBSCRIBE button every minute")
     ap.add_argument("--channel", default="")
     ap.add_argument("--font", default="Montserrat")
     ap.add_argument("--out", default="out")
@@ -1481,6 +1483,10 @@ def main():
     lst.write_text("".join(f"file '{Path(p).resolve()}'\n" for p in files))
     final = out / "video.mp4"
     run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", "-movflags", "+faststart", str(final)])
+    try:
+        mv.overlay_whole_video(final, work, args.speaker_photo, args.subscribe_button, args.font, fontsdir)
+    except Exception as e:
+        log(f"  picture/subscribe overlay skipped: {e}")
     dur = float(run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(final)]).strip() or 0)
     for p in files:
         Path(p).unlink(missing_ok=True)
