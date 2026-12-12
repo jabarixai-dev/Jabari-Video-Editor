@@ -1547,7 +1547,7 @@ def main():
     ap.add_argument("--text-size", default="normal", choices=list(TEXT_SCALES))
     ap.add_argument("--backgrounds", default="stock", choices=["stock", "own", "mix"],
                     help="stock footage, your own clips (Drive folder), or a mix of both")
-    ap.add_argument("--title-card", default="yes", help="yes = open with a 2 second title card (also saved as thumbnail.jpg), no = start straight away")
+    ap.add_argument("--title-card", default="yes", help="yes = open with a 2 second title card (also saved as thumbnail.jpg), thumb = no title in the video, only thumbnail.jpg, no = nothing")
     ap.add_argument("--clips-folder", default="", help="link to a Google Drive folder shared as 'anyone with the link'")
     ap.add_argument("--clips-dir", default="", help="local folder of your own clips (testing)")
     ap.add_argument("--channel", default="", help="channel name shown small in the top-left corner")
@@ -1723,7 +1723,18 @@ def main():
     scene_files, all_cues = [], []
     elapsed = 0.0
     problem = None
-    use_card = str(args.title_card).lower() not in ("no", "false", "0", "off")
+    card_mode = str(args.title_card).lower()
+    use_card = card_mode not in ("no", "false", "0", "off", "thumb", "thumbnail")
+    if card_mode in ("thumb", "thumbnail"):
+        # no title at all in the video: only make the thumbnail picture
+        try:
+            render_titlecard(work / "title_unused.mp4", work / "title.ass", args.font, fontsdir, outline.get("title_es", args.topic),
+                             outline.get("title_en", ""), args.channel, out / "thumbnail.jpg")
+        except Exception as e:
+            log(f"  thumbnail not made: {e}")
+        title_free = True
+    else:
+        title_free = False
     if use_card:
         try:
             card = scenes_dir / "scene_title.mp4"
@@ -1752,7 +1763,7 @@ def main():
                 else:
                     source = own or pexels
                 ass = work / f"scene_{idx:04d}.ass"
-                title = (outline.get("title_es", args.topic), outline.get("title_en", "")) if (idx == 0 and not use_card) else None
+                title = (outline.get("title_es", args.topic), outline.get("title_en", "")) if (idx == 0 and not use_card and not title_free) else None
                 mp4 = scenes_dir / f"scene_{idx:04d}.mp4"
                 shots = []
                 if STYLE["dynamic"] and source:
