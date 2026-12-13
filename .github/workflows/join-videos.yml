@@ -6,7 +6,7 @@ on:
       tag_regex:
         description: "Which releases (regex on the tag)"
         required: true
-        default: "^games-20261213-09"
+        default: "^games-20261213-1[2-9]"
         type: string
       parts:
         description: "How many long files"

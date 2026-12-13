@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Moves every marble-race-nivel-*.mp4 that the app uploaded into its own Drive folder and shares the folder."""
+"""Moves every canicas-nivel-*.mp4 that the app uploaded into its own Drive folder and shares the folder."""
 import os, sys
 from pathlib import Path
 import requests
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "factory"))
 import upload_drive as ud  # noqa: E402
 
-name = sys.argv[1] if len(sys.argv) > 1 else "Marble Race 120 (shuffle)"
+name = sys.argv[1] if len(sys.argv) > 1 else "Canicas 120 (shuffle)"
 token = ud.access_token()
 h = {"Authorization": f"Bearer {token}"}
 parent = ud.get_folder(token)
-q = f"'{parent}' in parents and name contains 'marble-race-nivel-' and trashed=false"
+q = f"'{parent}' in parents and name contains 'canicas-nivel-' and trashed=false"
 files, page = [], None
 while True:
     r = requests.get("https://www.googleapis.com/drive/v3/files", headers=h, timeout=60,

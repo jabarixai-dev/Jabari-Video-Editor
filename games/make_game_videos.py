@@ -318,7 +318,7 @@ def make_one(idx, seed, a, photo, voice, work_root):
     mv.OVERLAY["photo"] = photo
     mv.OVERLAY["subscribe"] = True
     mv.add_overlays(raw, vo_wav, DURATION, 0, work, "Montserrat", HERE.parent / "factory" / "fonts", starts=[sub_start])
-    out = Path(a.out) / f"marble-race-nivel-{level}.mp4"
+    out = Path(a.out) / f"canicas-nivel-{level}.mp4"
     out.parent.mkdir(parents=True, exist_ok=True)
     mv.run(["ffmpeg", "-y", "-v", "error", "-i", str(raw), "-c:v", "libx264", "-preset", "veryfast", "-crf", "27",
             "-maxrate", "800k", "-bufsize", "1600k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k",
