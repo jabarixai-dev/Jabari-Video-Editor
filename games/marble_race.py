@@ -33,7 +33,16 @@ def font(size, weight="ExtraBold"):
         f.set_variation_by_name(weight)
         return f
     except Exception:
-        return ImageFont.load_default()
+        pass
+    import glob
+    for pat in (f"/usr/share/fonts/**/Montserrat-{weight}.ttf", "/usr/share/fonts/**/Montserrat-Bold.ttf",
+                "/usr/share/fonts/**/NotoSans-Bold.ttf", "/usr/share/fonts/**/DejaVuSans-Bold.ttf"):
+        for path in glob.glob(pat, recursive=True):
+            try:
+                return ImageFont.truetype(path, size)
+            except Exception:
+                continue
+    return ImageFont.load_default()
 
 
 class Course:
