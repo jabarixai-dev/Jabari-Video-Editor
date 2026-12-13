@@ -1,0 +1,68 @@
+name: Make game videos
+run-name: "Marble race videos x${{ inputs.count }} (from level ${{ inputs.start_level }})"
+
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "How many separate 1-minute videos (1 to 12)"
+        required: true
+        default: "5"
+        type: string
+      start_level:
+        description: "Level number of the first video"
+        required: false
+        default: "1"
+        type: string
+      start_seed:
+        description: "Number that changes the courses (use a new one for new videos)"
+        required: false
+        default: "101"
+        type: string
+      photo:
+        description: "Speaker picture: Google Drive link (anyone with the link)"
+        required: false
+        default: ""
+        type: string
+      voice:
+        description: "Voice (auto = Spanish woman)"
+        required: false
+        default: "auto"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  games:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r factory/requirements.txt numpy opencv-python-headless pillow
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core
+      - name: Make the videos
+        env:
+          COUNT: ${{ inputs.count }}
+          LEVEL: ${{ inputs.start_level }}
+          SEED: ${{ inputs.start_seed }}
+          PHOTO: ${{ inputs.photo }}
+          VOICE: ${{ inputs.voice }}
+        run: |
+          python games/make_game_videos.py --out out --count "$COUNT" --start-level "$LEVEL" --start-seed "$SEED" --photo "$PHOTO" --voice "$VOICE"
+      - name: Upload to Google Drive
+        env:
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+        run: python games/upload_batch.py out notes.txt
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="games-$(date -u +%Y%m%d-%H%M)-${{ github.run_number }}"
+          gh release create "$TAG" out/*.mp4 --title "Marble race videos ($TAG)" --notes-file notes.txt --latest=false
+          { echo "## Videos ready"; cat notes.txt; echo; echo "https://github.com/${{ github.repository }}/releases/tag/$TAG"; } >> "$GITHUB_STEP_SUMMARY"

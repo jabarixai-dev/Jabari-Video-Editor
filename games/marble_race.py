@@ -41,8 +41,10 @@ class Course:
         self.pegs = []       # x, y, r, restitution, id
         self.segs = []       # x1,y1,x2,y2
         self.bars = []       # cx, cy, half, omega, phase
+        self.phases = {}     # name -> y where that section starts
         pid = 0
         y = 360
+        self.phases["pegs"] = y
         # A: staggered pegs
         for row in range(14):
             off = 0 if row % 2 == 0 else 45
@@ -50,6 +52,7 @@ class Course:
                 self.pegs.append((x + rng.uniform(-6, 6), y, 9, 0.55, pid)); pid += 1
             y += 78
         y += 60
+        self.phases["ramps"] = y
         # B: zig-zag ramps with gaps
         for i in range(8):
             if i % 2 == 0:
@@ -58,6 +61,7 @@ class Course:
                 self.segs.append((WALL_L + 150, y + 90, WALL_R, y))
             y += 190
         y += 40
+        self.phases["bars"] = y
         # C: spinners
         for row in range(5):
             xs = [180, 360, 540] if row % 2 == 0 else [270, 450]
@@ -65,6 +69,7 @@ class Course:
                 self.bars.append((x, y, 92, rng.choice([-2.4, -1.8, 1.8, 2.4]), rng.uniform(0, 3)))
             y += 215
         y += 40
+        self.phases["bumpers"] = y
         # D: bumpers
         for row in range(5):
             xs = [150, 330, 510] if row % 2 == 0 else [240, 420, 600]
@@ -72,6 +77,7 @@ class Course:
                 self.pegs.append((x + rng.uniform(-14, 14), y, 28, 1.05, pid)); pid += 1
             y += 190
         y += 80
+        self.phases["funnel"] = y
         # E: funnel to the finish
         self.segs.append((WALL_L, y, 300, y + 160))
         self.segs.append((WALL_R, y, 420, y + 160))
@@ -80,7 +86,7 @@ class Course:
         self.length = self.finish + 260
 
 
-def simulate(seed, level, n=10, gscale=1.0, drag=0.55, max_frames=FPS * 120):
+def simulate(seed, level, n=10, gscale=1.0, drag=0.55, max_frames=FPS * 120, min_t=0.0, stop_first=False):
     rng = np.random.default_rng(seed)
     course = Course(rng, level)
     pos = np.zeros((n, 2)); vel = np.zeros((n, 2))
@@ -177,6 +183,12 @@ def simulate(seed, level, n=10, gscale=1.0, drag=0.55, max_frames=FPS * 120):
                 if i not in finished and pos[i, 1] > course.finish:
                     finished[i] = t
         frames.append((pos.copy(), t))
+        if stop_first and finished:
+            break
+        if min_t:
+            if t >= min_t:
+                break
+            continue
         if len(finished) >= 3 and t - min(finished.values()) > 6.0:
             break
         if len(finished) == n:
@@ -254,7 +266,7 @@ def make_background(course):
     return np.clip(bg, 0, 255).astype(np.uint8)
 
 
-def render(course, frames, finished, out_mp4, wav, level, seed):
+def render(course, frames, finished, out_mp4, wav, level, seed, compact=False):
     n = len(frames[0][0])
     bg = make_background(course)
     f_title, f_small, f_big, f_rank = font(40), font(26, "Bold"), font(92), font(24, "Bold")
@@ -330,9 +342,14 @@ def render(course, frames, finished, out_mp4, wav, level, seed):
         pil = Image.fromarray(img)
         d = ImageDraw.Draw(pil, "RGBA")
         # header
-        d.rounded_rectangle((24, 22, W - 24, 112), 22, fill=(10, 6, 30, 170))
-        d.text((W // 2, 50), f"MARBLE RACE  -  LEVEL {level}", font=f_title, fill=(255, 255, 255), anchor="mm")
-        d.text((W // 2, 92), "WHO WILL REACH THE FINISH FIRST?", font=f_small, fill=(255, 214, 102), anchor="mm")
+        if compact:   # leave the top-right corner free for the speaker picture
+            d.rounded_rectangle((24, 22, 470, 112), 22, fill=(10, 6, 30, 170))
+            d.text((247, 50), f"MARBLE RACE  -  LEVEL {level}", font=f_rank, fill=(255, 255, 255), anchor="mm")
+            d.text((247, 86), "WHO WILL WIN?", font=f_small, fill=(255, 214, 102), anchor="mm")
+        else:
+            d.rounded_rectangle((24, 22, W - 24, 112), 22, fill=(10, 6, 30, 170))
+            d.text((W // 2, 50), f"MARBLE RACE  -  LEVEL {level}", font=f_title, fill=(255, 255, 255), anchor="mm")
+            d.text((W // 2, 92), "WHO WILL REACH THE FINISH FIRST?", font=f_small, fill=(255, 214, 102), anchor="mm")
         # live ranking (top 5)
         done_ids = [k for k, _ in done]
         live = sorted([i for i in range(n) if i not in finished], key=lambda i: -pos[i, 1])
@@ -344,8 +361,9 @@ def render(course, frames, finished, out_mp4, wav, level, seed):
             d.text((72, yy), f"{r + 1}. {NAMES[i]}", font=f_rank, fill=(255, 255, 255), anchor="lm")
         # progress bar
         prog = max(0.0, min(1.0, lead / course.finish))
-        d.rounded_rectangle((W - 46, 140, W - 30, H - 140), 8, fill=(255, 255, 255, 50))
-        d.rounded_rectangle((W - 46, int(H - 140 - (H - 280) * prog), W - 30, H - 140), 8, fill=(255, 214, 102, 230))
+        top_y, bot_y = (330, H - 300) if compact else (140, H - 140)
+        d.rounded_rectangle((W - 46, top_y, W - 30, bot_y), 8, fill=(255, 255, 255, 50))
+        d.rounded_rectangle((W - 46, int(bot_y - (bot_y - top_y) * prog), W - 30, bot_y), 8, fill=(255, 214, 102, 230))
         if winner is not None:
             k = min(1.0, (t - done[0][1]) / 0.6)
             d.rounded_rectangle((60, 500, W - 60, 760), 30, fill=(10, 6, 30, int(215 * k)))
