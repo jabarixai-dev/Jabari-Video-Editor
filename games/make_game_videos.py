@@ -85,6 +85,112 @@ EXTRA = [
     "Hoy es un buen día para no rendirte.",
     "Confía en el proceso. Todo avanza.",
 ]
+
+MORE = {
+    "intro": [
+        "Nivel {lv}. Respira, mira la pantalla y recuerda por qué empezaste.",
+        "Esto es el nivel {lv}. Diez canicas, una meta, ninguna se rinde.",
+        "Nivel {lv}. Hoy también vas a avanzar. Mira la carrera.",
+        "Bienvenido. Nivel {lv}. Elige tu canica y confía en ella.",
+        "Nivel {lv}. Una carrera corta, una lección grande.",
+        "Empieza el nivel {lv}. Que tu mente descanse y tu meta siga firme.",
+        "Nivel {lv}. Cada canica sale desde cero, igual que tú cada mañana.",
+        "Aquí vamos con el nivel {lv}. Ninguna carrera se gana sin empezar.",
+    ],
+    "pegs": [
+        "Si todo se mueve a tu alrededor, tú sigue cayendo hacia adelante.",
+        "Los golpes del inicio no definen tu final.",
+        "Aunque parezca un laberinto, siempre hay un camino hacia abajo.",
+        "Mira cómo se abren paso. Tú también puedes.",
+        "El comienzo es la parte más difícil. Ya lo estás haciendo.",
+        "Cada obstáculo cambia tu dirección, no tu destino.",
+        "No compares tu inicio con el de nadie.",
+        "Un paso torpe sigue siendo un paso.",
+    ],
+    "ramps": [
+        "Hay caminos largos que parecen no terminar. Termínalos igual.",
+        "Cuando todo se inclina, usa esa fuerza a tu favor.",
+        "Este tramo es lento, pero cada giro te acerca.",
+        "Gira, aprende y sigue. Eso es avanzar.",
+        "No siempre se avanza en línea recta. Y no pasa nada.",
+        "Las curvas del camino también hacen fuerte tu carácter.",
+        "Confía: la pendiente te lleva a donde quieres ir.",
+        "Cambiar de rumbo no es fracasar, es continuar.",
+    ],
+    "bars": [
+        "Los problemas giran. Observa, espera y atraviesa.",
+        "No temas a lo que se mueve. Aprende su ritmo.",
+        "Todo obstáculo tiene un hueco por donde pasar.",
+        "Mantén la calma. El momento correcto llega.",
+        "Lo que gira hoy te abrirá paso mañana.",
+        "Respira. Los retos se superan uno a la vez.",
+        "A veces solo necesitas esperar el siguiente giro.",
+        "Tu calma es tu mayor ventaja.",
+    ],
+    "bumpers": [
+        "Un golpe fuerte también puede lanzarte más lejos.",
+        "No eres débil por rebotar. Eres fuerte por seguir.",
+        "Cada rebote cuenta una historia de resistencia.",
+        "Si te empujan hacia atrás, vuelve con más fuerza.",
+        "Las caídas no te detienen. Te redirigen.",
+        "Rebota, ajusta y continúa.",
+        "Hoy un tropiezo, mañana una lección.",
+        "Lo que te sacude te despierta.",
+    ],
+    "funnel": [
+        "La meta ya se ve. Sigue, no mires atrás.",
+        "Aquí todo se junta. Un último esfuerzo.",
+        "Estás en el tramo final. Esto es lo que importa.",
+        "Falta poco. Tu constancia te trajo hasta aquí.",
+        "Respira hondo. La línea de meta te espera.",
+        "Todo lo que hiciste cuenta, hasta este momento.",
+        "Que nada te frene ahora. Estás por lograrlo.",
+        "Un último empujón y llegas.",
+    ],
+    "finish": [
+        "¡{w} lo consigue! Se puede, cuando no te detienes.",
+        "¡Meta para {w}! La disciplina siempre gana.",
+        "¡Gana {w}! Otro día más sin rendirse.",
+        "¡{w} llegó primero! Y todos avanzaron un poco.",
+        "¡Ganador: {w}! Sigue creyendo en tu camino.",
+        "¡{w} cruza la línea! Paso a paso se llega lejos.",
+        "¡Increíble! {w} gana este nivel.",
+        "¡Y {w} lo logra! Tu turno también llegará.",
+    ],
+    "outro": [
+        "Suscríbete y recibe una dosis de motivación cada día.",
+        "Si hoy necesitabas un empujón, suscríbete y vuelve mañana.",
+        "Suscríbete, comparte este video y no te rindas.",
+        "Gracias por mirar. Suscríbete para el próximo nivel.",
+        "Suscríbete y sigue avanzando. Nos vemos pronto.",
+        "Suscríbete. Tu mejor versión se construye cada día.",
+        "Esto fue el nivel. Suscríbete y sigue con nosotros.",
+        "Comparte esta energía. Suscríbete y no pares.",
+    ],
+}
+for _k, _v in MORE.items():
+    LINES[_k].extend(_v)
+
+EXTRA_MORE = [
+    "Lo que haces hoy construye tu mañana.",
+    "No necesitas ir rápido. Necesitas no parar.",
+    "Eres más fuerte de lo que crees.",
+    "Los grandes cambios empiezan con pequeños pasos.",
+    "Quien insiste, encuentra el camino.",
+    "Tu esfuerzo de hoy es tu orgullo de mañana.",
+    "Mira cómo avanza sin rendirse. Haz lo mismo.",
+    "El único fracaso real es dejar de intentarlo.",
+    "Cree en ti. Aunque nadie más lo haga todavía.",
+    "Un día difícil no es una vida difícil.",
+    "Todo esfuerzo suma, aunque no lo veas.",
+    "Hazlo con miedo, pero hazlo.",
+    "La disciplina te lleva donde la motivación no llega.",
+    "Respira, enfócate y continúa.",
+    "Cada día es una nueva oportunidad.",
+    "Lo mejor está del otro lado del esfuerzo.",
+]
+EXTRA.extend(EXTRA_MORE)
+
 ORDER = ["intro", "pegs", "ramps", "bars", "bumpers", "funnel", "finish", "outro"]
 
 
