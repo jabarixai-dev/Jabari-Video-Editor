@@ -1,0 +1,28 @@
+name: Marble race folder
+run-name: "Put the marble race videos in their own Drive folder"
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  folder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests
+      - name: Move and share
+        env:
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+        run: python games/make_folder.py
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="folder-$(date -u +%Y%m%d-%H%M)-${{ github.run_number }}"
+          gh release create "$TAG" --title "Marble race folder" --notes-file notes.txt --latest=false
