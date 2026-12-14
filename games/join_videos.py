@@ -11,6 +11,8 @@ ap.add_argument("--repo", required=True)
 ap.add_argument("--tag-regex", required=True)
 ap.add_argument("--parts", type=int, default=3)
 ap.add_argument("--seed", type=int, default=5)
+ap.add_argument("--prefix", default="canicas-nivel")
+ap.add_argument("--label", default="Canicas")
 a = ap.parse_args()
 
 def sh(*c):
@@ -20,8 +22,8 @@ tags = [t for t in sh("gh", "release", "list", "-R", a.repo, "--limit", "100", "
 print("releases:", tags)
 src = Path("src"); src.mkdir(exist_ok=True)
 for t in tags:
-    sh("gh", "release", "download", t, "-R", a.repo, "-p", "canicas-nivel-*.mp4", "-D", str(src), "--clobber")
-files = sorted(src.glob("canicas-nivel-*.mp4"), key=lambda p: int(re.search(r"(\d+)", p.stem.split("nivel-")[1]).group(1)))
+    sh("gh", "release", "download", t, "-R", a.repo, "-p", a.prefix + "-*.mp4", "-D", str(src), "--clobber")
+files = sorted(src.glob(a.prefix + "-*.mp4"), key=lambda p: int(re.search(r"(\d+)", p.stem.split("nivel-")[1]).group(1)))
 levels = {int(re.search(r"nivel-(\d+)", f.name).group(1)): f for f in files}
 files = [levels[k] for k in sorted(levels)]
 print(len(files), "videos")
@@ -37,8 +39,8 @@ for i in range(n):
     if not chunk: continue
     lst = Path(f"list{i}.txt")
     lst.write_text("".join(f"file '{c.resolve()}'\n" for c in chunk))
-    name = f"Canicas mix {i + 1} of {n} ({len(chunk)} min).mp4"
-    dst = out / f"canicas-mix-{i + 1}.mp4"
+    name = f"{a.label} mix {i + 1} of {n} ({len(chunk)} min).mp4"
+    dst = out / f"{a.prefix}-mix-{i + 1}.mp4"
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", "-movflags", "+faststart", str(dst)], check=True)
     dur = float(sh("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(dst)).strip())
     order = ", ".join(re.search(r"nivel-(\d+)", c.name).group(1) for c in chunk)

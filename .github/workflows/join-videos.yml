@@ -13,6 +13,16 @@ on:
         required: true
         default: "3"
         type: string
+      prefix:
+        description: "File name start (canicas-nivel or mahjong-nivel)"
+        required: false
+        default: "canicas-nivel"
+        type: string
+      label:
+        description: "Name shown on the mix file"
+        required: false
+        default: "Canicas"
+        type: string
       seed:
         description: "Shuffle number"
         required: false
@@ -37,7 +47,7 @@ jobs:
           GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
           GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
           GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
-        run: python games/join_videos.py --repo "${{ github.repository }}" --tag-regex "${{ inputs.tag_regex }}" --parts "${{ inputs.parts }}" --seed "${{ inputs.seed }}"
+        run: python games/join_videos.py --repo "${{ github.repository }}" --tag-regex "${{ inputs.tag_regex }}" --parts "${{ inputs.parts }}" --seed "${{ inputs.seed }}" --prefix "${{ inputs.prefix }}" --label "${{ inputs.label }}"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
