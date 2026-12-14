@@ -24,6 +24,11 @@ on:
         required: false
         default: ""
         type: string
+      game:
+        description: "Which game: marble or mahjong"
+        required: false
+        default: "marble"
+        type: string
       voice:
         description: "Voice (auto = Spanish woman)"
         required: false
@@ -51,8 +56,9 @@ jobs:
           SEED: ${{ inputs.start_seed }}
           PHOTO: ${{ inputs.photo }}
           VOICE: ${{ inputs.voice }}
+          GAME: ${{ inputs.game }}
         run: |
-          python games/make_game_videos.py --out out --count "$COUNT" --start-level "$LEVEL" --start-seed "$SEED" --photo "$PHOTO" --voice "$VOICE"
+          python games/make_game_videos.py --out out --count "$COUNT" --start-level "$LEVEL" --start-seed "$SEED" --photo "$PHOTO" --voice "$VOICE" --game "$GAME"
       - name: Upload to Google Drive
         env:
           GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}

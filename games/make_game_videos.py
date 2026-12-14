@@ -21,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "factory"))
 import marble_race as mr          # noqa: E402
+import mahjong as mj              # noqa: E402
 import make_video as mv           # noqa: E402
 
 DURATION = 60.0
@@ -191,6 +192,66 @@ EXTRA_MORE = [
 ]
 EXTRA.extend(EXTRA_MORE)
 
+
+MJ_LINES = {
+    "intro": [
+        "Nivel {lv}. Respira hondo y mira cómo se ordena el tablero.",
+        "Bienvenido al nivel {lv}. Cada pieza tiene su pareja, igual que cada problema tiene su solución.",
+        "Nivel {lv}. Paso a paso, pareja por pareja.",
+        "Empieza el nivel {lv}. La calma también es una estrategia.",
+        "Nivel {lv}. Mira con atención. Todo encaja cuando no te apuras.",
+        "Aquí vamos con el nivel {lv}. Un tablero lleno, una mente tranquila.",
+    ],
+    "pegs": [
+        "No intentes resolverlo todo. Solo la siguiente pareja.",
+        "Mira cómo todo parece complicado, hasta que empiezas.",
+        "Cada pareja que se va te acerca a la meta.",
+        "Paciencia. Lo grande se resuelve en pasos pequeños.",
+        "Observa, elige y avanza. Así de simple.",
+        "El primer movimiento siempre es el más importante.",
+    ],
+    "ramps": [
+        "Lo que estaba tapado empieza a quedar libre.",
+        "Cuando quitas lo que sobra, aparece lo importante.",
+        "Cada pieza que se va abre un camino nuevo.",
+        "Poco a poco, el desorden se vuelve claridad.",
+        "Sigue así. Vas mejor de lo que crees.",
+        "A veces avanzar es solo dejar ir lo que ya cumplió.",
+    ],
+    "bars": [
+        "Mitad del camino. Tu constancia está funcionando.",
+        "No mires lo que falta. Mira lo que ya lograste.",
+        "Un buen jugador no se apura. Se concentra.",
+        "Respira. Estás justo donde debes estar.",
+        "Tu mente ordenada vale más que mil prisas.",
+        "Cada día que no te rindes, el tablero se aclara.",
+    ],
+    "bumpers": [
+        "Cada vez hay menos obstáculos. Sigue.",
+        "Lo difícil ya pasó. Ahora viene lo bonito.",
+        "Mira qué claro se ve todo ahora.",
+        "Tu esfuerzo de hoy se nota en cada pareja.",
+        "La constancia siempre limpia el camino.",
+        "Poco a poco, todo se acomoda.",
+    ],
+    "funnel": [
+        "Quedan pocas piezas. No aflojes ahora.",
+        "Ya casi. El final se ve cerca.",
+        "Último tramo. Aquí se demuestra la paciencia.",
+        "Falta muy poco. Tú puedes con esto.",
+        "Respira. La última pareja te espera.",
+        "Todo lo que empezaste, hoy lo terminas.",
+    ],
+    "finish": [
+        "¡Nivel completado! Todo tiene solución cuando no te rindes.",
+        "¡Lo lograste! Pareja por pareja, se resuelve todo.",
+        "¡Tablero limpio! La paciencia siempre gana.",
+        "¡Completado! Sigue así, vas muy bien.",
+        "¡Excelente! Lo que parecía un caos, ya está resuelto.",
+        "¡Nivel superado! Cree en tu proceso.",
+    ],
+}
+
 ORDER = ["intro", "pegs", "ramps", "bars", "bumpers", "funnel", "finish", "outro"]
 
 
@@ -248,22 +309,29 @@ def make_one(idx, seed, a, photo, voice, work_root):
     rnd = random.Random(seed)
     work = work_root / f"v{idx + 1}"
     work.mkdir(parents=True, exist_ok=True)
-    mr_ = mr
-    g, t_first = tune(seed, level)
-    print(f"[{idx + 1}] seed {seed} level {level} gscale {g:.2f} first finish ~{t_first:.1f}s", flush=True)
-    course, frames, events, finished = mr.simulate(seed, level, gscale=g, drag=0.9, min_t=DURATION, max_frames=int(DURATION * mr.FPS) + 5)
-    frames = frames[: int(DURATION * mr.FPS)]
-    first_t = min(finished.values()) if finished else None
-    if first_t is None or first_t > DURATION - 5:
-        raise SystemExit(f"seed {seed}: nobody finished in time ({first_t})")
-    winner = min(finished, key=finished.get)
-    wname = mr.NAMES[winner].title()
-
-    # which line for which moment
-    when = {"intro": 0.4}
-    for ph in ("pegs", "ramps", "bars", "bumpers", "funnel"):
-        tt = first_time_at(frames, course.phases[ph] - 250)
-        when[ph] = max(1.0, tt if tt is not None else 0)
+    mahjong = a.game == "mahjong"
+    if mahjong:
+        game = mj.Game(seed, level)
+        first_t, wname = game.first_t, ""
+        when = dict(game.times)
+        bank = {k: list(v) for k, v in MJ_LINES.items()}
+        bank["outro"] = LINES["outro"]
+        print(f"[{idx + 1}] mahjong seed {seed} level {level} cleared at {first_t:.1f}s", flush=True)
+    else:
+        g, t_first = tune(seed, level)
+        print(f"[{idx + 1}] seed {seed} level {level} gscale {g:.2f} first finish ~{t_first:.1f}s", flush=True)
+        course, frames, events, finished = mr.simulate(seed, level, gscale=g, drag=0.9, min_t=DURATION, max_frames=int(DURATION * mr.FPS) + 5)
+        frames = frames[: int(DURATION * mr.FPS)]
+        first_t = min(finished.values()) if finished else None
+        if first_t is None or first_t > DURATION - 5:
+            raise SystemExit(f"seed {seed}: nobody finished in time ({first_t})")
+        winner = min(finished, key=finished.get)
+        wname = mr.NAMES[winner].title()
+        bank = LINES
+        when = {"intro": 0.4}
+        for ph in ("pegs", "ramps", "bars", "bumpers", "funnel"):
+            tt = first_time_at(frames, course.phases[ph] - 250)
+            when[ph] = max(1.0, tt if tt is not None else 0)
     when["finish"] = first_t - 0.3
     when["outro"] = first_t + 4.2
     order = list(ORDER)
@@ -273,10 +341,10 @@ def make_one(idx, seed, a, photo, voice, work_root):
         if when[b_] - when[a_] > 13 and extras:
             name = f"x_{a_}"
             when[name] = (when[a_] + when[b_]) / 2 - 1.0
-            LINES[name] = [extras.pop()]
+            bank[name] = [extras.pop()]
             order.append(name)
     order.sort(key=lambda p: when[p])
-    texts = [rnd.choice(LINES[ph]).format(w=wname, lv=level) for ph in order]
+    texts = [rnd.choice(bank[ph]).format(w=wname, lv=level) for ph in order]
     clips = tts_lines(texts, voice, a.rate, work, a.offline)
 
     sr = mv.SAMPLE_RATE
@@ -297,20 +365,23 @@ def make_one(idx, seed, a, photo, voice, work_root):
     sub_start = max(0.5, placed[-1][1] - 0.3)
 
     # game sound ducked under the voice
-    audio, gsr = mr.synth_audio(events, finished, DURATION)
-    game = np.interp(np.linspace(0, len(audio) / gsr, total, endpoint=False), np.arange(len(audio)) / gsr, audio).astype(np.float32)[:total]
+    audio, gsr = game.audio() if mahjong else mr.synth_audio(events, finished, DURATION)
+    gamesnd = np.interp(np.linspace(0, len(audio) / gsr, total, endpoint=False), np.arange(len(audio)) / gsr, audio).astype(np.float32)[:total]
     env = np.abs(vo)
     k = int(0.12 * sr)
     env = np.convolve(env, np.ones(k) / k, mode="same")
     duck = 1.0 - 0.65 * np.clip(env / 0.08, 0, 1)
     duck = np.convolve(duck, np.ones(int(0.2 * sr)) / int(0.2 * sr), mode="same")
-    mix = np.tanh((game * duck * 0.8 + vo * 1.15)) * 0.95
+    mix = np.tanh((gamesnd * duck * 0.8 + vo * 1.15)) * 0.95
     vo_wav, mix_wav = work / "voice.wav", work / "mix.wav"
     mr.write_wav(vo_wav, vo, sr)
     mr.write_wav(mix_wav, mix, sr)
 
     raw = work / "race.mp4"
-    mr.render(course, frames, finished, raw, mix_wav, level, seed, compact=True)
+    if mahjong:
+        game.render(raw, mix_wav, level, seed)
+    else:
+        mr.render(course, frames, finished, raw, mix_wav, level, seed, compact=True)
 
     # speaker circle + SUBSCRIBE
     mv.set_format(True)
@@ -318,7 +389,7 @@ def make_one(idx, seed, a, photo, voice, work_root):
     mv.OVERLAY["photo"] = photo
     mv.OVERLAY["subscribe"] = True
     mv.add_overlays(raw, vo_wav, DURATION, 0, work, "Montserrat", HERE.parent / "factory" / "fonts", starts=[sub_start])
-    out = Path(a.out) / f"canicas-nivel-{level}.mp4"
+    out = Path(a.out) / (f"mahjong-nivel-{level}.mp4" if mahjong else f"canicas-nivel-{level}.mp4")
     out.parent.mkdir(parents=True, exist_ok=True)
     mv.run(["ffmpeg", "-y", "-v", "error", "-i", str(raw), "-c:v", "libx264", "-preset", "veryfast", "-crf", "27",
             "-maxrate", "800k", "-bufsize", "1600k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k",
@@ -339,6 +410,7 @@ def main():
     ap.add_argument("--voice", default="auto")
     ap.add_argument("--rate", default="+5%")
     ap.add_argument("--offline", action="store_true")
+    ap.add_argument("--game", default="marble", choices=["marble", "mahjong"])
     a = ap.parse_args()
     work_root = Path(a.out) / "_work"
     work_root.mkdir(parents=True, exist_ok=True)
