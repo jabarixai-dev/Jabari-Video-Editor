@@ -490,14 +490,25 @@ def text_to_draft(text):
 # 2. VOICE (Edge TTS), sentence by sentence
 # --------------------------------------------------------------------------
 
-async def _tts_one(text, voice, rate, out_mp3, sem):
+async def _tts_one(text, voice, rate, out_mp3, sem, words_json=None):
     import edge_tts
     async with sem:
         for attempt in range(6):
             try:
-                comm = edge_tts.Communicate(text, voice, rate=rate)
-                await comm.save(str(out_mp3))
-                if out_mp3.exists() and out_mp3.stat().st_size > 500:
+                try:
+                    comm = edge_tts.Communicate(text, voice, rate=rate, boundary="WordBoundary")
+                except TypeError:
+                    comm = edge_tts.Communicate(text, voice, rate=rate)
+                audio, events = bytearray(), []
+                async for chunk in comm.stream():
+                    if chunk["type"] == "audio":
+                        audio += chunk["data"]
+                    elif chunk["type"] == "WordBoundary":
+                        events.append([chunk.get("text", ""), chunk["offset"] / 1e7, (chunk["offset"] + chunk["duration"]) / 1e7])
+                if len(audio) > 500:
+                    Path(out_mp3).write_bytes(bytes(audio))
+                    if words_json is not None:
+                        Path(words_json).write_text(json.dumps(events), encoding="utf-8")
                     return
             except Exception as e:
                 log(f"  TTS retry {attempt + 1}: {e}")
@@ -533,7 +544,7 @@ def voice_paragraphs(paras, work, voice, rate, offline, tag):
     else:
         async def go():
             sem = asyncio.Semaphore(6)
-            await asyncio.gather(*[_tts_one(t, voice, rate, b.with_suffix(".mp3"), sem) for _, _, t, b in jobs])
+            await asyncio.gather(*[_tts_one(t, voice, rate, b.with_suffix(".mp3"), sem, b.with_suffix(".words.json")) for _, _, t, b in jobs])
         asyncio.run(go())
         for _, _, _, base in jobs:
             mp3_to_pcm(base.with_suffix(".mp3"), base.with_suffix(".wav"))
@@ -550,7 +561,14 @@ def voice_paragraphs(paras, work, voice, rate, offline, tag):
             start = len(pcm) / 2 / SAMPLE_RATE
             pcm += frames
             end = len(pcm) / 2 / SAMPLE_RATE
-            timings.append({"es": s["es"], "en": s["en"], "start": start, "end": end})
+            wj = wav_path.with_suffix(".words.json")
+            try:
+                wev = json.loads(wj.read_text(encoding="utf-8")) if wj.exists() else []
+            except Exception:
+                wev = []
+            wj.unlink(missing_ok=True)
+            timings.append({"es": s["es"], "en": s["en"], "start": start, "end": end,
+                            "wordev": [[w, start + a, start + b] for w, a, b in wev]})
             gap = SENTENCE_GAP + (PARAGRAPH_GAP if si == len(p["sentences"]) - 1 else 0)
             pcm += b"\x00\x00" * int(gap * SAMPLE_RATE)
             wav_path.unlink(missing_ok=True)
@@ -1003,6 +1021,126 @@ def caption_cues(lines):
             cues.append({"start": t, "end": t + d, "es": es, "en": en})
             t += d
     return cues
+
+
+
+# --------------------------------------------------------------------------
+# Standard "split" layout: portrait left, word-by-word karaoke subtitles right
+# --------------------------------------------------------------------------
+KARA_YELLOW = "&H0000DDFF&"
+KARA_CYAN = "&H00FFE500&"
+
+
+def split_geometry():
+    """(portrait box, text box) as (x, y, w, h) for the current format."""
+    if VERTICAL:
+        return (0, int(H * 0.18), int(W * 0.46), int(H * 0.58)), (int(W * 0.49), int(H * 0.22), int(W * 0.48), int(H * 0.50))
+    return (0, 0, int(W * 0.40), H), (int(W * 0.46), int(H * 0.16), int(W * 0.50), int(H * 0.68))
+
+
+def kara_words(ln, use_en):
+    """Words of one sentence with start/end times (and key flag). Timing comes from the voice's word marks
+    when the shown text is the spoken text; otherwise it is spread by character share."""
+    spoken = plain(ln["es"])
+    shown = ln["en"] if (use_en and ln["en"]) else ln["es"]
+    toks = shown.split()
+    if not toks:
+        return []
+    flags = [bool(re.match(r"^\W*\*.+?\*\W*$", t)) for t in toks]
+    clean = [t.replace("*", "") for t in toks]
+    t0, t1 = ln["start"], ln["end"]
+    ev = ln.get("wordev") or []
+    same = clean and plain(" ".join(clean)).split() == spoken.split()
+    out = []
+    if same and ev:
+        # character position of each event inside the spoken text
+        pos, marks = 0, []
+        low = spoken.lower()
+        for w, a, b in ev:
+            k = low.find(str(w).lower().strip(), pos) if str(w).strip() else -1
+            if k < 0:
+                continue
+            marks.append((k, k + len(str(w).strip()), a, b))
+            pos = k + len(str(w).strip())
+        if marks:
+            cur = 0
+            for tk, fl, raw in zip(clean, flags, toks):
+                a_ch = spoken.find(tk, cur) if tk else cur
+                if a_ch < 0:
+                    a_ch = cur
+                cur = a_ch + len(tk)
+                st = None
+                for ms, me, a, b in marks:
+                    if me > a_ch:
+                        st = a if a_ch <= ms else a + (b - a) * (a_ch - ms) / max(1, me - ms)
+                        break
+                out.append([tk, st if st is not None else t1, None, fl])
+            if all(o[1] is not None for o in out):
+                for i, o in enumerate(out):
+                    o[2] = out[i + 1][1] if i + 1 < len(out) else min(t1 + 0.1, o[1] + 1.2)
+                return [tuple(o) for o in out]
+    total = sum(len(t) + 1 for t in clean)
+    t = t0
+    for tk, fl in zip(clean, flags):
+        d = (t1 - t0) * (len(tk) + 1) / total
+        out.append((tk, t, t + d, fl))
+        t += d
+    return out
+
+
+def write_ass_karaoke(path, lines, font, channel, scene_end, use_en, title=None):
+    """One ASS event per word: the whole chunk stays on screen, the spoken word is yellow (key words cyan)."""
+    (px, py, pw, ph), (tx, ty, tw, th) = split_geometry()
+    fs = int(tw / (6.6 if VERTICAL else 8.2))
+    fs = max(30, min(fs, 84))
+    per_line = max(2, int(tw / (fs * 0.55)))
+    max_chunk_chars = per_line * (4 if VERTICAL else 3)
+    head = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {W}
+PlayResY: {H}
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: KARA,{font},{fs},&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,1,4,2,4,{tx},{W - tx - tw},0,1
+Style: BRAND,{font},24,&H50FFFFFF,&H50FFFFFF,&H64000000,&H00000000,-1,0,0,0,100,100,1,0,1,1.5,0,7,36,36,28,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    ev = []
+    if channel:
+        ev.append(f"Dialogue: 2,{ass_time(0)},{ass_time(scene_end + 5)},BRAND,,0,0,0,,{ass_text(channel)}")
+    words = []
+    for ln in lines:
+        words += kara_words(ln, use_en)
+    # group into chunks: break at sentence-ish punctuation or when the box is full
+    chunks, cur, chars = [], [], 0
+    for w in words:
+        cur.append(w)
+        chars += len(w[0]) + 1
+        if chars >= max_chunk_chars or re.search(r"[.!?]$", w[0]) or (chars > max_chunk_chars * 0.6 and re.search(r"[,;:]$", w[0])):
+            chunks.append(cur)
+            cur, chars = [], 0
+    if cur:
+        chunks.append(cur)
+    cy = ty + th // 2
+    for ci, ch in enumerate(chunks):
+        for wi, (tk, st, en, fl) in enumerate(ch):
+            end = ch[wi + 1][1] if wi + 1 < len(ch) else min(en + 0.35, chunks[ci + 1][0][1] if ci + 1 < len(chunks) else en + 0.35)
+            if end <= st:
+                end = st + 0.05
+            parts = []
+            for wj, (t2, _, _, f2) in enumerate(ch):
+                if wj == wi:
+                    col = KARA_CYAN if f2 else KARA_YELLOW
+                    parts.append(f"{{\\c{col}}}{ass_text(t2)}{{\\c&H00FFFFFF&}}")
+                else:
+                    parts.append(ass_text(t2))
+            ev.append(f"Dialogue: 1,{ass_time(st)},{ass_time(end)},KARA,,0,0,0,,{{\\an4\\q0\\pos({tx},{cy})}}" + " ".join(parts))
+    Path(path).write_text(head + "\n".join(ev) + "\n", encoding="utf-8")
 
 
 def _key_markup(text, size, bold_first=False):
@@ -1528,7 +1666,7 @@ def render_titlecard(out_mp4, ass_path, font, fontsdir, title, subtitle, channel
 # --------------------------------------------------------------------------
 # Speaker picture (pulses with the voice) and animated SUBSCRIBE button
 # --------------------------------------------------------------------------
-OVERLAY = {"photo": None, "subscribe": False, "highlight": "gold", "caption_y": 0.75, "caption_lang": "both"}
+OVERLAY = {"layout": "classic", "photo": None, "subscribe": False, "highlight": "gold", "caption_y": 0.75, "caption_lang": "both"}
 SUBSCRIBE_WORD = {"es": "SUSCRÍBETE", "en": "SUBSCRIBE", "fr": "ABONNE-TOI", "pt": "INSCREVA-SE", "de": "ABONNIEREN", "it": "ISCRIVITI"}
 SUBSCRIBED_WORD = {"es": "SUSCRITO", "en": "SUBSCRIBED", "fr": "ABONNÉ", "pt": "INSCRITO", "de": "ABONNIERT", "it": "ISCRITTO"}
 
@@ -1636,9 +1774,34 @@ def _subscribe_events(start, dur, cx, cy, ph, pill, word, done):
     return ev
 
 
+def make_split_portrait(photo, out_png):
+    """Portrait for the left side: cropped to the box, edges feathered so it blends into the footage,
+    soft dark shade behind the subtitle side for legibility."""
+    from PIL import Image
+    import numpy as np
+    (px, py, pw, ph), _ = split_geometry()
+    img = Image.open(photo).convert("RGB")
+    r = max(pw / img.width, ph / img.height)
+    img = img.resize((int(img.width * r) + 1, int(img.height * r) + 1), Image.LANCZOS)
+    img = img.crop(((img.width - pw) // 2, (img.height - ph) // 2, (img.width - pw) // 2 + pw, (img.height - ph) // 2 + ph))
+    a = np.ones((ph, pw), dtype=np.float32)
+    fx = max(8, int(pw * 0.22))
+    fy = max(8, int(ph * (0.10 if not VERTICAL else 0.06)))
+    ramp_x = np.clip(np.arange(pw)[::-1] / fx, 0, 1)      # fade on the right edge
+    a *= ramp_x[None, :]
+    ramp_y = np.clip(np.minimum(np.arange(ph), np.arange(ph)[::-1]) / fy, 0, 1)
+    a *= ramp_y[:, None]
+    if VERTICAL:
+        a *= np.clip(np.arange(pw) / (pw * 0.05), 0, 1)[None, :]
+    a = a * a * (3 - 2 * a)  # smoothstep
+    rgba = np.dstack([np.asarray(img), (a * 255).astype(np.uint8)])
+    Image.fromarray(rgba, "RGBA").save(out_png)
+
+
 def add_overlays(mp4, wav, duration, scene_no, work, font, fontsdir, starts=None):
     """Second pass on a finished scene: pulsing speaker picture (top right) and/or the SUBSCRIBE animation."""
     photo = OVERLAY["photo"]
+    split = OVERLAY.get("layout") == "split" and bool(photo)
     sub = OVERLAY["subscribe"] and (bool(starts) or (scene_no % 3 == 1 and duration >= 11))
     if not photo and not sub:
         return
@@ -1648,7 +1811,15 @@ def add_overlays(mp4, wav, duration, scene_no, work, font, fontsdir, starts=None
     chain, last = [], "0:v"
     size = int(min(W, H) * 0.30)
     frames = int(duration * FPS) + 2
-    if photo:
+    if split:
+        png = work / "portrait_split.png"
+        if not png.exists():
+            make_split_portrait(photo, png)
+        inputs += ["-loop", "1", "-framerate", str(FPS), "-i", str(png)]
+        px, py, _, _ = split_geometry()[0]
+        chain.append(f"[0:v][1:v]overlay=x={px}:y={py}:shortest=1[o]")
+        last = "o"
+    elif photo:
         inputs += ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{size}x{size}", "-r", str(FPS), "-i", "-"]
         chain.append(f"[0:v][1:v]overlay=x={W - size - int(W * 0.03)}:y={int(H * 0.06)}:shortest=1[o]")
         last = "o"
@@ -1663,7 +1834,7 @@ def add_overlays(mp4, wav, duration, scene_no, work, font, fontsdir, starts=None
     cmd = (["ffmpeg", "-y", "-v", "error"] + inputs + ["-filter_complex", ";".join(chain), "-map", "[vout]", "-map", "0:a",
            "-c:v", "libx264", "-preset", "superfast", "-crf", "24", "-maxrate", "1500k", "-bufsize", "3000k",
            "-r", str(FPS), "-g", str(FPS * 2), "-c:a", "copy", "-video_track_timescale", "15360"] + (["-movflags", "+faststart"] if starts is not None else []) + [str(tmp)])
-    if not photo:
+    if not photo or split:
         run(cmd)
     else:
         from PIL import Image, ImageDraw
@@ -1761,6 +1932,8 @@ def main():
     ap.add_argument("--caption-y", default="0.75", help="how far down the captions sit (0.75 = low, 0.5 = middle, 0.38 = upper third)")
     ap.add_argument("--caption-lang", default="both", choices=["both", "en"],
                     help="both = narration + second language lines, en = only the second language line, bigger, with key words highlighted")
+    ap.add_argument("--layout", default="split", choices=["split", "classic"],
+                    help="split = standard look: portrait on the left, word-by-word karaoke subtitles on the right; classic = old centred captions")
     ap.add_argument("--highlight", default="gold", help="key word look: gold or purple (a purple box behind the word)")
     ap.add_argument("--title-card", default="yes", help="yes = open with a 2 second title card (also saved as thumbnail.jpg), thumb = no title in the video, only thumbnail.jpg, no = nothing")
     ap.add_argument("--clips-folder", default="", help="link to a Google Drive folder shared as 'anyone with the link'")
@@ -1781,12 +1954,12 @@ def main():
     args = ap.parse_args()
     if args.config.strip():
         for k, v in json.loads(args.config).items():
-            if k in ("draft_only", "draft_text", "title_card", "rate", "speaker_photo", "subscribe_button", "highlight", "caption_y", "caption_lang") and v not in ("", None):
+            if k in ("draft_only", "draft_text", "title_card", "rate", "speaker_photo", "subscribe_button", "highlight", "caption_y", "caption_lang", "layout") and v not in ("", None):
                 setattr(args, k, v)
     args.draft_text = unpack_text(args.draft_text)
 
     set_format(args.format == "vertical", args.text_size)
-    STYLE["dynamic"] = args.style == "dynamic"
+    STYLE["dynamic"] = args.style == "dynamic" and str(args.layout).lower() != "split"
     if STYLE["dynamic"]:
         args.rate = "+0%" if args.rate == "-6%" else args.rate  # a bit more energy
         log("Style: dynamic (fast cuts, kinetic text, cinematic grade)")
@@ -1960,7 +2133,13 @@ def main():
         except Exception as e:
             log(f"  title card skipped: {e}")
             use_card = False
+    OVERLAY["layout"] = str(args.layout).lower()
+    if OVERLAY["layout"] == "split" and not str(args.speaker_photo).strip():
+        args.speaker_photo = "repo:assets/speaker.jpg"
     OVERLAY["photo"] = load_speaker_photo(args.speaker_photo, work)
+    if OVERLAY["layout"] == "split" and not OVERLAY["photo"]:
+        OVERLAY["layout"] = "classic"
+        log("  split layout needs a portrait; none found, using classic captions")
     OVERLAY["subscribe"] = str(args.subscribe_button).lower() in ("yes", "true", "1", "on")
     OVERLAY["highlight"] = str(args.highlight).lower()
     OVERLAY["caption_lang"] = str(args.caption_lang).lower()
@@ -2026,7 +2205,11 @@ def main():
                         write_ass_dynamic(ass, cues, english, args.font, args.channel, title, sc["duration"])
                     else:
                         cues = caption_cues(sc["lines"])
-                        write_ass(ass, cues, english, args.font, args.channel, title, sc["duration"])
+                        if OVERLAY["layout"] == "split":
+                            write_ass_karaoke(ass, sc["lines"], args.font, args.channel, sc["duration"],
+                                              english and OVERLAY["caption_lang"] == "en")
+                        else:
+                            write_ass(ass, cues, english, args.font, args.channel, title, sc["duration"])
                     fut = pool.submit(render_job, render_scene, (sc, clips, mp4, ass, GRADIENTS[idx % len(GRADIENTS)], fontsdir), sc, mp4, idx)
                 jobs.append((fut, sc, clips, source, cues, ass, mp4, shots))
             for fut, sc, clips, source, cues, ass, mp4, shots in jobs:
