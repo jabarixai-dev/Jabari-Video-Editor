@@ -1955,7 +1955,7 @@ def main():
     if args.config.strip():
         for k, v in json.loads(args.config).items():
             if k in ("draft_only", "draft_text", "title_card", "rate", "speaker_photo", "subscribe_button", "highlight", "caption_y", "caption_lang", "layout") and v not in ("", None):
-                setattr(args, k, v)
+                setattr(args, k, (str(v).lower() in ("1", "true", "yes")) if k == "draft_only" else v)
     args.draft_text = unpack_text(args.draft_text)
 
     set_format(args.format == "vertical", args.text_size)
