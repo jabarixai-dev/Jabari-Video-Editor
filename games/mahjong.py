@@ -19,11 +19,12 @@ import marble_race as mr  # noqa: E402  (fonts and wav writer)
 W, H, FPS = 720, 1280, 30
 DURATION = 60.0
 TW, TH, DEP = 84, 108, 10          # tile face size and 3D depth
-COLS, ROWS = 6, 7
-BX, BY = (W - COLS * TW) // 2 - 6, 330   # board origin
+COLS, ROWS = 6, 6
+BX, BY = (W - COLS * TW) // 2 - 6, 390   # board origin
 LAYER_SHIFT = 7                    # each higher layer sits a little up-left
-START, END_PAIRS = 6.0, 47.5       # pair removal runs between these times
-HIGHLIGHT, REMOVE = 0.55, 0.30
+START, END_PAIRS = 5.5, 49.0
+CONFIRM = 0.30                     # time the matched pair glows before it pops       # pair removal runs between these times
+REMOVE = 0.30
 
 # ---------------------------------------------------------------- layout
 def positions():
@@ -173,7 +174,14 @@ def tile_xy(p):
 
 
 # ---------------------------------------------------------------- the game
+def ease(u):
+    u = max(0.0, min(1.0, u))
+    return u * u * (3 - 2 * u)
+
+
 class Game:
+    """Plays itself like a person: moves a cursor, thinks, sometimes picks the wrong tile."""
+
     def __init__(self, seed, level):
         self.seed, self.level = seed, level
         rng = random.Random(seed * 7919 + level)
@@ -184,16 +192,102 @@ class Game:
         self.sym = {}
         for (a, b), s in zip(self.pairs, syms):
             self.sym[a] = self.sym[b] = s
-        n = len(self.pairs)
-        self.t_start = [START + k * (END_PAIRS - START - HIGHLIGHT - REMOVE) / max(n - 1, 1) for k in range(n)]
-        self.t_pop = [t + HIGHLIGHT for t in self.t_start]
-        self.first_t = self.t_pop[-1] + REMOVE            # board cleared
-        self.n = n
-        # voice moments
+        n = self.n = len(self.pairs)
+        centre = lambda p: (tile_xy(p)[0] + TW * 0.55, tile_xy(p)[1] + TH * 0.55)
+
+        # which pairs get a mistake / a long think (not at the start, not at the very end)
+        pool = list(range(3, n - 2))
+        rng.shuffle(pool)
+        wrong_set = set(pool[:3])
+        think_set = set(pool[3:7])
+        plans = []
+        alive = set(self.sym)
+        for k, (a, b) in enumerate(self.pairs):
+            free = [p for p in alive if is_free(p, alive) and self.sym[p] != self.sym[a] and p not in (a, b)]
+            wrong = rng.choice(free) if (k in wrong_set and free) else None
+            think = rng.uniform(1.0, 1.7) if k in think_set else rng.uniform(0.0, 0.35)
+            plans.append(dict(a=a, b=b, wrong=wrong, think=think,
+                              mA=rng.uniform(0.40, 0.70), mB=rng.uniform(0.38, 0.65),
+                              flip=rng.random() < 0.5))
+            alive.discard(a)
+            alive.discard(b)
+        # unscaled durations -> scale to fit the window
+        def dur(pl):
+            d = pl["think"] + pl["mA"] + 0.14 + pl["mB"] + 0.14 + CONFIRM
+            if pl["wrong"] is not None:
+                d += 0.45 + 0.14 + 0.5 + 0.40 + 0.14
+            return d + 0.12
+        total = sum(dur(pl) for pl in plans)
+        f = max(0.6, min(1.5, (END_PAIRS - START) / total))
+        t = START
+        cur = (W - 120.0, H - 360.0)
+        key = [(START - 2.2, W + 40.0, H - 200.0), (START - 0.4, cur[0], cur[1])]
+        self.ev = []
+        for pl in plans:
+            a, b, wr = pl["a"], pl["b"], pl["wrong"]
+            ca, cb = centre(a), centre(b)
+            if pl["flip"]:
+                pass
+            t0 = t
+            t += pl["think"] * f
+            key.append((t, key[-1][1], key[-1][2]))
+            t += pl["mA"] * f
+            ta = t
+            key.append((ta, ca[0], ca[1]))
+            t += 0.14 * f
+            key.append((t, ca[0], ca[1]))
+            e = dict(a=a, b=b, ta=ta, wrong=wr, tw=None, ta2=None, sel=[])
+            if wr is not None:
+                cw = centre(wr)
+                t += 0.45 * f
+                e["tw"] = t
+                key.append((t, cw[0], cw[1]))
+                t += 0.14 * f
+                key.append((t, cw[0], cw[1]))
+                t += 0.5 * f
+                key.append((t, cw[0] + 6, cw[1] + 4))
+                t += 0.40 * f
+                e["ta2"] = t
+                key.append((t, ca[0], ca[1]))
+                t += 0.14 * f
+                key.append((t, ca[0], ca[1]))
+                e["sel"] = [(ta, e["tw"]), (e["ta2"], None)]
+            else:
+                e["sel"] = [(ta, None)]
+            t += pl["mB"] * f
+            e["tb"] = t
+            key.append((t, cb[0], cb[1]))
+            t += 0.14 * f
+            key.append((t, cb[0], cb[1]))
+            e["tp"] = e["tb"] + CONFIRM
+            t = e["tp"] + 0.12 * f
+            key.append((t, cb[0] + 10, cb[1] + 8))
+            e["sel"] = [(x, (y if y is not None else e["tb"])) for x, y in e["sel"]]
+            self.ev.append(e)
+        key.append((t + 1.2, W + 60.0, H - 300.0))
+        self.key = key
+        self.t_start = [e["ta"] for e in self.ev]
+        self.t_pop = [e["tp"] for e in self.ev]
+        self.first_t = self.t_pop[-1] + REMOVE
         self.times = {"intro": 0.5}
-        for name, frac in (("pegs", 0.12), ("ramps", 0.32), ("bars", 0.52), ("bumpers", 0.68), ("funnel", 0.86)):
+        for name, frac in (("pegs", 0.14), ("ramps", 0.34), ("bars", 0.54), ("bumpers", 0.70), ("funnel", 0.86)):
             self.times[name] = self.t_start[min(int(frac * n), n - 1)]
         self.rng = random.Random(seed)
+
+    def cursor(self, t):
+        key = self.key
+        if t <= key[0][0]:
+            return key[0][1], key[0][2]
+        for i in range(1, len(key)):
+            if t <= key[i][0]:
+                t0, x0, y0 = key[i - 1]
+                t1, x1, y1 = key[i]
+                u = ease((t - t0) / max(t1 - t0, 1e-6))
+                x = x0 + (x1 - x0) * u
+                y = y0 + (y1 - y0) * u
+                bend = math.sin(u * math.pi) * 0.06 * (x1 - x0 + 1e-9) * 0.0 + math.sin(u * math.pi) * 14
+                return x + math.sin(t * 9) * 0.8, y - bend + math.cos(t * 7) * 0.8
+        return key[-1][1], key[-1][2]
 
     # -- audio
     def audio(self, sr=24000):
@@ -208,47 +302,58 @@ class Game:
             out[i:i + len(sig)] += sig * gain
 
         def bell(freq, dur=0.55):
-            t = np.arange(int(dur * sr)) / sr
-            s = np.sin(2 * np.pi * freq * t) + 0.45 * np.sin(2 * np.pi * freq * 2.76 * t) + 0.2 * np.sin(2 * np.pi * freq * 5.4 * t)
-            return (s * np.exp(-t * 7.5) * np.minimum(t * 800, 1)).astype(np.float32)
+            tt = np.arange(int(dur * sr)) / sr
+            s = np.sin(2 * np.pi * freq * tt) + 0.45 * np.sin(2 * np.pi * freq * 2.76 * tt) + 0.2 * np.sin(2 * np.pi * freq * 5.4 * tt)
+            return (s * np.exp(-tt * 7.5) * np.minimum(tt * 800, 1)).astype(np.float32)
 
-        def tick():
-            t = np.arange(int(0.07 * sr)) / sr
-            return (np.sin(2 * np.pi * 1900 * t) * np.exp(-t * 90) * 0.7 + np.sin(2 * np.pi * 320 * t) * np.exp(-t * 60)).astype(np.float32)
+        def tick(f=1900):
+            tt = np.arange(int(0.07 * sr)) / sr
+            return (np.sin(2 * np.pi * f * tt) * np.exp(-tt * 90) * 0.7 + np.sin(2 * np.pi * 320 * tt) * np.exp(-tt * 60)).astype(np.float32)
+
+        def buzz():
+            tt = np.arange(int(0.22 * sr)) / sr
+            return (np.sign(np.sin(2 * np.pi * 150 * tt)) * 0.25 * np.exp(-tt * 12)).astype(np.float32)
 
         pent = [261.63, 293.66, 329.63, 392.0, 440.0]
         rng = np.random.default_rng(self.seed)
-        for k, (t0, tp) in enumerate(zip(self.t_start, self.t_pop)):
-            add(t0, tick(), 0.30)
-            add(t0 + 0.12, tick(), 0.22)
+        for k, e in enumerate(self.ev):
+            add(e["ta"], tick(1700), 0.30)
+            if e["tw"] is not None:
+                add(e["tw"], tick(1300), 0.28)
+                add(e["tw"] + 0.03, buzz(), 0.30)
+                add(e["ta2"], tick(1700), 0.28)
+            add(e["tb"], tick(2100), 0.32)
             octv = 2 if (k // 5) % 2 else 1
-            add(tp, bell(pent[k % 5] * octv), 0.32)
+            add(e["tp"], bell(pent[k % 5] * octv), 0.32)
             click = (rng.standard_normal(int(0.04 * sr)) * np.exp(-np.arange(int(0.04 * sr)) / (0.01 * sr))).astype(np.float32)
-            add(tp, click, 0.18)
+            add(e["tp"], click, 0.18)
         for j, f in enumerate([523.25, 659.25, 783.99, 1046.5, 1318.5]):
             add(self.first_t + 0.1 + j * 0.13, bell(f, 1.1), 0.34)
-        t = np.arange(total) / sr
-        pad = (np.sin(2 * np.pi * 110 * t) + 0.6 * np.sin(2 * np.pi * 164.8 * t)) * 0.018 * (0.7 + 0.3 * np.sin(2 * np.pi * 0.12 * t))
+        tt = np.arange(total) / sr
+        pad = (np.sin(2 * np.pi * 110 * tt) + 0.6 * np.sin(2 * np.pi * 164.8 * tt)) * 0.018 * (0.7 + 0.3 * np.sin(2 * np.pi * 0.12 * tt))
         out += pad.astype(np.float32)
-        out = np.tanh(out * 1.2)
-        return out, sr
+        return np.tanh(out * 1.2), sr
 
     # -- video
     def render(self, out_mp4, wav, level, seed, compact=True):
         rngp = random.Random(self.seed + 5)
         sprites = {s: make_tile(s) for s in set(self.sym.values())}
         glow = make_glow()
-        f_title, f_small, f_big, f_mid = mr.font(26), mr.font(24, "Bold"), mr.font(70), mr.font(34)
-        # felt background
+        red = glow.copy()
+        r_, g_, b_, a_ = red.split()
+        red = Image.merge("RGBA", (r_.point(lambda v: 255), g_.point(lambda v: 60), b_.point(lambda v: 60), a_))
+        white = glow.copy()
+        r_, g_, b_, a_ = white.split()
+        white = Image.merge("RGBA", (r_.point(lambda v: 255), g_.point(lambda v: 255), b_.point(lambda v: 255), a_))
+        f_title, f_small, f_mid = mr.font(26), mr.font(24, "Bold"), mr.font(34)
         yy = np.linspace(0, 1, H)[:, None, None]
         xx = np.linspace(-1, 1, W)[None, :, None]
         base = np.array([12, 78, 62], dtype=np.float32) * (1 - yy * 0.55) + np.array([4, 28, 28], dtype=np.float32) * (yy * 0.55)
-        base = base * (1 - 0.30 * xx ** 2) + 0.0
+        base = base * (1 - 0.30 * xx ** 2)
         bg = Image.fromarray(np.clip(np.broadcast_to(base, (H, W, 3)), 0, 255).astype(np.uint8))
         bd = ImageDraw.Draw(bg)
-        for k in range(0, H, 64):                                   # faint felt weave
+        for k in range(0, H, 64):
             bd.line((0, k, W, k), fill=(10, 66, 54), width=1)
-        # static HUD overlay
         hud = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         hd = ImageDraw.Draw(hud)
         hd.rounded_rectangle((24, 22, 470, 112), 22, fill=(6, 24, 22, 185))
@@ -258,15 +363,16 @@ class Game:
         hd.rounded_rectangle((BX - 14, BY - 14, BX + COLS * TW + DEP + 8, BY + ROWS * TH + DEP + 8), 26, fill=(4, 40, 32, 150))
         hud_rgb, hud_a = hud.convert("RGB"), hud.split()[3]
 
-        # drawing order: layer, then row, then column
         order = sorted(self.sym, key=lambda p: (p[0], p[2], p[1]))
-        appear = {}
-        for p in order:
-            l, c, r = p
-            appear[p] = 0.3 + l * 1.4 + (r * COLS + c) * 0.022
-        pair_of = {}
-        for k, (a, b) in enumerate(self.pairs):
-            pair_of[a] = pair_of[b] = k
+        appear = {p: 0.3 + p[0] * 1.4 + (p[2] * COLS + p[1]) * 0.03 for p in order}
+        ev_of = {}
+        for k, e in enumerate(self.ev):
+            ev_of[e["a"]] = (k, e, "a")
+            ev_of[e["b"]] = (k, e, "b")
+        wrong_of = {}
+        for k, e in enumerate(self.ev):
+            if e["wrong"] is not None:
+                wrong_of[e["wrong"]] = e
         confetti = [(rngp.random() * W, rngp.random() * 900, 60 + rngp.random() * 140, rngp.random() * 6.28,
                      rngp.choice([(255, 214, 102), (255, 90, 120), (120, 220, 255), (150, 255, 160), (255, 255, 255)])) for _ in range(90)]
         sparkles = {}
@@ -277,14 +383,22 @@ class Game:
                 for _ in range(10):
                     ang = rngp.random() * 6.28
                     v = 90 + rngp.random() * 220
-                    sp.append((x + TW / 2, y + TH / 2, math.cos(ang) * v, math.sin(ang) * v - 60, rngp.choice([(255, 235, 140), (255, 255, 255), (255, 190, 80)])))
+                    sp.append((x + TW / 2, y + TH / 2, math.cos(ang) * v, math.sin(ang) * v - 60,
+                               rngp.choice([(255, 235, 140), (255, 255, 255), (255, 190, 80)])))
             sparkles[k] = sp
+        clicks = []
+        for e in self.ev:
+            clicks += [e["ta"], e["tb"]] + ([e["tw"], e["ta2"]] if e["tw"] is not None else [])
+
+        def put_glow(img, sprite, x, y, k):
+            g = sprite.copy()
+            g.putalpha(g.split()[3].point(lambda v, kk=k: int(v * kk)))
+            img.paste(g, (int(x - 30), int(y - 30)), g)
 
         ff = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
                                "-i", "-", "-i", str(wav), "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
                                "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", str(out_mp4)], stdin=subprocess.PIPE)
-        nframes = int(DURATION * FPS)
-        for f in range(nframes):
+        for f in range(int(DURATION * FPS)):
             t = f / FPS
             img = bg.copy()
             img.paste(hud_rgb, (0, 0), hud_a)
@@ -292,52 +406,66 @@ class Game:
             done = sum(1 for tp in self.t_pop if t >= tp + REMOVE)
             prog = done / self.n
             d.rounded_rectangle((W - 46, int((H - 300) - (H - 300 - 330) * prog), W - 30, H - 300), 8, fill=(255, 214, 102))
-            # tiles
-            line = None
             for p in order:
                 ap = (t - appear[p]) / 0.35
                 if ap <= 0:
                     continue
-                k = pair_of[p]
-                tp, ts = self.t_pop[k], self.t_start[k]
-                scale, alpha, glow_k = min(1.0, 0.6 + 0.4 * ap) if ap < 1 else 1.0, min(1.0, ap), 0.0
-                if t >= tp + REMOVE:
+                k, e, side = ev_of[p]
+                scale, alpha = (min(1.0, 0.6 + 0.4 * ap) if ap < 1 else 1.0), min(1.0, ap)
+                if t >= e["tp"] + REMOVE:
                     continue
-                if t >= ts:
-                    if t < tp:
-                        glow_k = 0.55 + 0.45 * math.sin((t - ts) * 14)
-                        scale = 1.0 + 0.05 * math.sin((t - ts) / HIGHLIGHT * math.pi)
-                    else:
-                        u = (t - tp) / REMOVE
-                        scale, alpha = 1.0 + 0.25 * u - 0.9 * u * u, 1.0 - u
                 x, y = tile_xy(p)
                 spr = sprites[self.sym[p]]
-                if glow_k > 0:
-                    g = glow.copy()
-                    g.putalpha(g.split()[3].point(lambda v, kk=glow_k: int(v * kk)))
-                    img.paste(g, (int(x - 30), int(y - 30)), g)
+                glow_img, glow_k, dx, dy = None, 0.0, 0.0, 0.0
+                # selected (waiting for its partner)
+                if side == "a":
+                    for (s0, s1) in e["sel"]:
+                        if s0 <= t < s1:
+                            glow_img, glow_k, dy = white, 0.55 + 0.2 * math.sin(t * 10), -4
+                # wrong-click flash on both tiles
+                if e["tw"] is not None and e["tw"] <= t < e["tw"] + 0.5 and (p == e["wrong"] or p == e["a"]):
+                    u = t - e["tw"]
+                    glow_img, glow_k, dx = red, 0.9 * (1 - u / 0.5), math.sin(u * 55) * 6 * (1 - u / 0.5)
+                # confirmed match
+                if e["tb"] <= t < e["tp"]:
+                    glow_img, glow_k = glow, 0.6 + 0.4 * math.sin((t - e["tb"]) * 22)
+                    scale = 1.0 + 0.05 * math.sin((t - e["tb"]) / CONFIRM * math.pi)
+                if t >= e["tp"]:
+                    u = (t - e["tp"]) / REMOVE
+                    scale, alpha = 1.0 + 0.25 * u - 0.9 * u * u, 1.0 - u
+                if glow_img is not None and glow_k > 0:
+                    put_glow(img, glow_img, x + dx, y + dy, glow_k)
                 if scale != 1.0 or alpha < 1.0:
                     sw, sh = max(2, int(spr.width * scale)), max(2, int(spr.height * scale))
                     s2 = spr.resize((sw, sh), Image.BILINEAR)
                     if alpha < 1.0:
                         s2.putalpha(s2.split()[3].point(lambda v, a=alpha: int(v * a)))
-                    img.paste(s2, (int(x + (spr.width - sw) / 2), int(y + (spr.height - sh) / 2)), s2)
+                    img.paste(s2, (int(x + dx + (spr.width - sw) / 2), int(y + dy + (spr.height - sh) / 2)), s2)
                 else:
-                    img.paste(spr, (int(x), int(y)), spr)
-            # golden line between the pair being matched, sparkles after pop
-            for k in range(self.n):
-                ts, tp = self.t_start[k], self.t_pop[k]
-                if ts <= t < tp:
-                    a, b = self.pairs[k]
-                    (x1, y1), (x2, y2) = tile_xy(a), tile_xy(b)
+                    img.paste(spr, (int(x + dx), int(y + dy)), spr)
+            for k, e in enumerate(self.ev):
+                if e["tb"] <= t < e["tp"]:
+                    (x1, y1), (x2, y2) = tile_xy(e["a"]), tile_xy(e["b"])
                     d.line((x1 + TW / 2, y1 + TH / 2, x2 + TW / 2, y2 + TH / 2), fill=(255, 226, 120), width=5)
-                if tp <= t < tp + 0.7:
-                    u = t - tp
+                if e["tp"] <= t < e["tp"] + 0.7:
+                    u = t - e["tp"]
                     for (sx, sy, vx, vy, col) in sparkles[k]:
                         r = max(0.0, 5 * (1 - u / 0.7))
                         px, py = sx + vx * u, sy + vy * u + 260 * u * u
                         d.ellipse((px - r, py - r, px + r, py + r), fill=col)
-            # finish card
+            # the cursor: arrow with a click ripple
+            if self.key[0][0] <= t <= self.key[-1][0]:
+                cx, cy = self.cursor(t)
+                for ct in clicks:
+                    if 0 <= t - ct < 0.3:
+                        rr = 8 + (t - ct) * 90
+                        d.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), outline=(255, 255, 255), width=3)
+                press = any(0 <= t - ct < 0.10 for ct in clicks)
+                sc = 0.9 if press else 1.0
+                pts = [(0, 0), (0, 34), (9, 26), (15, 40), (22, 37), (16, 24), (28, 24)]
+                poly = [(cx + px * sc, cy + py * sc) for px, py in pts]
+                d.polygon([(x + 2, y + 3) for x, y in poly], fill=(0, 0, 0))
+                d.polygon(poly, fill=(255, 255, 255), outline=(20, 20, 20))
             if t >= self.first_t:
                 u = t - self.first_t
                 a = min(1.0, u / 0.5)
