@@ -427,6 +427,8 @@ def unpack_text(t):
         import base64
         import gzip
         return gzip.decompress(base64.b64decode(t[3:])).decode("utf-8")
+    if isinstance(t, str) and t.startswith("repo:"):   # long scripts live in the repository
+        return Path(t[5:]).read_text(encoding="utf-8")
     return t
 
 
