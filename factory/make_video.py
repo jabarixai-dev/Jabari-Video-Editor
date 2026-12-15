@@ -1786,11 +1786,18 @@ def _cutout(photo, work_png):
         if Path(work_png).exists():
             return Image.open(work_png).convert("RGBA")
         src = Image.open(photo)
-        if src.mode in ("RGBA", "LA") or "transparency" in src.info:   # already cut out by hand: use as is
+        if src.mode in ("RGBA", "LA") or "transparency" in src.info:   # already cut out by hand
+            import numpy as np
             out = src.convert("RGBA")
-            bbox = out.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox()
+            arr = np.asarray(out).copy()
+            al = arr[..., 3].astype(np.float32)
+            al = np.clip((al - 60) / (235 - 60), 0, 1) * 255          # drop the faint halo / specks around the edge
+            arr[..., 3] = al.astype(np.uint8)
+            out = Image.fromarray(arr, "RGBA")
+            core = out.getchannel("A").point(lambda v: 255 if v > 200 else 0).filter(ImageFilter.MinFilter(9))
+            bbox = core.getbbox()
             if bbox:
-                out = out.crop(bbox)
+                out = out.crop((max(0, bbox[0] - 6), max(0, bbox[1] - 6), min(out.width, bbox[2] + 6), min(out.height, bbox[3] + 6)))
                 out.save(work_png)
                 return out
         from rembg import remove, new_session
@@ -1830,7 +1837,7 @@ def make_split_portrait(photo, out_png):
     pass  # (no shade: it would dim the burned-in subtitles)
     cut = _cutout(photo, Path(out_png).with_name("cutout.png"))
     if cut is not None:
-        ph2 = int(H * (0.80 if VERTICAL else 0.98))
+        ph2 = int(H * (0.86 if VERTICAL else 0.98))
         pw2 = int(cut.width * ph2 / cut.height)
         maxw = int(W * (0.50 if VERTICAL else 0.42))
         if pw2 > maxw:   # keep the person clear of the subtitle side
