@@ -1695,6 +1695,11 @@ def load_speaker_photo(spec, work):
         from PIL import Image
         if spec.startswith("repo:"):
             path = Path(spec[5:])
+            if path.is_dir():   # a folder of portraits: a different one for every video
+                import random
+                pics = sorted(x for x in path.iterdir() if x.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"))
+                path = random.choice(pics)
+                log(f"  portrait for this video: {path.name}")
         else:
             m = re.search(r"/d/([\w-]+)|[?&]id=([\w-]+)", spec)
             if not m:
@@ -1814,15 +1819,11 @@ def make_split_portrait(photo, out_png):
     canvas = Image.alpha_composite(canvas, Image.fromarray(shade, "RGBA"))
     cut = _cutout(photo, Path(out_png).with_name("cutout.png"))
     if cut is not None:
-        ph2 = int(H * (0.62 if VERTICAL else 0.92))
+        ph2 = int(H * (0.80 if VERTICAL else 0.98))
         pw2 = int(cut.width * ph2 / cut.height)
-        maxw = int(W * (0.47 if VERTICAL else 0.42))
+        maxw = int(W * (0.50 if VERTICAL else 0.42))
         if pw2 > maxw:   # keep the person clear of the subtitle side
             ph2, pw2 = int(ph2 * maxw / pw2), maxw
-        import numpy as _np
-        ca = _np.asarray(cut.getchannel("A"), dtype=_np.float32)
-        fade = _np.clip(_np.arange(cut.height) / max(1, int(cut.height * 0.07)), 0, 1)  # soft top (source is cropped at the hair)
-        cut.putalpha(Image.fromarray((ca * fade[:, None]).astype(_np.uint8), "L"))
         cut = cut.resize((pw2, ph2), Image.LANCZOS)
         x = int(W * (0.235 if VERTICAL else 0.21)) - pw2 // 2
         if x < 0:
@@ -2182,7 +2183,7 @@ def main():
             use_card = False
     OVERLAY["layout"] = str(args.layout).lower()
     if OVERLAY["layout"] == "split" and not str(args.speaker_photo).strip():
-        args.speaker_photo = "repo:assets/speaker.jpg"
+        args.speaker_photo = "repo:assets/portraits"
     OVERLAY["photo"] = load_speaker_photo(args.speaker_photo, work)
     if OVERLAY["layout"] == "split" and not OVERLAY["photo"]:
         OVERLAY["layout"] = "classic"
