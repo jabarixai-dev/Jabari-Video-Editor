@@ -1790,7 +1790,10 @@ def _cutout(photo, work_png):
         side = 1024
         r = side / max(img.size)
         img = img.resize((int(img.width * r), int(img.height * r)), Image.LANCZOS)
-        out = remove(img, session=new_session("u2net_human_seg")).convert("RGBA")
+        try:
+            out = remove(img, session=new_session("isnet-general-use")).convert("RGBA")
+        except Exception:
+            out = remove(img, session=new_session("u2net_human_seg")).convert("RGBA")
         bbox = out.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox()
         if not bbox:
             return None
@@ -1816,7 +1819,7 @@ def make_split_portrait(photo, out_png):
     xs = xs * xs * (3 - 2 * xs)
     shade = np.zeros((H, W, 4), dtype=np.uint8)
     shade[..., 3] = (xs[None, :] * 85).astype(np.uint8)
-    canvas = Image.alpha_composite(canvas, Image.fromarray(shade, "RGBA"))
+    pass  # (no shade: it would dim the burned-in subtitles)
     cut = _cutout(photo, Path(out_png).with_name("cutout.png"))
     if cut is not None:
         ph2 = int(H * (0.80 if VERTICAL else 0.98))
