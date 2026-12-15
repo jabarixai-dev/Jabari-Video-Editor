@@ -1079,6 +1079,20 @@ def kara_words(ln, use_en):
                 for i, o in enumerate(out):
                     o[2] = out[i + 1][1] if i + 1 < len(out) else min(t1 + 0.1, o[1] + 1.2)
                 return [tuple(o) for o in out]
+    starts = [e[1] for e in ev if str(e[0]).strip()] if ev else []
+    if len(starts) >= 2:   # different language shown: follow the spoken words' rhythm by position
+        n, m = len(clean), len(starts)
+        ts = []
+        for j in range(n):
+            pos = j * m / n
+            i0 = min(int(pos), m - 1)
+            i1 = min(i0 + 1, m - 1)
+            fr = pos - i0
+            ts.append(starts[i0] + fr * (starts[i1] - starts[i0]) if i1 != i0 else starts[i0])
+        for j, (tk, fl) in enumerate(zip(clean, flags)):
+            en_t = ts[j + 1] if j + 1 < n else min(t1 + 0.1, ts[j] + 1.2)
+            out.append((tk, ts[j], en_t, fl))
+        return out
     total = sum(len(t) + 1 for t in clean)
     t = t0
     for tk, fl in zip(clean, flags):
