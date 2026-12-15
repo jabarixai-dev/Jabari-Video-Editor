@@ -1034,8 +1034,8 @@ KARA_CYAN = "&H00FFE500&"
 def split_geometry():
     """(portrait box, text box) as (x, y, w, h) for the current format."""
     if VERTICAL:
-        return (0, int(H * 0.18), int(W * 0.46), int(H * 0.58)), (int(W * 0.49), int(H * 0.22), int(W * 0.48), int(H * 0.50))
-    return (0, 0, int(W * 0.40), H), (int(W * 0.46), int(H * 0.16), int(W * 0.50), int(H * 0.68))
+        return (0, int(H * 0.18), int(W * 0.46), int(H * 0.58)), (int(W * 0.47), int(H * 0.20), int(W * 0.51), int(H * 0.55))
+    return (0, 0, int(W * 0.40), H), (int(W * 0.44), int(H * 0.14), int(W * 0.53), int(H * 0.72))
 
 
 def kara_words(ln, use_en):
@@ -1091,8 +1091,8 @@ def kara_words(ln, use_en):
 def write_ass_karaoke(path, lines, font, channel, scene_end, use_en, title=None):
     """One ASS event per word: the whole chunk stays on screen, the spoken word is yellow (key words cyan)."""
     (px, py, pw, ph), (tx, ty, tw, th) = split_geometry()
-    fs = int(tw / (6.6 if VERTICAL else 8.2))
-    fs = max(30, min(fs, 84))
+    fs = int(tw / (5.6 if VERTICAL else 7.0))
+    fs = max(30, min(fs, 96))
     per_line = max(2, int(tw / (fs * 0.55)))
     max_chunk_chars = per_line * (4 if VERTICAL else 3)
     head = f"""[Script Info]
@@ -1774,28 +1774,68 @@ def _subscribe_events(start, dur, cx, cy, ph, pill, word, done):
     return ev
 
 
+def _cutout(photo, work_png):
+    """Person without background (free rembg model). Returns RGBA image or None."""
+    from PIL import Image, ImageFilter
+    try:
+        if Path(work_png).exists():
+            return Image.open(work_png).convert("RGBA")
+        from rembg import remove, new_session
+        img = Image.open(photo).convert("RGB")
+        side = 1024
+        r = side / max(img.size)
+        img = img.resize((int(img.width * r), int(img.height * r)), Image.LANCZOS)
+        out = remove(img, session=new_session("u2net_human_seg")).convert("RGBA")
+        bbox = out.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox()
+        if not bbox:
+            return None
+        out = out.crop(bbox)
+        al = out.getchannel("A").filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1.2))
+        out.putalpha(al)
+        out.save(work_png)
+        return out
+    except Exception as e:
+        log(f"  background removal not available ({str(e)[:120]}); using soft-edged portrait")
+        return None
+
+
 def make_split_portrait(photo, out_png):
-    """Portrait for the left side: cropped to the box, edges feathered so it blends into the footage,
-    soft dark shade behind the subtitle side for legibility."""
+    """Full-frame overlay: soft dark shade behind the subtitle side + the person (background removed,
+    big, bottom-left, bleeding off the edges). Falls back to a soft-edged picture if cutout is impossible."""
     from PIL import Image
     import numpy as np
-    (px, py, pw, ph), _ = split_geometry()
-    img = Image.open(photo).convert("RGB")
-    r = max(pw / img.width, ph / img.height)
-    img = img.resize((int(img.width * r) + 1, int(img.height * r) + 1), Image.LANCZOS)
-    img = img.crop(((img.width - pw) // 2, (img.height - ph) // 2, (img.width - pw) // 2 + pw, (img.height - ph) // 2 + ph))
-    a = np.ones((ph, pw), dtype=np.float32)
-    fx = max(8, int(pw * 0.22))
-    fy = max(8, int(ph * (0.10 if not VERTICAL else 0.06)))
-    ramp_x = np.clip(np.arange(pw)[::-1] / fx, 0, 1)      # fade on the right edge
-    a *= ramp_x[None, :]
-    ramp_y = np.clip(np.minimum(np.arange(ph), np.arange(ph)[::-1]) / fy, 0, 1)
-    a *= ramp_y[:, None]
-    if VERTICAL:
-        a *= np.clip(np.arange(pw) / (pw * 0.05), 0, 1)[None, :]
-    a = a * a * (3 - 2 * a)  # smoothstep
-    rgba = np.dstack([np.asarray(img), (a * 255).astype(np.uint8)])
-    Image.fromarray(rgba, "RGBA").save(out_png)
+    (px, py, pw, ph), (tx, ty, tw, th) = split_geometry()
+    canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    # shade behind the text (left edge fades out so it blends with the person)
+    xs = np.clip((np.arange(W) - (tx - W * 0.10)) / (W * 0.16), 0, 1)
+    shade = np.zeros((H, W, 4), dtype=np.uint8)
+    shade[..., 3] = (xs[None, :] * 105).astype(np.uint8)
+    canvas = Image.alpha_composite(canvas, Image.fromarray(shade, "RGBA"))
+    cut = _cutout(photo, Path(out_png).with_name("cutout.png"))
+    if cut is not None:
+        ph2 = int(H * (0.70 if VERTICAL else 0.98))
+        pw2 = int(cut.width * ph2 / cut.height)
+        cut = cut.resize((pw2, ph2), Image.LANCZOS)
+        x = int(W * (0.24 if VERTICAL else 0.22)) - pw2 // 2
+        if x < 0:
+            cut = cut.crop((-x, 0, pw2, ph2))
+            x = 0
+        cut_full = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        cut_full.paste(cut, (x, H - ph2))
+        canvas = Image.alpha_composite(canvas, cut_full)
+    else:
+        img = Image.open(photo).convert("RGB")
+        r = max(pw / img.width, ph / img.height)
+        img = img.resize((int(img.width * r) + 1, int(img.height * r) + 1), Image.LANCZOS)
+        img = img.crop(((img.width - pw) // 2, (img.height - ph) // 2, (img.width - pw) // 2 + pw, (img.height - ph) // 2 + ph))
+        a = np.ones((ph, pw), dtype=np.float32)
+        a *= np.clip(np.arange(pw)[::-1] / max(8, int(pw * 0.22)), 0, 1)[None, :]
+        fy = max(8, int(ph * 0.08))
+        a *= np.clip(np.minimum(np.arange(ph), np.arange(ph)[::-1]) / fy, 0, 1)[:, None]
+        a = a * a * (3 - 2 * a)
+        tile = Image.fromarray(np.dstack([np.asarray(img), (a * 255).astype(np.uint8)]), "RGBA")
+        canvas.alpha_composite(tile, (px, py))
+    canvas.save(out_png)
 
 
 def add_overlays(mp4, wav, duration, scene_no, work, font, fontsdir, starts=None):
@@ -1816,8 +1856,7 @@ def add_overlays(mp4, wav, duration, scene_no, work, font, fontsdir, starts=None
         if not png.exists():
             make_split_portrait(photo, png)
         inputs += ["-loop", "1", "-framerate", str(FPS), "-i", str(png)]
-        px, py, _, _ = split_geometry()[0]
-        chain.append(f"[0:v][1:v]overlay=x={px}:y={py}:shortest=1[o]")
+        chain.append("[0:v][1:v]overlay=x=0:y=0:shortest=1[o]")
         last = "o"
     elif photo:
         inputs += ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{size}x{size}", "-r", str(FPS), "-i", "-"]

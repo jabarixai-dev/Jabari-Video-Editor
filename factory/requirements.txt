@@ -2,3 +2,5 @@ edge-tts>=7.0
 requests>=2.31
 pillow
 numpy
+rembg
+onnxruntime
