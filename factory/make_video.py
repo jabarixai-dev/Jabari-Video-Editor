@@ -1785,6 +1785,14 @@ def _cutout(photo, work_png):
     try:
         if Path(work_png).exists():
             return Image.open(work_png).convert("RGBA")
+        src = Image.open(photo)
+        if src.mode in ("RGBA", "LA") or "transparency" in src.info:   # already cut out by hand: use as is
+            out = src.convert("RGBA")
+            bbox = out.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox()
+            if bbox:
+                out = out.crop(bbox)
+                out.save(work_png)
+                return out
         from rembg import remove, new_session
         img = Image.open(photo).convert("RGB")
         side = 1024
