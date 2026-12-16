@@ -2386,7 +2386,7 @@ def main():
                         cues = caption_cues(sc["lines"])
                         if OVERLAY["layout"] == "prayer":
                             write_ass_prayer(ass, sc["lines"], args.channel, sc["duration"],
-                                             english and OVERLAY["caption_lang"] == "en", title)
+                                             english and OVERLAY["caption_lang"] == "en", outline.get("title_es", ""))
                         elif OVERLAY["layout"] == "split":
                             write_ass_karaoke(ass, sc["lines"], args.font, args.channel, sc["duration"],
                                               english and OVERLAY["caption_lang"] == "en")
