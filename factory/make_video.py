@@ -1159,6 +1159,101 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     Path(path).write_text(head + "\n".join(ev) + "\n", encoding="utf-8")
 
 
+# --------------------------------------------------------------------------
+# "prayer" layout: calm footage, title on top, prayer text in a rounded panel
+# --------------------------------------------------------------------------
+PRAYER_FONT = "DejaVu Serif"
+
+
+def prayer_geometry():
+    """panel (x, y, w, h), title y, icon centre y, icon size, brand y"""
+    if VERTICAL:
+        return (int(W * 0.07), int(H * 0.27), int(W * 0.86), int(H * 0.42)), int(H * 0.15), int(H * 0.775), int(W * 0.17), int(H * 0.92)
+    return (int(W * 0.08), int(H * 0.26), int(W * 0.84), int(H * 0.46)), int(H * 0.12), int(H * 0.84), int(H * 0.15), int(H * 0.955)
+
+
+def make_prayer_icon(photo, out_png):
+    """Small round picture under the text panel (transparent full-frame overlay)."""
+    from PIL import Image, ImageDraw
+    _, _, cy, size, _ = prayer_geometry()
+    img = Image.open(photo).convert("RGBA")
+    r = max(size / img.width, size / img.height)
+    img = img.resize((int(img.width * r) + 1, int(img.height * r) + 1), Image.LANCZOS)
+    img = img.crop(((img.width - size) // 2, (img.height - size) // 2, (img.width - size) // 2 + size, (img.height - size) // 2 + size))
+    big = Image.new("L", (size * 4, size * 4), 0)
+    ImageDraw.Draw(big).ellipse((0, 0, size * 4 - 1, size * 4 - 1), fill=255)
+    mask = big.resize((size, size), Image.LANCZOS)
+    ring = Image.new("RGBA", (size + 8, size + 8), (0, 0, 0, 0))
+    ImageDraw.Draw(ring).ellipse((0, 0, size + 7, size + 7), fill=(255, 255, 255, 235))
+    canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    canvas.alpha_composite(ring, (W // 2 - size // 2 - 4, cy - size // 2 - 4))
+    canvas.paste(img.convert("RGB"), (W // 2 - size // 2, cy - size // 2), mask)
+    canvas.save(out_png)
+
+
+def write_ass_prayer(path, lines, channel, scene_end, use_en, title=None):
+    (bx, by, bw, bh), title_y, icon_y, icon_size, brand_y = prayer_geometry()
+    pad = int(bw * 0.06)
+    fs = int((bw - 2 * pad) / (13.5 if VERTICAL else 22))
+    fs = max(26, fs)
+    per_line = max(8, int((bw - 2 * pad) / (fs * 0.56)))
+    max_lines = max(3, int((bh - 2 * pad) / (fs * 1.35)))
+    max_chars = per_line * max_lines
+    tfs = int(fs * (0.95 if VERTICAL else 0.9))
+    r = int(min(bw, bh) * 0.08)
+    x0, y0, x1, y1 = bx, by, bx + bw, by + bh
+    head = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {W}
+PlayResY: {H}
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: PRAY,{PRAYER_FONT},{fs},&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,-1,-1,0,0,100,100,0,0,1,3,2,5,{bx + pad},{W - bx - bw + pad},0,1
+Style: TITLE,{PRAYER_FONT},{tfs},&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,-1,-1,0,0,100,100,0,0,1,3,2,5,{int(W * 0.06)},{int(W * 0.06)},0,1
+Style: BRAND,{PRAYER_FONT},{int(fs * 0.5)},&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,0,-1,0,0,100,100,0,0,1,1.5,1,5,20,20,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    end_all = ass_time(scene_end + 5)
+    ev = []
+    # soft overall dark tint, then the rounded panel
+    ev.append(f"Dialogue: 0,{ass_time(0)},{end_all},PRAY,,0,0,0,,{{\\p1\\an7\\pos(0,0)\\1c&H000000&\\1a&HD8&\\bord0\\shad0}}m 0 0 l {W} 0 {W} {H} 0 {H}{{\\p0}}")
+    path_d = (f"m {x0 + r} {y0} l {x1 - r} {y0} b {x1} {y0} {x1} {y0} {x1} {y0 + r} l {x1} {y1 - r} "
+              f"b {x1} {y1} {x1} {y1} {x1 - r} {y1} l {x0 + r} {y1} b {x0} {y1} {x0} {y1} {x0} {y1 - r} "
+              f"l {x0} {y0 + r} b {x0} {y0} {x0} {y0} {x0 + r} {y0}")
+    ev.append(f"Dialogue: 1,{ass_time(0)},{end_all},PRAY,,0,0,0,,{{\\p1\\an7\\pos(0,0)\\1c&H000000&\\1a&H78&\\3c&HFFFFFF&\\3a&HC0&\\bord2\\shad0}}{path_d}{{\\p0}}")
+    if isinstance(title, (tuple, list)):
+        title = title[0] if title else ""
+    if title:
+        ev.append(f"Dialogue: 2,{ass_time(0)},{end_all},TITLE,,0,0,0,,{{\\an5\\pos({W // 2},{title_y})}}{ass_text(str(title))}")
+    if channel:
+        ev.append(f"Dialogue: 2,{ass_time(0)},{end_all},BRAND,,0,0,0,,{{\\an5\\pos({W // 2},{brand_y})}}{ass_text(channel)}")
+    words = []
+    for ln in lines:
+        words += kara_words(ln, use_en)
+    chunks, cur, chars = [], [], 0
+    for w in words:
+        cur.append(w)
+        chars += len(w[0]) + 1
+        if chars >= max_chars * 0.9 or (re.search(r"[.!?]$", w[0]) and chars > max_chars * 0.35) or (re.search(r"[,;:]$", w[0]) and chars > max_chars * 0.7):
+            chunks.append(cur)
+            cur, chars = [], 0
+    if cur:
+        chunks.append(cur)
+    cx, cy = x0 + bw // 2, y0 + bh // 2
+    for ci, ch in enumerate(chunks):
+        st = ch[0][1]
+        nxt = chunks[ci + 1][0][1] if ci + 1 < len(chunks) else ch[-1][2] + 0.5
+        en = max(st + 0.3, min(nxt, ch[-1][2] + 1.2) if ci + 1 < len(chunks) else nxt)
+        txt = " ".join(ass_text(t[0]) for t in ch)
+        ev.append(f"Dialogue: 2,{ass_time(st)},{ass_time(en)},PRAY,,0,0,0,,{{\\an5\\q0\\pos({cx},{cy})\\fad(120,120)}}{txt}")
+    Path(path).write_text(head + "\n".join(ev) + "\n", encoding="utf-8")
+
+
 def _key_markup(text, size, bold_first=False):
     """ASS text where *word* marks become bigger key words: gold, or white on a purple box."""
     out = []
@@ -1884,7 +1979,7 @@ def make_split_portrait(photo, out_png):
 def add_overlays(mp4, wav, duration, scene_no, work, font, fontsdir, starts=None):
     """Second pass on a finished scene: pulsing speaker picture (top right) and/or the SUBSCRIBE animation."""
     photo = OVERLAY["photo"]
-    split = OVERLAY.get("layout") == "split" and bool(photo)
+    split = OVERLAY.get("layout") in ("split", "prayer") and bool(photo)
     sub = OVERLAY["subscribe"] and (bool(starts) or (scene_no % 3 == 1 and duration >= 11))
     if not photo and not sub:
         return
@@ -1897,7 +1992,7 @@ def add_overlays(mp4, wav, duration, scene_no, work, font, fontsdir, starts=None
     if split:
         png = work / "portrait_split.png"
         if not png.exists():
-            make_split_portrait(photo, png)
+            (make_prayer_icon if OVERLAY.get("layout") == "prayer" else make_split_portrait)(photo, png)
         inputs += ["-loop", "1", "-framerate", str(FPS), "-i", str(png)]
         chain.append("[0:v][1:v]overlay=x=0:y=0:shortest=1[o]")
         last = "o"
@@ -2014,8 +2109,8 @@ def main():
     ap.add_argument("--caption-y", default="0.75", help="how far down the captions sit (0.75 = low, 0.5 = middle, 0.38 = upper third)")
     ap.add_argument("--caption-lang", default="both", choices=["both", "en"],
                     help="both = narration + second language lines, en = only the second language line, bigger, with key words highlighted")
-    ap.add_argument("--layout", default="split", choices=["split", "classic"],
-                    help="split = standard look: portrait on the left, word-by-word karaoke subtitles on the right; classic = old centred captions")
+    ap.add_argument("--layout", default="split", choices=["split", "classic", "prayer"],
+                    help="prayer = text box over calm footage (title on top, prayer text in a rounded panel); split = standard look: portrait on the left, word-by-word karaoke subtitles on the right; classic = old centred captions")
     ap.add_argument("--highlight", default="gold", help="key word look: gold or purple (a purple box behind the word)")
     ap.add_argument("--title-card", default="yes", help="yes = open with a 2 second title card (also saved as thumbnail.jpg), thumb = no title in the video, only thumbnail.jpg, no = nothing")
     ap.add_argument("--clips-folder", default="", help="link to a Google Drive folder shared as 'anyone with the link'")
@@ -2219,6 +2314,8 @@ def main():
     if OVERLAY["layout"] == "split" and not str(args.speaker_photo).strip():
         args.speaker_photo = "repo:assets/portraits"
     OVERLAY["photo"] = load_speaker_photo(args.speaker_photo, work)
+    if OVERLAY["layout"] == "prayer":
+        STYLE["dynamic"] = False
     if OVERLAY["layout"] == "split" and not OVERLAY["photo"]:
         OVERLAY["layout"] = "classic"
         log("  split layout needs a portrait; none found, using classic captions")
@@ -2287,7 +2384,10 @@ def main():
                         write_ass_dynamic(ass, cues, english, args.font, args.channel, title, sc["duration"])
                     else:
                         cues = caption_cues(sc["lines"])
-                        if OVERLAY["layout"] == "split":
+                        if OVERLAY["layout"] == "prayer":
+                            write_ass_prayer(ass, sc["lines"], args.channel, sc["duration"],
+                                             english and OVERLAY["caption_lang"] == "en", title)
+                        elif OVERLAY["layout"] == "split":
                             write_ass_karaoke(ass, sc["lines"], args.font, args.channel, sc["duration"],
                                               english and OVERLAY["caption_lang"] == "en")
                         else:
