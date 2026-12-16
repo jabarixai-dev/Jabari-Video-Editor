@@ -1221,7 +1221,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     end_all = ass_time(scene_end + 5)
     ev = []
     # soft overall dark tint, then the rounded panel
-    ev.append(f"Dialogue: 0,{ass_time(0)},{end_all},PRAY,,0,0,0,,{{\\p1\\an7\\pos(0,0)\\1c&H000000&\\1a&HD8&\\bord0\\shad0}}m 0 0 l {W} 0 {W} {H} 0 {H}{{\\p0}}")
+    ev.append(f"Dialogue: 0,{ass_time(0)},{end_all},PRAY,,0,0,0,,{{\\p1\\an7\\pos(0,0)\\1c&H000000&\\1a&HF4&\\bord0\\shad0}}m 0 0 l {W} 0 {W} {H} 0 {H}{{\\p0}}")
     path_d = (f"m {x0 + r} {y0} l {x1 - r} {y0} b {x1} {y0} {x1} {y0} {x1} {y0 + r} l {x1} {y1 - r} "
               f"b {x1} {y1} {x1} {y1} {x1 - r} {y1} l {x0 + r} {y1} b {x0} {y1} {x0} {y1} {x0} {y1 - r} "
               f"l {x0} {y0 + r} b {x0} {y0} {x0} {y0} {x0 + r} {y0}")
