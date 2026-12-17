@@ -389,6 +389,13 @@
           <label for="fxCapLang">Caption language
             <select id="fxCapLang"><option value="both">Both lines (narration + translation)</option><option value="en">Only the translation line (English), bigger</option></select>
           </label>
+          <label for="fxLayout">Video look
+            <select id="fxLayout">
+              <option value="">Standard: portrait on the left, word-by-word subtitles on the right (default)</option>
+              <option value="prayer">Text panel: title on top, text in a rounded box, round icon below</option>
+              <option value="classic">Classic: centred captions</option>
+            </select>
+          </label>
           <label for="fxCard">Opening title card
             <select id="fxCard">
               <option value="yes">Yes: 2 seconds, also saved as a thumbnail picture</option>
@@ -2385,6 +2392,7 @@
     if (g('fxHi')) o.highlight = g('fxHi');
     if (g('fxCapY')) o.caption_y = g('fxCapY');
     if (g('fxCapLang') === 'en') o.caption_lang = 'en';
+    if (g('fxLayout')) o.layout = g('fxLayout');
     return o;
   }
   function fillVoices(keep) {
