@@ -2603,6 +2603,11 @@
   function loadRuns() {
     if (!token) return;
     stopTimer();
+    var mine = (loadRuns.seq = (loadRuns.seq || 0) + 1);
+    if (!$('fxRuns').children.length) { $('fxRuns').textContent = ''; $('fxRuns').appendChild(el('li', 'hint', 'Loading your videos...')); }
+    var slow = setTimeout(function () {
+      if (mine === loadRuns.seq && /^Loading/.test($('fxRuns').textContent)) { $('fxRuns').textContent = ''; $('fxRuns').appendChild(el('li', 'hint', 'Still loading. Your connection is slow. Press Refresh to try again.')); }
+    }, 25000);
     Promise.all([
       gh('/actions/workflows/long-video.yml/runs?per_page=8'),
       gh('/releases?per_page=30').catch(function () { return []; }),
@@ -2627,6 +2632,7 @@
         var m = /video (\d+)$/.exec(u.name || u.display_title || '');
         if (m && !ups[m[1]]) ups[m[1]] = u;
       });
+      clearTimeout(slow);
       var list = $('fxRuns');
       list.textContent = '';
       if (!runs.length) { list.appendChild(el('li', 'hint', 'No videos yet. Start one above.')); return; }
@@ -2928,8 +2934,9 @@
       if (busy) $('tabVideos').setAttribute('data-busy', '1'); else $('tabVideos').removeAttribute('data-busy');
       if (busy && !$('factoryView').hidden) timer = setTimeout(loadRuns, upBusy ? 20000 : 60000);
     }).catch(function (e) {
+      clearTimeout(slow);
       $('fxRuns').textContent = '';
-      $('fxRuns').appendChild(el('li', 'hint', 'Could not load videos: ' + e.message));
+      $('fxRuns').appendChild(el('li', 'hint', 'Could not load videos: ' + e.message + (e.status === 401 ? ' (your GitHub token expired: open Create and connect again)' : '')));
     });
   }
 
