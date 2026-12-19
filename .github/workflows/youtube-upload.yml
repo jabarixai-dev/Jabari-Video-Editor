@@ -27,6 +27,11 @@ on:
         required: false
         default: ""
         type: string
+      thumb_b64:
+        description: "Optional: small thumbnail picture as base64 JPEG (used when the app cannot save a file in the repo)"
+        required: false
+        default: ""
+        type: string
       slot:
         description: "Which channel: 1, 2 or 3 (secrets YT_UPLOAD_REFRESH_TOKEN, _2, _3)"
         required: false
@@ -55,6 +60,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_NO: ${{ inputs.release_tag }}
+          THUMB_B64: ${{ inputs.thumb_b64 }}
         run: |
           TAG=$(gh release list --limit 200 --json tagName --jq ".[].tagName" | grep -E "^video-.*-${RUN_NO}$" | head -1)
           [ -n "$TAG" ] || { echo "No finished video found for number $RUN_NO"; exit 1; }
@@ -85,6 +91,7 @@ jobs:
           esac
           [ -n "$YT_UPLOAD_REFRESH_TOKEN" ] || { echo "Channel $SLOT is not set up yet: add the repository secret $NEED (see the README)." | tee -a "$RUNNER_TEMP/yt.log"; exit 1; }
           set -o pipefail
+          if [ -n "$THUMB_B64" ]; then mkdir -p thumbs; printf '%s' "$THUMB_B64" | base64 -d > "thumbs/${RUN_NO}.jpg" || rm -f "thumbs/${RUN_NO}.jpg"; fi
           THUMB_ARG=""; [ -f "thumbs/${RUN_NO}.jpg" ] && THUMB_ARG="--thumbnail thumbs/${RUN_NO}.jpg"
           python factory/youtube_upload.py "$RUNNER_TEMP/video.mp4" --title "$TITLE" --description "$DESCRIPTION" \
             --privacy "$PRIVACY" --language "$LANGUAGE" --publish-at "$PUBLISH_AT" $THUMB_ARG 2>&1 | tee -a "$RUNNER_TEMP/yt.log"

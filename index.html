@@ -2600,16 +2600,18 @@
   })();
 
   // Thumbnail helpers: resize to 1280x720 JPEG, save it in the repo as thumbs/<run>.jpg for the upload job
-  function prepThumb(file) {
+  function prepThumb(file, small) {
     return new Promise(function (res, rej) {
       var url = URL.createObjectURL(file), img = new Image();
       img.onload = function () {
-        var W = 1280, H = 720, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+        var W = small ? 800 : 1280, H = small ? 450 : 720, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
         var cx = cv.getContext('2d'), sc = Math.max(W / img.width, H / img.height), w = img.width * sc, h = img.height * sc;
         cx.fillStyle = '#000'; cx.fillRect(0, 0, W, H); cx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
         URL.revokeObjectURL(url);
         var q = 0.88, d = cv.toDataURL('image/jpeg', q);
-        while (d.length > 2600000 && q > 0.4) { q -= 0.1; d = cv.toDataURL('image/jpeg', q); }
+        var cap = small ? 58000 : 2600000;
+        while (d.length > cap + 23 && q > 0.2) { q -= 0.08; d = cv.toDataURL('image/jpeg', q); }
+        if (d.length > cap + 23) { rej(new Error('That picture is too detailed to send. Pick a simpler one.')); return; }
         res(d.split(',')[1]);
       };
       img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('That picture could not be opened.')); };
@@ -2794,11 +2796,19 @@
                 pubAt = when.toISOString().replace(/\.\d+Z$/, 'Z');
               }
               lsSet('jve-yt-slot', chSel.value); go.disabled = true; ytMsg.textContent = thIn.files && thIn.files[0] ? 'Preparing the thumbnail...' : 'Starting...';
-              var prep = (thIn.files && thIn.files[0]) ? prepThumb(thIn.files[0]).then(function (b64) { ytMsg.textContent = 'Saving the thumbnail...'; return putThumb(String(run.run_number), b64); }) : Promise.resolve();
+              var inlineThumb = '';
+              var prep = (thIn.files && thIn.files[0]) ? prepThumb(thIn.files[0]).then(function (b64) {
+                ytMsg.textContent = 'Saving the thumbnail...';
+                return putThumb(String(run.run_number), b64).catch(function () {
+                  // the token may not be allowed to save files: send a smaller copy with the upload request instead
+                  return prepThumb(thIn.files[0], true).then(function (small) { inlineThumb = small; });
+                });
+              }) : Promise.resolve();
               prep.then(function () {
                 ytMsg.textContent = 'Starting...';
-                return gh('/actions/workflows/youtube-upload.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: {
-                release_tag: String(run.run_number), title: tIn.value.trim(), description: dIn.value, privacy: pv.value === 'schedule' ? 'private' : pv.value, publish_at: pubAt, slot: chSel.value } } });
+                var inp = { release_tag: String(run.run_number), title: tIn.value.trim(), description: dIn.value, privacy: pv.value === 'schedule' ? 'private' : pv.value, publish_at: pubAt, slot: chSel.value };
+                if (inlineThumb) inp.thumb_b64 = inlineThumb;
+                return gh('/actions/workflows/youtube-upload.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: inp } });
               })
                 .then(function () {
                   ytMsg.textContent = 'Started. Watch the status line above: it shows Uploading, then the YouTube link (or the reason if it fails).';
