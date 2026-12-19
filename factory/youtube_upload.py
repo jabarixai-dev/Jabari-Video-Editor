@@ -33,6 +33,26 @@ def clean(t, n):
     return t.replace("<", "(").replace(">", ")").strip()[:n]
 
 
+def set_thumbnail(vid, path, at):
+    """Never fails the upload: the video is already on YouTube. Prints THUMBNAIL: set / THUMBNAIL FAILED: why."""
+    try:
+        data = Path(path).read_bytes()
+        if len(data) > 2 * 1048576:
+            print("THUMBNAIL FAILED: the picture is bigger than 2 MB.")
+            return
+        ctype = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg"
+        r = requests.post(f"https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId={vid}",
+                          headers={"Authorization": f"Bearer {at}", "Content-Type": ctype}, data=data, timeout=120)
+        if r.status_code == 200:
+            print("THUMBNAIL: set")
+        elif r.status_code == 403:
+            print("THUMBNAIL FAILED: YouTube only allows custom thumbnails on a verified channel (verify your phone number in YouTube Studio). The video itself is uploaded.")
+        else:
+            print(f"THUMBNAIL FAILED: YouTube said {r.status_code}: {r.text[:200]}")
+    except Exception as e:  # noqa: BLE001
+        print(f"THUMBNAIL FAILED: {e}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("video")
@@ -41,6 +61,7 @@ def main():
     ap.add_argument("--privacy", default="private", choices=["private", "unlisted", "public"])
     ap.add_argument("--category", default="22")
     ap.add_argument("--language", default="")
+    ap.add_argument("--thumbnail", default="", help="path to a JPG/PNG (max 2 MB) to set as the custom thumbnail")
     ap.add_argument("--publish-at", default="", help="ISO time, only with privacy=private")
     a = ap.parse_args()
     path = Path(a.video)
@@ -79,6 +100,8 @@ def main():
             if rr.status_code in (200, 201):
                 vid = rr.json()["id"]
                 print(f"YOUTUBE: https://youtu.be/{vid}")
+                if a.thumbnail:
+                    set_thumbnail(vid, a.thumbnail, at)
                 return
             if rr.status_code == 308:
                 rng = rr.headers.get("Range", "")
