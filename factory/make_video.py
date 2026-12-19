@@ -432,6 +432,50 @@ def unpack_text(t):
     return t
 
 
+
+def _ts(sec):
+    sec = int(round(sec)); h, m, sc = sec // 3600, (sec % 3600) // 60, sec % 60
+    return f"{h}:{m:02d}:{sc:02d}" if h else f"{m}:{sc:02d}"
+
+
+def build_description(outline, chapter_titles, starts, channel):
+    """Full YouTube description in the user's standard style (Spanish): emoji headline, intro, what you will learn,
+    call to comment/like/subscribe, timestamped chapters (real times), closing paragraph, hashtags, tags line."""
+    title = str(outline.get("title_es", "")).strip() or "Motívate y Avanza"
+    intro = " ".join(str(outline.get("description_es", "")).split())
+    chan = (channel or "Motívate y Avanza").strip()
+    emo = ["🎯", "💡", "🔥", "🌅", "🙌", "🕊️", "💪", "✨"]
+    words = [w for w in re.findall(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{5,}", title)]
+    tags = ["motivación", "superación personal", "motivación en español", "crecimiento personal", "reflexión", "mentalidad",
+            "vida", "Motívate y Avanza"]
+    seen, tg = set(), []
+    for t in tags:
+        if t.lower() not in seen:
+            seen.add(t.lower()); tg.append(t)
+    hashtags = ["#MotívateyAvanza", "#Motivación", "#SuperaciónPersonal", "#MotivaciónDiaria", "#Reflexión"]
+    L = [f"🔥 {title.upper()} 🔥", ""]
+    L.append(intro or f"Un mensaje para ti, de parte de {chan}.")
+    L.append("Quédate hasta el final, porque hay algo aquí que puede cambiar tu forma de ver este momento de tu vida.")
+    L.append("")
+    if chapter_titles:
+        L.append("📌 En este video descubrirás:")
+        for t in chapter_titles[:8]:
+            L.append(f"✅ {t}")
+        L.append("")
+    L += [f"💬 Cuéntame en los comentarios: ¿qué parte de este mensaje necesitabas escuchar hoy?",
+          "👍 Dale like si te ayudó y compártelo con alguien que lo necesite.",
+          f"🔔 Suscríbete a {chan} y activa la campanita para no perderte el próximo video.", ""]
+    if len(chapter_titles) >= 3 and len(starts) == len(chapter_titles) and all(b - a >= 10 for a, b in zip(starts, starts[1:])):
+        L.append("⏱️ CAPÍTULOS")
+        for i, (t, st) in enumerate(zip(chapter_titles, starts)):
+            L.append(f"{_ts(0 if i == 0 else st)} {emo[i % len(emo)]} {t}")
+        L.append("")
+    L += ["No estás solo ni sola en este camino. Cada día que decides seguir adelante es una victoria, aunque nadie la vea.",
+          "Gracias por dedicarme estos minutos. Nos vemos en el próximo video. ¡Sigue avanzando!", "",
+          " ".join(hashtags), "", "Etiquetas: " + ", ".join(tg[:14])]
+    return "\n".join(L)
+
+
 def draft_to_text(outline, chapters):
     L = ["# Edit anything. Each chapter has paragraphs. The ~ line gives 2-4 ENGLISH words for the footage of that paragraph.",
          "# Each sentence is one line:  spoken sentence | translated caption  (the part after | is the second subtitle line).",
@@ -2286,6 +2330,7 @@ def main():
     threading.Thread(target=producer, daemon=True).start()
 
     scene_files, all_cues = [], []
+    chapter_starts = []
     elapsed = 0.0
     problem = None
     card_mode = str(args.title_card).lower()
@@ -2343,6 +2388,7 @@ def main():
             if kind == "error":
                 problem = payload
                 continue
+            chapter_starts.append(elapsed)
             # pick footage in order (keeps clip choices unique), then render two scenes at a time
             jobs = []
             for sc in payload:
@@ -2467,9 +2513,18 @@ def main():
     write_srt(out / f"subtitles_{LANG['main']}.srt", all_cues, "es")
     if LANG["sub"]:
         write_srt(out / f"subtitles_{LANG['sub']}.srt", all_cues, "en")
+    desc_text = outline.get("description_es", "")
+    try:
+        if LANG["main"] == "es":
+            titles_ch = [c["title_es"] for c in outline.get("chapters", [])]
+            if len(titles_ch) > len(chapter_starts):
+                titles_ch = titles_ch[:len(chapter_starts)]
+            desc_text = build_description(outline, titles_ch, chapter_starts[:len(titles_ch)], args.channel)
+    except Exception as e:
+        log(f"  full description skipped: {e}")
     (out / "youtube.txt").write_text(
         f"TITLE: {outline.get('title_es', '')}\nTITLE ({LANG['sub'] or '-'}): {outline.get('title_en', '')}\n\n"
-        f"DESCRIPTION:\n{outline.get('description_es', '')}\n", encoding="utf-8")
+        f"DESCRIPTION:\n{desc_text}\n", encoding="utf-8")
     size_mb = final.stat().st_size / 1e6
     log(f"Done: {final} - {elapsed / 60:.1f} min, {size_mb:.0f} MB")
     summary = {"title_es": outline.get("title_es"), "title_en": outline.get("title_en"),
