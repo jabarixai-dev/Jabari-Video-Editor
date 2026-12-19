@@ -100,8 +100,8 @@ jobs:
           gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/body.md"
           LABEL="$PRIVACY"; [ -n "$PUBLISH_AT" ] && LABEL="scheduled $PUBLISH_AT"
           printf '\n%s (%s)\n' "$LINK" "$LABEL" >> "$RUNNER_TEMP/body.md"
-          TF=$(grep '^THUMBNAIL FAILED: ' "$RUNNER_TEMP/yt.log" | tail -1 | sed 's/^THUMBNAIL FAILED: //')
-          [ -n "$TF" ] && printf 'NOTE: Thumbnail not set. %s\n' "$TF" >> "$RUNNER_TEMP/body.md"
+          TF=$(grep "^THUMBNAIL FAILED: " "$RUNNER_TEMP/yt.log" | tail -1 | sed "s/^THUMBNAIL FAILED: //" || true)
+          if [ -n "$TF" ]; then printf 'NOTE: Thumbnail not set. %s\n' "$TF" >> "$RUNNER_TEMP/body.md"; fi
           gh release edit "$TAG" --notes-file "$RUNNER_TEMP/body.md"
           echo "## Posted to YouTube" >> "$GITHUB_STEP_SUMMARY"; echo "$LINK" >> "$GITHUB_STEP_SUMMARY"
       - name: Record why it failed

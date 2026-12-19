@@ -38,19 +38,19 @@ def set_thumbnail(vid, path, at):
     try:
         data = Path(path).read_bytes()
         if len(data) > 2 * 1048576:
-            print("THUMBNAIL FAILED: the picture is bigger than 2 MB.")
+            print("THUMBNAIL FAILED: the picture is bigger than 2 MB.", flush=True)
             return
         ctype = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg"
         r = requests.post(f"https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId={vid}",
                           headers={"Authorization": f"Bearer {at}", "Content-Type": ctype}, data=data, timeout=120)
         if r.status_code == 200:
-            print("THUMBNAIL: set")
+            print("THUMBNAIL: set", flush=True)
         elif r.status_code == 403:
-            print("THUMBNAIL FAILED: YouTube only allows custom thumbnails on a verified channel (verify your phone number in YouTube Studio). The video itself is uploaded.")
+            print("THUMBNAIL FAILED: YouTube only allows custom thumbnails on a verified channel (verify your phone number in YouTube Studio). The video itself is uploaded.", flush=True)
         else:
-            print(f"THUMBNAIL FAILED: YouTube said {r.status_code}: {r.text[:200]}")
+            print(f"THUMBNAIL FAILED: YouTube said {r.status_code}: {r.text[:200]}", flush=True)
     except Exception as e:  # noqa: BLE001
-        print(f"THUMBNAIL FAILED: {e}")
+        print(f"THUMBNAIL FAILED: {e}", flush=True)
 
 
 def main():
@@ -99,7 +99,8 @@ def main():
                 sys.exit("The upload kept failing (network).")
             if rr.status_code in (200, 201):
                 vid = rr.json()["id"]
-                print(f"YOUTUBE: https://youtu.be/{vid}")
+                print(f"YOUTUBE: https://youtu.be/{vid}", flush=True)
+                print(f"thumbnail argument: {a.thumbnail or '(none)'}", flush=True)
                 if a.thumbnail:
                     set_thumbnail(vid, a.thumbnail, at)
                 return
