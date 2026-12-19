@@ -2248,8 +2248,16 @@
     var headers = { 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
     if (token) headers['Authorization'] = 'Bearer ' + token;
     if (opts.body) headers['Content-Type'] = 'application/json';
-    return fetch(API + path, { method: opts.method || 'GET', headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: 'no-store' })
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var tmo = ctl ? setTimeout(function () { ctl.abort(); }, opts.timeout || 20000) : null;
+    return fetch(API + path, { method: opts.method || 'GET', headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+      .catch(function (e) {
+        if (tmo) clearTimeout(tmo);
+        var err = new Error(e && e.name === 'AbortError' ? 'GitHub did not answer in 20 seconds (slow or blocked connection)' : ('No connection to GitHub (' + ((e && e.message) || 'network error') + ')'));
+        err.status = 0; throw err;
+      })
       .then(function (r) {
+        if (tmo) clearTimeout(tmo);
         if (r.status === 204) return {};
         return r.json().catch(function () { return {}; }).then(function (j) {
           if (!r.ok) { var e = new Error(j.message || ('HTTP ' + r.status)); e.status = r.status; throw e; }
