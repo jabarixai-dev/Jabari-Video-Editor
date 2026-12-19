@@ -2729,9 +2729,13 @@
             tIn.setAttribute('aria-label', 'YouTube title');
             var dIn = el('textarea'); dIn.rows = 6; dIn.maxLength = 4900; dIn.value = dm ? dm[1].trim() : ''; dIn.setAttribute('aria-label', 'YouTube description');
             var pv = el('select'); pv.setAttribute('aria-label', 'Who can see it');
-            [['private', 'Private (only you, safest to check first)'], ['unlisted', 'Unlisted (anyone with the link)'], ['public', 'Public']].forEach(function (o) {
+            [['private', 'Private (only you, safest to check first)'], ['unlisted', 'Unlisted (anyone with the link)'], ['public', 'Public'], ['schedule', 'Schedule (private now, goes public at the time you pick)']].forEach(function (o) {
               var op = el('option', '', o[1]); op.value = o[0]; pv.appendChild(op);
             });
+            var whenBox = el('div'); whenBox.hidden = true; whenBox.style.marginTop = '8px';
+            var whenIn = el('input'); whenIn.type = 'datetime-local'; whenIn.setAttribute('aria-label', 'Date and time to go public (your phone time)');
+            whenBox.appendChild(el('div', 's', 'Goes public on (your phone time)')); whenBox.appendChild(whenIn);
+            pv.addEventListener('change', function () { whenBox.hidden = pv.value !== 'schedule'; });
             var names = (function () { try { return JSON.parse(lsGet('jve-yt-names') || '') || {}; } catch (e) { return {}; } })();
             var chSel = el('select'); chSel.setAttribute('aria-label', 'Which channel');
             [1, 2, 3].forEach(function (n) { var op = el('option', '', names[n] || (n === 1 ? 'Main channel' : 'Channel ' + n)); op.value = String(n); chSel.appendChild(op); });
@@ -2749,14 +2753,21 @@
             ytBox.appendChild(el('div', 's', 'Title')); ytBox.appendChild(tIn);
             ytBox.appendChild(el('div', 's', 'Description')); ytBox.appendChild(dIn);
             ytBox.appendChild(el('div', 's', 'Channel')); ytBox.appendChild(chSel); ytBox.appendChild(rn);
-            ytBox.appendChild(el('div', 's', 'Who can see it')); ytBox.appendChild(pv);
+            ytBox.appendChild(el('div', 's', 'Who can see it')); ytBox.appendChild(pv); ytBox.appendChild(whenBox);
             ytBox.appendChild(go); ytBox.appendChild(ytMsg);
             ytBtn.addEventListener('click', function () { ytBox.hidden = !ytBox.hidden; });
             go.addEventListener('click', function () {
               if (!tIn.value.trim()) { ytMsg.textContent = 'Write a title first.'; return; }
+              var pubAt = '';
+              if (pv.value === 'schedule') {
+                var when = whenIn.value ? new Date(whenIn.value) : null;
+                if (!when || isNaN(when.getTime())) { ytMsg.textContent = 'Pick the date and time first.'; return; }
+                if (when.getTime() < Date.now() + 20 * 60000) { ytMsg.textContent = 'Pick a time at least 20 minutes from now.'; return; }
+                pubAt = when.toISOString().replace(/\.\d+Z$/, 'Z');
+              }
               lsSet('jve-yt-slot', chSel.value); go.disabled = true; ytMsg.textContent = 'Starting...';
               gh('/actions/workflows/youtube-upload.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: {
-                release_tag: String(run.run_number), title: tIn.value.trim(), description: dIn.value, privacy: pv.value, slot: chSel.value } } })
+                release_tag: String(run.run_number), title: tIn.value.trim(), description: dIn.value, privacy: pv.value === 'schedule' ? 'private' : pv.value, publish_at: pubAt, slot: chSel.value } } })
                 .then(function () {
                   ytMsg.textContent = 'Started. Watch the status line above: it shows Uploading, then the YouTube link (or the reason if it fails).';
                   ytBox.hidden = true;
