@@ -124,3 +124,10 @@ A bottom bar switches between **Editor**, **Create** (make quiz, tutorial or lon
 ## Shorts from your videos
 
 Under each finished video, **Make a Short (vertical clip)**: type where it starts (minutes:seconds) and the length (5 to 180 s). The cloud (`make-short.yml`) cuts a 9:16 clip (whole picture on a blurred background, or fill-the-screen crop), saves it to Drive (Save to phone) and, if you tick the box, posts it to the channel you choose. The description of a posted Short links to the full video when that video is on YouTube. The API cannot set YouTube's "Related video" link, so add it once in YouTube Studio: Content, the Short, Details, Related video (https://support.google.com/youtube/answer/14075157).
+
+## Robots mode (English page, vertical)
+In the app: **Create** tab, **What to make** = **Robots**. Two egg-shaped robots, Red and Blue, act out a story on a night rooftop while one narrator voice (free Edge voice, default Jenny) reads everything. Captions are English with a colored label such as "Blue replied:". The story box is pre-filled with a 1-minute sample, edit it freely. One line = one narrated line; start it with `[beat]` to direct the robots (`idle talk excuses think sad far lift climb light cheer`), `Red said:` / `Blue replied:` for labels, `MESSAGE:` for the big closing line.
+
+It runs through the same **Make long video** workflow as everything else (it only takes a different branch inside it), so the finished video, Drive link and "My videos" list work as before. The Spanish series is untouched.
+
+Files: `factory/make_robots.py` (drawing, timing, voice, encoding), `scripts/robots-the-day-he-stopped-making-excuses.txt` (sample story). Local test without internet: `python factory/make_robots.py --script-file scripts/robots-the-day-he-stopped-making-excuses.txt --offline-test`.

@@ -237,8 +237,18 @@
             <option value="long">Long video (motivational, stock or own clips)</option>
             <option value="quiz">Quiz: word, countdown, answer (drawn by code)</option>
             <option value="tutorial">Tutorial: step by step (drawn screens or your screenshots)</option>
+            <option value="robots">Robots: two egg robots act out a story (English page, vertical)</option>
           </select>
         </label>
+        <div id="fxRobotsBox" hidden>
+          <label for="fxRobotScript">Story (one narrated line per row)
+            <textarea id="fxRobotScript" rows="13" spellcheck="true" style="width:100%;font:inherit;padding:10px;border-radius:10px;box-sizing:border-box"></textarea>
+          </label>
+          <p class="hint">Red and Blue act it out while one narrator reads everything. The topic above is the title. Start a row with <b>Red said:</b> or <b>Blue replied:</b> (any word before the colon) to show that label on screen. An optional tag at the start of a row directs the robots: <b>[excuses] [talk] [think] [sad] [far] [lift] [climb] [light] [cheer] [idle]</b>. Start a row with <b>MESSAGE:</b> for the big closing line. Always vertical, about one minute for 12 short rows. Made in the cloud with a free voice, so nothing is uploaded from this phone.</p>
+          <label for="fxRobotMusic">Soft night sound under the voice
+            <select id="fxRobotMusic"><option value="yes">Yes, very quiet</option><option value="no">No, voice only</option></select>
+          </label>
+        </div>
         <div class="two">
           <label for="fxFormat">Format
             <select id="fxFormat">
@@ -2314,10 +2324,16 @@
       msg('Paste your Google Drive folder link first.', 'warn'); $('fxFolder').focus(); return;
     }
     lsSet('jve-fx-bg', $('fxBg').value); lsSet('jve-fx-style', $('fxStyle').value); lsSet('jve-fx-format', $('fxFormat').value);
-    lsSet('jve-fx-lang', $('fxLang').value); lsSet('jve-fx-voice', $('fxVoice').value);
+    if (mode !== 'robots') { lsSet('jve-fx-lang', $('fxLang').value); lsSet('jve-fx-voice', $('fxVoice').value); } else lsSet('jve-fx-rvoice', $('fxVoice').value);
     lsSet('jve-fx-subs', $('fxSubs').value); lsSet('jve-fx-size', $('fxSize').value); lsSet('jve-fx-folder', $('fxFolder').value.trim());
     var lesson = '', isDraft = false;
-    if (mode !== 'long') {
+    if (mode === 'robots') {
+      var rs = $('fxRobotScript').value.trim();
+      if (!rs) { msg('Write the story first.', 'warn'); $('fxRobotScript').focus(); return; }
+      if (rs.length > 6000) { msg('The story is too long. Keep it under 6000 characters.', 'warn'); return; }
+      lsSet('jve-fx-mode', 'robots'); lsSet('jve-fx-robots', rs); lsSet('jve-fx-rmusic', $('fxRobotMusic').value);
+      lesson = JSON.stringify({ mode: 'robots', script: rs, music: $('fxRobotMusic').value });
+    } else if (mode !== 'long') {
       var shots = $('fxShots').value.trim();
       if (mode === 'tutorial' && shots && !/drive\.google\.com\/.*folders\//.test(shots)) { msg('Paste a Google Drive folder link, or clear the box.', 'warn'); $('fxShots').focus(); return; }
       if (mode === 'quiz' && $('fxKind').value === 'vocab' && $('fxTo').value === $('fxLang').value) { msg('Pick two different languages.', 'warn'); return; }
@@ -2339,10 +2355,10 @@
     msg('Starting...');
     gh('/actions/workflows/long-video.yml/dispatches', { method: 'POST', body: {
       ref: 'main',
-      inputs: { topic: topic, lesson: lesson, minutes: String(mins), voice: $('fxVoice').value,
-                language: $('fxLang').value, subtitles: mode === 'quiz' ? 'none' : $('fxSubs').value, text_size: $('fxSize').value,
+      inputs: { topic: topic, lesson: lesson, minutes: String(mode === 'robots' ? 1 : mins), voice: $('fxVoice').value,
+                language: $('fxLang').value, subtitles: mode === 'quiz' || mode === 'robots' ? 'none' : $('fxSubs').value, text_size: $('fxSize').value,
                 channel_name: $('fxChannel').value.trim(),
-                backgrounds: $('fxBg').value, style: $('fxStyle').value, format: $('fxFormat').value, clips_folder: $('fxBg').value === 'stock' ? '' : $('fxFolder').value.trim() }
+                backgrounds: $('fxBg').value, style: $('fxStyle').value, format: mode === 'robots' ? 'vertical' : $('fxFormat').value, clips_folder: $('fxBg').value === 'stock' ? '' : $('fxFolder').value.trim() }
     }}).then(function () {
       lsSet('jve-fx-channel', $('fxChannel').value.trim());
       showView('videos');
@@ -2354,6 +2370,22 @@
     }).then(function () { $('fxStart').disabled = false; });
   });
   $('fxChannel').value = lsGet('jve-fx-channel') || '';
+  var ROBOT_SAMPLE = [
+    '[excuses] Every night, Red climbed to the rooftop with the same complaints.',
+    '[excuses] Red said: I have no money. I have no support. That is why I am stuck.',
+    '[talk] Blue replied: Maybe. But what did you do today?',
+    '[think] Red shrugged: Tomorrow. I will start tomorrow.',
+    '[far] Then, across the street, a tiny gold robot appeared. No tools. No help. Just a ladder and a lantern.',
+    '[far] Night after night, it climbed, one rung at a time, until its light filled the city.',
+    '[sad] Red whispered: It had less than me, and it did more.',
+    '[talk] Blue replied: Your obstacle was never your circumstances. It was tomorrow.',
+    '[lift] So Red started small. One brick. He fell. He tried again.',
+    '[climb] Small steps became habits, and habits became a ladder.',
+    '[light] At last, Red lit his own light.',
+    '[light] MESSAGE: Your circumstances may explain where you are, but your daily decisions determine where you go.'
+  ].join('\n');
+  $('fxRobotScript').value = lsGet('jve-fx-robots') || ROBOT_SAMPLE;
+  $('fxRobotMusic').value = lsGet('jve-fx-rmusic') || 'yes';
   [['fxCard', 'yes'], ['fxRate', '+10%'], ['fxSubBtn', 'yes'], ['fxHi', 'purple'], ['fxCapY', '0.62'], ['fxCapLang', 'both']].forEach(function (p) {
     var e = $(p[0]); e.value = lsGet('jve-' + p[0]) || p[1]; if (!e.value) e.value = p[1];
     e.addEventListener('change', function () { lsSet('jve-' + p[0], e.value); });
@@ -2417,6 +2449,7 @@
     if ($('fxSubs').value === $('fxLang').value) $('fxSubs').value = $('fxLang').value === 'en' ? 'none' : 'en';
   });
   $('fxFolder').value = lsGet('jve-fx-folder') || '';
+  var prevMode = null;
   function lessonMode() { return $('fxMode').value; }
   function applyMode() {
     var m = lessonMode();
@@ -2424,10 +2457,20 @@
     $('fxQuizBox').hidden = m !== 'quiz';
     $('fxTutBox').hidden = m !== 'tutorial';
     $('fxSize').parentNode.hidden = m !== 'long';
-    $('fxSubs').parentNode.hidden = m === 'quiz';
+    $('fxSubs').parentNode.hidden = m === 'quiz' || m === 'robots';
+    $('fxRobotsBox').hidden = m !== 'robots';
+    $('fxLang').parentNode.hidden = m === 'robots';
+    $('fxFormat').parentNode.hidden = m === 'robots';
+    $('fxMinutes').parentNode.hidden = m === 'robots';
+    $('fxDraftLbl').hidden = m === 'robots';
+    if ((m === 'robots') !== (prevMode === 'robots')) {
+      if (m === 'robots') { $('fxLang').value = 'en'; fillVoices(lsGet('jve-fx-rvoice') || 'jenny'); }
+      else { $('fxLang').value = lsGet('jve-fx-lang') || 'es'; fillVoices(lsGet('jve-fx-voice')); }
+    }
+    prevMode = m;
     $('fxToLbl').hidden = $('fxKind').value === 'trivia';
-    $('fxStart').textContent = m === 'quiz' ? 'Start quiz video' : m === 'tutorial' ? 'Start tutorial video' : 'Start video';
-    $('fxTopic').placeholder = m === 'quiz' ? 'Animals, Food, Travel words...' : m === 'tutorial' ? 'How to install WhatsApp, How to open a bank account...' : 'Superar la ansiedad y confiar en Dios';
+    $('fxStart').textContent = m === 'quiz' ? 'Start quiz video' : m === 'tutorial' ? 'Start tutorial video' : m === 'robots' ? 'Start robot story' : 'Start video';
+    $('fxTopic').placeholder = m === 'quiz' ? 'Animals, Food, Travel words...' : m === 'tutorial' ? 'How to install WhatsApp, How to open a bank account...' : m === 'robots' ? 'The Day He Stopped Making Excuses' : 'Superar la ansiedad y confiar en Dios';
   }
   $('fxMode').value = lsGet('jve-fx-mode') || 'long';
   $('fxMode').addEventListener('change', applyMode);

@@ -1,0 +1,16 @@
+# Robot story: Red = the one who changes, Blue = the friend. One narrator reads everything.
+# Start a line with Red or Blue plus a word and a colon (for example "Blue replied:") to show that label on screen.
+# Optional [beat] at the start of a line directs the robots:
+#   idle, talk, excuses, think, sad, far, lift, climb, light, cheer
+[excuses] Every night, Red climbed to the rooftop with the same complaints.
+[excuses] Red said: I have no money. I have no support. That is why I am stuck.
+[talk] Blue replied: Maybe. But what did you do today?
+[think] Red shrugged: Tomorrow. I will start tomorrow.
+[far] Then, across the street, a tiny gold robot appeared. No tools. No help. Just a ladder and a lantern.
+[far] Night after night, it climbed, one rung at a time, until its light filled the city.
+[sad] Red whispered: It had less than me, and it did more.
+[talk] Blue replied: Your obstacle was never your circumstances. It was tomorrow.
+[lift] So Red started small. One brick. He fell. He tried again.
+[climb] Small steps became habits, and habits became a ladder.
+[light] At last, Red lit his own light.
+[light] MESSAGE: Your circumstances may explain where you are, but your daily decisions determine where you go.
