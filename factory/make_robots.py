@@ -89,6 +89,48 @@ def parse_script(text):
     return lines
 
 
+# ------------------------------------------------------------------ story writer (free AI, draft only)
+
+SAMPLE_STORY = Path(__file__).resolve().parent.parent / "scripts" / "robots-the-day-he-stopped-making-excuses.txt"
+
+
+def story_prompt(topic):
+    return f"""Write a one-minute animated story for a vertical video in English. Two egg-shaped robots act it out on a night rooftop: RED (the young robot who changes) and BLUE (his wise friend). One narrator reads every line aloud.
+Topic or message from the creator: {topic}
+
+Return ONLY JSON: {{"lines": [{{"beat": "...", "label": "...", "text": "..."}}]}} with exactly 12 lines and about 140 to 150 words in total.
+- "beat" is one of: excuses, talk, think, sad, far, lift, climb, light, cheer, idle.
+- "label" is empty for plain narration, or a short label such as "Red said", "Blue replied", "Red whispered", "Red shrugged" when a robot speaks (the quote goes in "text", without quotation marks, and the label has no colon).
+- Story shape: lines 1-2 beat "excuses" (Red complains about his circumstances); 3-4 Blue challenges him and Red postpones ("talk", "think"); 5-6 beat "far" (a tiny gold robot with even less climbs a ladder and lights a lantern); 7-8 Red realises the truth and Blue states it ("sad", "talk"); 9 beat "lift" (Red starts small, fails, tries again); 10 beat "climb" (small steps become habits); 11 beat "light" (Red lights his own light); 12 beat "light" is the closing message, a single strong sentence.
+- Short, simple sentences. Warm, hopeful, no violence, no real people, no brands. Adapt the details to the topic but keep the shape and the beats.
+- Every line must be easy to read aloud in 2 to 6 seconds."""
+
+
+def write_story(topic, offline):
+    if offline or not mv.available_writers():
+        if not offline:
+            log("No script-writer key found, using the sample story.")
+        return SAMPLE_STORY.read_text(encoding="utf-8")
+    data = mv.ai_json(story_prompt(topic), 0.9)
+    rows = data.get("lines") if isinstance(data, dict) else data
+    out = []
+    for i, r in enumerate(rows or []):
+        text = " ".join(str(r.get("text", "")).split())
+        if not text:
+            continue
+        beat = str(r.get("beat", "idle")).lower().strip()
+        beat = beat if beat in BEATS else "idle"
+        label = str(r.get("label", "")).strip().rstrip(":")
+        if label and not re.match(r"^(red|blue)\b", label, re.I):
+            label = ""
+        last = i == len(rows) - 1
+        body = ("MESSAGE: " if last else "") + (f"{label}: " if label else "") + text
+        out.append(f"[{beat}] {body}")
+    if len(out) < 6:
+        raise RuntimeError("The writer returned too few lines.")
+    return "\n".join(out) + "\n"
+
+
 # ------------------------------------------------------------------ voice
 
 def read_wav(p):
@@ -1031,9 +1073,6 @@ def main():
     ap.add_argument("--workers", type=int, default=0)
     a = ap.parse_args()
     cfg = json.loads(a.config) if a.config.strip() else {}
-    script = cfg.get("script") or (Path(a.script_file).read_text(encoding="utf-8") if a.script_file else "")
-    if not script.strip():
-        sys.exit("No robot script given.")
     for k in ("rate", "music"):
         if cfg.get(k):
             setattr(a, k, str(cfg[k]))
@@ -1041,6 +1080,15 @@ def main():
     out, work = Path(a.out), Path(a.work)
     out.mkdir(parents=True, exist_ok=True)
     work.mkdir(parents=True, exist_ok=True)
+    script = mv.unpack_text(cfg.get("draft_text") or "") or cfg.get("script") or \
+        (Path(a.script_file).read_text(encoding="utf-8") if a.script_file else "")
+    if cfg.get("draft_only"):
+        text = write_story(title, a.offline_test)
+        (out / "draft.txt").write_text(text, encoding="utf-8")
+        log("Story draft written. No video made.")
+        return
+    if not script.strip():
+        sys.exit("No robot script given.")
 
     lines = parse_script(script)
     log(f"{len(lines)} script lines")

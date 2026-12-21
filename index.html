@@ -241,6 +241,9 @@
           </select>
         </label>
         <div id="fxRobotsBox" hidden>
+          <label class="check" for="fxRobotWrite">
+            <input type="checkbox" id="fxRobotWrite"> Write the story for me from the topic above (you check and edit it before the video is made)
+          </label>
           <label for="fxRobotScript">Story (one narrated line per row)
             <textarea id="fxRobotScript" rows="13" spellcheck="true" style="width:100%;font:inherit;padding:10px;border-radius:10px;box-sizing:border-box"></textarea>
           </label>
@@ -2328,11 +2331,12 @@
     lsSet('jve-fx-subs', $('fxSubs').value); lsSet('jve-fx-size', $('fxSize').value); lsSet('jve-fx-folder', $('fxFolder').value.trim());
     var lesson = '', isDraft = false;
     if (mode === 'robots') {
-      var rs = $('fxRobotScript').value.trim();
-      if (!rs) { msg('Write the story first.', 'warn'); $('fxRobotScript').focus(); return; }
+      var rs = $('fxRobotScript').value.trim(), wr = $('fxRobotWrite').checked;
+      if (!wr && !rs) { msg('Write the story first, or tick "Write the story for me".', 'warn'); $('fxRobotScript').focus(); return; }
       if (rs.length > 6000) { msg('The story is too long. Keep it under 6000 characters.', 'warn'); return; }
       lsSet('jve-fx-mode', 'robots'); lsSet('jve-fx-robots', rs); lsSet('jve-fx-rmusic', $('fxRobotMusic').value);
-      lesson = JSON.stringify({ mode: 'robots', script: rs, music: $('fxRobotMusic').value });
+      lesson = JSON.stringify(wr ? { mode: 'robots', draft_only: true, music: $('fxRobotMusic').value } : { mode: 'robots', script: rs, music: $('fxRobotMusic').value });
+      if (wr) isDraft = true;
     } else if (mode !== 'long') {
       var shots = $('fxShots').value.trim();
       if (mode === 'tutorial' && shots && !/drive\.google\.com\/.*folders\//.test(shots)) { msg('Paste a Google Drive folder link, or clear the box.', 'warn'); $('fxShots').focus(); return; }
