@@ -36,7 +36,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import make_video as mv  # noqa: E402
 from make_video import log  # noqa: E402
 
-W, H, FPS = 720, 1280, 30
+FPS = 30
+W, H, OW, OH = 720, 1280, 720, 1280   # design canvas and output size
+VERTICAL, CROP, CAMK, TS = True, (0, 1280), 1.0, 1.0
 FLOOR = 880            # y of the robots' feet
 WORLD = 1200           # width of the world the camera pans over
 SR = 24000
@@ -47,11 +49,29 @@ BLUE = dict(name="Blue", base=(0.16, 0.42, 0.97), eye=(0.55, 1.0, 1.0), chip=(48
 GOLD = dict(name="Gold", base=(0.98, 0.74, 0.16), eye=(1.0, 1.0, 0.85), chip=(240, 190, 40))
 
 # stage per beat: (red_x, blue_x, camera_x)
-STAGE = {"default": (200, 530, 0), "far": (560, 790, 420), "lift": (270, 570, 110),
-         "climb": (800, 590, 330), "light": (800, 600, 330), "cheer": (270, 570, 140)}
+STAGE_V = {"default": (200, 530, 0), "far": (560, 790, 420), "lift": (270, 570, 110),
+           "climb": (800, 590, 330), "light": (800, 600, 330), "cheer": (270, 570, 140)}
+STAGE_H = {"default": (560, 900, 0), "far": (470, 760, 0), "lift": (560, 900, 0),
+           "climb": (1230, 1010, 0), "light": (1230, 1020, 0), "cheer": (560, 900, 0)}
+STAGE = dict(STAGE_V)
 LADDER_X = 800         # world x of Red's own ladder
 LADDER_TOP = 340
 FAR_X, FAR_ROOF, FAR_TOP = 880, 650, 500   # layer coordinates of the gold robot's tower
+MOON = (540, 215)
+
+
+def set_layout(vertical, text_size="normal"):
+    """Vertical 720x1280, or horizontal 1280x720 (drawn on a wider canvas, then cropped and scaled)."""
+    global W, H, OW, OH, VERTICAL, CROP, CAMK, TS, WORLD, LADDER_X, FAR_X, MOON, STAGE, YY, XX
+    VERTICAL = vertical
+    TS = {"normal": 1.0, "large": 1.2, "xlarge": 1.4, "small": 0.85}.get(str(text_size), 1.0)
+    if vertical:
+        W, H, OW, OH, CROP, CAMK, WORLD = 720, 1280, 720, 1280, (0, 1280), 1.0, 1200
+        LADDER_X, FAR_X, MOON, STAGE = 800, 880, (540, 215), dict(STAGE_V)
+    else:
+        W, H, OW, OH, CROP, CAMK, WORLD = 1654, 1130, 1280, 720, (200, 1130), 0.0, 1654
+        LADDER_X, FAR_X, MOON, STAGE = 1230, 1500, (1360, 330), dict(STAGE_H)
+    YY, XX = np.mgrid[0:H, 0:W].astype(np.float32)
 
 
 # ------------------------------------------------------------------ script
@@ -94,24 +114,28 @@ def parse_script(text):
 SAMPLE_STORY = Path(__file__).resolve().parent.parent / "scripts" / "robots-the-day-he-stopped-making-excuses.txt"
 
 
-def story_prompt(topic):
-    return f"""Write a one-minute animated story for a vertical video in English. Two egg-shaped robots act it out on a night rooftop: RED (the young robot who changes) and BLUE (his wise friend). One narrator reads every line aloud.
+def story_prompt(topic, minutes=1.0):
+    n = int(min(max(round(12 * minutes), 12), 120))
+    words = int(145 * minutes)
+    extra = "" if n <= 12 else f"""
+- This is a longer story: keep each of the beats far, lift, climb and light in ONE contiguous block (they may take several lines each), and use excuses, talk, think, sad and idle for the other lines. Add small scenes (new complaints, Blue's questions, Red's doubts, small wins and setbacks) but keep one clear arc and no repeated sentences."""
+    return f"""Write a {minutes:g}-minute animated story for a video in English. Two egg-shaped robots act it out on a night rooftop: RED (the young robot who changes) and BLUE (his wise friend). One narrator reads every line aloud.
 Topic or message from the creator: {topic}
 
-Return ONLY JSON: {{"lines": [{{"beat": "...", "label": "...", "text": "..."}}]}} with exactly 12 lines and about 140 to 150 words in total.
+Return ONLY JSON: {{"lines": [{{"beat": "...", "label": "...", "text": "..."}}]}} with exactly {n} lines and about {words} words in total.
 - "beat" is one of: excuses, talk, think, sad, far, lift, climb, light, cheer, idle.
 - "label" is empty for plain narration, or a short label such as "Red said", "Blue replied", "Red whispered", "Red shrugged" when a robot speaks (the quote goes in "text", without quotation marks, and the label has no colon).
-- Story shape: lines 1-2 beat "excuses" (Red complains about his circumstances); 3-4 Blue challenges him and Red postpones ("talk", "think"); 5-6 beat "far" (a tiny gold robot with even less climbs a ladder and lights a lantern); 7-8 Red realises the truth and Blue states it ("sad", "talk"); 9 beat "lift" (Red starts small, fails, tries again); 10 beat "climb" (small steps become habits); 11 beat "light" (Red lights his own light); 12 beat "light" is the closing message, a single strong sentence.
+- Story shape (in proportion to the number of lines): first part beats "excuses" (Red complains about his circumstances), then "talk"/"think" (Blue challenges him, Red postpones); then beat "far" (a tiny gold robot with even less climbs a ladder and lights a lantern); then "sad"/"talk" (Red realises the truth, Blue states it); then beat "lift" (Red starts small, fails, tries again); then beat "climb" (small steps become habits); then beat "light" (Red lights his own light); the LAST line is beat "light" and is the closing message, one strong sentence.{extra}
 - Short, simple sentences. Warm, hopeful, no violence, no real people, no brands. Adapt the details to the topic but keep the shape and the beats.
 - Every line must be easy to read aloud in 2 to 6 seconds."""
 
 
-def write_story(topic, offline):
+def write_story(topic, offline, minutes=1.0):
     if offline or not mv.available_writers():
         if not offline:
             log("No script-writer key found, using the sample story.")
         return SAMPLE_STORY.read_text(encoding="utf-8")
-    data = mv.ai_json(story_prompt(topic), 0.9)
+    data = mv.ai_json(story_prompt(topic, minutes), 0.9)
     rows = data.get("lines") if isinstance(data, dict) else data
     out = []
     for i, r in enumerate(rows or []):
@@ -126,7 +150,7 @@ def write_story(topic, offline):
         last = i == len(rows) - 1
         body = ("MESSAGE: " if last else "") + (f"{label}: " if label else "") + text
         out.append(f"[{beat}] {body}")
-    if len(out) < 6:
+    if len(out) < min(6, max(3, int(6 * minutes))):
         raise RuntimeError("The writer returned too few lines.")
     return "\n".join(out) + "\n"
 
@@ -386,7 +410,7 @@ def build_layers():
     # moon
     moon = Image.new("RGBA", (W * 2, H * 2), (0, 0, 0, 0))
     md = ImageDraw.Draw(moon)
-    mx, my, mr = 540 * 2, 215 * 2, 66 * 2
+    mx, my, mr = MOON[0] * 2, MOON[1] * 2, 66 * 2
     md.ellipse([mx - mr, my - mr, mx + mr, my + mr], fill=(250, 240, 255, 255))
     for cx_, cy_, cr in ((-20, -14, 14), (18, 10, 18), (-8, 30, 9), (28, -26, 8)):
         md.ellipse([mx + cx_ * 2 - cr * 2, my + cy_ * 2 - cr * 2, mx + cx_ * 2 + cr * 2, my + cy_ * 2 + cr * 2], fill=(222, 210, 240, 255))
@@ -394,7 +418,7 @@ def build_layers():
     m = np.asarray(moon, np.float32)
     ma = m[..., 3:4] / 255
     sky = sky * (1 - ma) + m[..., :3] * ma
-    gx = (XX - 540) ** 2 + (YY - 215) ** 2
+    gx = (XX - MOON[0]) ** 2 + (YY - MOON[1]) ** 2
     sky += (np.exp(-gx / (170.0 ** 2))[..., None] * np.array([120, 90, 190], np.float32)) * 0.55
     stars = [(rng.randint(0, W), rng.randint(0, 560), rng.uniform(0.4, 1.0), rng.uniform(0, 6.28)) for _ in range(95)]
 
@@ -460,15 +484,17 @@ def build_layers():
     for yb in (640, 668, 696):
         fd.line([40, yb, 176, yb], fill=(70, 44, 108, 255), width=3)
     # AC unit
-    fd.rounded_rectangle([1030, 760, 1170, 842], radius=8, fill=(92, 66, 134, 255))
-    fd.ellipse([1054, 768, 1112, 826], fill=(40, 24, 70, 255))
+    ac = WORLD - 170
+    fd.rounded_rectangle([ac, 760, ac + 140, 842], radius=8, fill=(92, 66, 134, 255))
+    fd.ellipse([ac + 24, 768, ac + 82, 826], fill=(40, 24, 70, 255))
     for k_ in range(6):
         ang = k_ * math.pi / 3
-        fd.line([1083, 797, 1083 + 26 * math.cos(ang), 797 + 26 * math.sin(ang)], fill=(110, 84, 150, 255), width=4)
+        fd.line([ac + 53, 797, ac + 53 + 26 * math.cos(ang), 797 + 26 * math.sin(ang)], fill=(110, 84, 150, 255), width=4)
     # antenna pole + string lights
-    fd.line([1170, 380, 1170, 840], fill=(70, 48, 108, 255), width=7)
-    fd.line([1150, 450, 1190, 450], fill=(70, 48, 108, 255), width=5)
-    fd.line([1156, 520, 1184, 520], fill=(70, 48, 108, 255), width=5)
+    pole = WORLD - 30
+    fd.line([pole, 380, pole, 840], fill=(70, 48, 108, 255), width=7)
+    fd.line([pole - 20, 450, pole + 20, 450], fill=(70, 48, 108, 255), width=5)
+    fd.line([pole - 14, 520, pole + 14, 520], fill=(70, 48, 108, 255), width=5)
     fd.line([8, 520, 8, 840], fill=(70, 48, 108, 255), width=7)
     # own ladder with an unlit lantern
     for rx_ in (LADDER_X - 36, LADDER_X + 36):
@@ -482,7 +508,7 @@ def build_layers():
     pts = []
     for i in range(0, 41):
         f = i / 40
-        pts.append((8 + (1170 - 8) * f, 520 + 105 * math.sin(math.pi * f) * 1.0))
+        pts.append((8 + (pole - 8) * f, 520 + 105 * math.sin(math.pi * f) * 1.0))
     fd.line(pts, fill=(40, 24, 66, 255), width=2)
     fg = np.asarray(fg_im, np.float32).copy()
     bulbs = []
@@ -566,26 +592,26 @@ def caption_sprite(label, chip, text, big=False):
     key = (label, text, big)
     if key in _sprites:
         return _sprites[key]
-    size = 52 if big else 46
+    size = int((54 if big else 46) * TS) if VERTICAL else int((46 if big else 40) * TS)
     f = get_font(size)
-    lines = wrap_text(f, text, 620) if text else []
+    lines = wrap_text(f, text, OW - 100) if text else []
     lh = int(size * 1.28)
-    chip_h = 52 if label else 0
+    chip_h = int(52 * min(TS, 1.25)) if label else 0
     hh = chip_h + (10 if label else 0) + lh * len(lines) + 24
-    im = Image.new("RGBA", (W, max(hh, 4)), (0, 0, 0, 0))
+    im = Image.new("RGBA", (OW, max(hh, 4)), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     y = 6
     if label:
-        lf = get_font(30)
+        lf = get_font(int(30 * min(TS, 1.25)))
         tw = lf.getlength(label)
         cw = int(tw + 44)
-        x0 = (W - cw) // 2
+        x0 = (OW - cw) // 2
         d.rounded_rectangle([x0, y, x0 + cw, y + chip_h], radius=26, fill=tuple(chip) + (255,), outline=(255, 255, 255, 255), width=3)
-        d.text((W / 2, y + chip_h / 2 + 1), label, font=lf, fill=(255, 255, 255, 255), anchor="mm")
+        d.text((OW / 2, y + chip_h / 2 + 1), label, font=lf, fill=(255, 255, 255, 255), anchor="mm")
         y += chip_h + 10
     for ln in lines:
         col = (255, 226, 110, 255) if big else (255, 255, 255, 255)
-        d.text((W / 2, y + lh / 2), ln, font=f, fill=col, anchor="mm", stroke_width=7, stroke_fill=(20, 8, 40, 255))
+        d.text((OW / 2, y + lh / 2), ln, font=f, fill=col, anchor="mm", stroke_width=7, stroke_fill=(20, 8, 40, 255))
         y += lh
     _sprites[key] = im
     return im
@@ -594,9 +620,10 @@ def caption_sprite(label, chip, text, big=False):
 def blit(fr, sprite, x, y, alpha=1.0):
     a = np.asarray(sprite, np.float32)
     h, w = a.shape[:2]
+    FH, FW = fr.shape[:2]
     x, y = int(x), int(y)
     x0, y0 = max(x, 0), max(y, 0)
-    x1, y1 = min(x + w, W), min(y + h, H)
+    x1, y1 = min(x + w, FW), min(y + h, FH)
     if x0 >= x1 or y0 >= y1:
         return
     s = a[y0 - y:y1 - y, x0 - x:x1 - x]
@@ -774,7 +801,7 @@ def plan(lines, timing, total):
         # idle life
         for a_, tt, ph0 in ((rt, t, 0.0), (bt, t, 1.7)):
             a_["lean"] += 5 * math.sin(tt * 1.3 + ph0)
-        cam.step(stage[2], dt)
+        cam.step(stage[2] * CAMK, dt)
         ex_a = ex_amt.step(ex_t, dt)
         for actor, tg, sp_name, ph0 in ((red, rt, "red", 0.0), (blue, bt, "blue", 1.7)):
             actor.x.step(tg["x"], dt)
@@ -932,6 +959,9 @@ def render(f):
             blit(fr, sp, bx - sp.size[0] / 2, by - sp.size[1] / 2, S["ex"])
     # vignette
     fr *= L["vig"]
+    if not VERTICAL:
+        img = np.clip(fr[CROP[0]:CROP[1]], 0, 255).astype(np.uint8)
+        fr = np.asarray(Image.fromarray(img).resize((OW, OH), Image.BILINEAR), np.float32).copy()
     # captions
     if 0 <= S["li"] < len(lines):
         ln = lines[S["li"]]
@@ -941,7 +971,9 @@ def render(f):
     # title card
     if t < 3.4:
         al = min(1.0, t / 0.5) * min(1.0, (3.4 - t) / 0.6)
-        blit(fr, G["title"], 0, 140, al)
+        blit(fr, G["title"], 0, 140 if VERTICAL else 60, al)
+    if G.get("chan") is not None:
+        blit(fr, G["chan"], 0, 30 if VERTICAL else 18, 0.85)
     # fade in/out
     tot = G["total"]
     k = min(1.0, t / 0.4) * min(1.0, (tot - t) / 0.7)
@@ -996,7 +1028,7 @@ def draw_caption(fr, ln, t, a, b):
     text = s if kind == "text" else ""
     sp = caption_sprite(label, chip, text, big=ln["message"])
     q = min(1.0, (t - s0 + 0.02) / 0.16)
-    y = 958 + (1 - ease(q)) * 14
+    y = (958 if VERTICAL else OH - 26 - sp.size[1]) + (1 - ease(q)) * 14
     blit(fr, sp, 0, y, min(1.0, ease(q) + 0.05))
 
 
@@ -1005,16 +1037,22 @@ def id_of(ln):
 
 
 def make_title(title):
-    im = Image.new("RGBA", (W, 330), (0, 0, 0, 0))
+    im = Image.new("RGBA", (OW, 330), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    f = get_font(60)
-    lines = wrap_text(f, title.upper(), 640)
+    f = get_font(60 if VERTICAL else 52)
+    lines = wrap_text(f, title.upper(), OW - 80)
     y = 30
     for l in lines:
-        d.text((W / 2, y + 36), l, font=f, fill=(255, 255, 255, 255), anchor="mm", stroke_width=8, stroke_fill=(40, 12, 80, 255))
+        d.text((OW / 2, y + 36), l, font=f, fill=(255, 255, 255, 255), anchor="mm", stroke_width=8, stroke_fill=(40, 12, 80, 255))
         y += 76
     f2 = get_font(30)
-    d.text((W / 2, y + 28), "A ROBOT STORY", font=f2, fill=(255, 214, 90, 255), anchor="mm", stroke_width=5, stroke_fill=(40, 12, 80, 255))
+    d.text((OW / 2, y + 28), "A ROBOT STORY", font=f2, fill=(255, 214, 90, 255), anchor="mm", stroke_width=5, stroke_fill=(40, 12, 80, 255))
+    return im
+
+
+def make_channel(name):
+    im = Image.new("RGBA", (OW, 60), (0, 0, 0, 0))
+    ImageDraw.Draw(im).text((24, 10), name[:40], font=get_font(26), fill=(255, 255, 255, 235), stroke_width=4, stroke_fill=(30, 10, 60, 255))
     return im
 
 
@@ -1071,19 +1109,24 @@ def main():
     ap.add_argument("--offline-test", action="store_true")
     ap.add_argument("--only-frames", default="", help="testing: comma-separated frame numbers to save as PNG, then stop")
     ap.add_argument("--workers", type=int, default=0)
+    ap.add_argument("--format", default="vertical", help="vertical or horizontal")
+    ap.add_argument("--text-size", default="normal", help="small, normal, large or xlarge captions")
+    ap.add_argument("--minutes", type=float, default=1.0, help="length the story writer aims for")
     a = ap.parse_args()
     cfg = json.loads(a.config) if a.config.strip() else {}
     for k in ("rate", "music"):
         if cfg.get(k):
             setattr(a, k, str(cfg[k]))
     title = (a.topic or "Robot story").strip()
+    vertical = str(a.format).lower() != "horizontal"
+    set_layout(vertical, a.text_size)
     out, work = Path(a.out), Path(a.work)
     out.mkdir(parents=True, exist_ok=True)
     work.mkdir(parents=True, exist_ok=True)
     script = mv.unpack_text(cfg.get("draft_text") or "") or cfg.get("script") or \
         (Path(a.script_file).read_text(encoding="utf-8") if a.script_file else "")
     if cfg.get("draft_only"):
-        text = write_story(title, a.offline_test)
+        text = write_story(title, a.offline_test, min(max(a.minutes, 1.0), 10.0))
         (out / "draft.txt").write_text(text, encoding="utf-8")
         log("Story draft written. No video made.")
         return
@@ -1108,20 +1151,21 @@ def main():
     G["lines"], G["timing"], G["total"] = lines, timing, total
     G["states"] = plan(lines, timing, total)
     G["title"] = make_title(title)
+    G["chan"] = make_channel(a.channel) if a.channel.strip() else None
     light_idx = [k for k in range(len(lines)) if lines[k]["beat"] == "light"]
     G["lit_t"] = (timing[light_idx[0]][0] + 1.0 + 0.9) if light_idx else 1e9
-    G["chunks"] = {id(ln): chunk(ln["body"]) for ln in lines}
+    G["chunks"] = {id(ln): chunk(ln["body"], 6 if VERTICAL else 9) for ln in lines}
     n = len(G["states"])
 
     if a.only_frames:
         for fi in [int(x) for x in a.only_frames.split(",")]:
             raw = render(min(fi, n - 1))
-            Image.frombytes("RGB", (W, H), raw).save(work / f"frame_{fi:05d}.png")
+            Image.frombytes("RGB", (OW, OH), raw).save(work / f"frame_{fi:05d}.png")
             log(f"saved frame {fi}")
         return
 
     video = work / "silent.mp4"
-    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
+    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{OW}x{OH}", "-r", str(FPS),
                             "-i", "-", "-i", str(wav), "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-maxrate", "1800k",
                             "-bufsize", "3600k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-shortest",
                             "-movflags", "+faststart", str(out / "video.mp4")], stdin=subprocess.PIPE)
@@ -1137,14 +1181,22 @@ def main():
     if enc.wait() != 0:
         sys.exit("ffmpeg failed to encode the video")
     # thumbnail and captions
-    Image.frombytes("RGB", (W, H), render(min(int(timing[1][0] * FPS) + 20, n - 1))).save(out / "thumbnail.jpg", quality=88)
+    if cfg.get("speaker_photo") or str(cfg.get("subscribe_button", "")).lower() in ("yes", "true", "1", "on"):
+        try:
+            mv.set_format(vertical, "normal")
+            fonts = Path(__file__).resolve().parent / "fonts"
+            fonts.mkdir(exist_ok=True)
+            mv.overlay_whole_video(out / "video.mp4", work, cfg.get("speaker_photo"), cfg.get("subscribe_button", "no"), "Montserrat", str(fonts))
+        except Exception as e:  # the picture and button are extras; never lose the video over them
+            log(f"Could not add the speaker picture / subscribe button: {e}")
+    Image.frombytes("RGB", (OW, OH), render(min(int(timing[1][0] * FPS) + 20, n - 1))).save(out / "thumbnail.jpg", quality=88)
     with open(out / "captions.srt", "w", encoding="utf-8") as fh:
         for i, ln in enumerate(lines, 1):
             fh.write(f"{i}\n{srt_time(timing[i - 1][0])} --> {srt_time(timing[i - 1][1])}\n{ln['spoken']}\n\n")
     story = " ".join(l["spoken"] for l in lines)
     (out / "youtube.txt").write_text(f"TITLE: {title}\n\nDESCRIPTION:\n{story}\n\n#shorts #motivation #robots #mindset\n", encoding="utf-8")
     size = (out / "video.mp4").stat().st_size / 1e6
-    (out / "summary.json").write_text(json.dumps({"title_es": title, "title_en": title, "format": "vertical", "minutes": round(total / 60, 1),
+    (out / "summary.json").write_text(json.dumps({"title_es": title, "title_en": title, "format": "vertical" if vertical else "horizontal", "minutes": round(total / 60, 1),
                                                   "size_mb": round(size, 1), "requested_minutes": round(total / 60, 1), "problem": ""}, indent=2),
                                       encoding="utf-8")
     log(f"Done: {out / 'video.mp4'} - {total:.0f} s, {size:.1f} MB (took {(time.time() - t0) / 60:.1f} min)")

@@ -118,7 +118,7 @@ jobs:
           make_it() {
             if printf '%s' "$LESSON" | grep -q '"mode":"robots"'; then
               python factory/make_robots.py --config "$LESSON" --topic "$TOPIC" --voice "$VOICE" --channel "$CHANNEL" \
-                --out out --work "$RUNNER_TEMP/work"
+                --minutes "$MINUTES" --format "$FORMAT" --text-size "$TEXT_SIZE" --out out --work "$RUNNER_TEMP/work"
             elif printf '%s' "$LESSON" | grep -q '"mode"'; then
               python factory/make_lesson.py --config "$LESSON" --topic "$TOPIC" --minutes "$MINUTES" \
                 --voice "$VOICE" --language "$LANGUAGE" --subtitles "$SUBTITLES" --channel "$CHANNEL" \

@@ -237,7 +237,7 @@
             <option value="long">Long video (motivational, stock or own clips)</option>
             <option value="quiz">Quiz: word, countdown, answer (drawn by code)</option>
             <option value="tutorial">Tutorial: step by step (drawn screens or your screenshots)</option>
-            <option value="robots">Robots: two egg robots act out a story (English page, vertical)</option>
+            <option value="robots">Robots: two egg robots act out a story (English page)</option>
           </select>
         </label>
         <div id="fxRobotsBox" hidden>
@@ -247,7 +247,7 @@
           <label for="fxRobotScript">Story (one narrated line per row)
             <textarea id="fxRobotScript" rows="13" spellcheck="true" style="width:100%;font:inherit;padding:10px;border-radius:10px;box-sizing:border-box"></textarea>
           </label>
-          <p class="hint">Red and Blue act it out while one narrator reads everything. The topic above is the title. Start a row with <b>Red said:</b> or <b>Blue replied:</b> (any word before the colon) to show that label on screen. An optional tag at the start of a row directs the robots: <b>[excuses] [talk] [think] [sad] [far] [lift] [climb] [light] [cheer] [idle]</b>. Start a row with <b>MESSAGE:</b> for the big closing line. Always vertical, about one minute for 12 short rows. Made in the cloud with a free voice, so nothing is uploaded from this phone.</p>
+          <p class="hint">Red and Blue act it out while one narrator reads everything. The topic above is the title. Start a row with <b>Red said:</b> or <b>Blue replied:</b> (any word before the colon) to show that label on screen. An optional tag at the start of a row directs the robots: <b>[excuses] [talk] [think] [sad] [far] [lift] [climb] [light] [cheer] [idle]</b>. Start a row with <b>MESSAGE:</b> for the big closing line. Choose <b>Minutes</b> (1 to 10) and Vertical or Horizontal above. Minutes is used when the app writes the story (about 12 rows per minute); if you write the story yourself, its length is whatever you write. Text size, channel name, speaker picture and the Subscribe button are in More options. Made in the cloud with a free voice, so nothing is uploaded from this phone.</p>
           <label for="fxRobotMusic">Soft night sound under the voice
             <select id="fxRobotMusic"><option value="yes">Yes, very quiet</option><option value="no">No, voice only</option></select>
           </label>
@@ -2334,8 +2334,9 @@
       var rs = $('fxRobotScript').value.trim(), wr = $('fxRobotWrite').checked;
       if (!wr && !rs) { msg('Write the story first, or tick "Write the story for me".', 'warn'); $('fxRobotScript').focus(); return; }
       if (rs.length > 6000) { msg('The story is too long. Keep it under 6000 characters.', 'warn'); return; }
+      if (mins > 10) { msg('Robot stories are limited to 10 minutes.', 'warn'); return; }
       lsSet('jve-fx-mode', 'robots'); lsSet('jve-fx-robots', rs); lsSet('jve-fx-rmusic', $('fxRobotMusic').value);
-      lesson = JSON.stringify(wr ? { mode: 'robots', draft_only: true, music: $('fxRobotMusic').value } : { mode: 'robots', script: rs, music: $('fxRobotMusic').value });
+      lesson = JSON.stringify(Object.assign(wr ? { mode: 'robots', draft_only: true, music: $('fxRobotMusic').value } : { mode: 'robots', script: rs, music: $('fxRobotMusic').value }, lessonFx()));
       if (wr) isDraft = true;
     } else if (mode !== 'long') {
       var shots = $('fxShots').value.trim();
@@ -2359,10 +2360,10 @@
     msg('Starting...');
     gh('/actions/workflows/long-video.yml/dispatches', { method: 'POST', body: {
       ref: 'main',
-      inputs: { topic: topic, lesson: lesson, minutes: String(mode === 'robots' ? 1 : mins), voice: $('fxVoice').value,
+      inputs: { topic: topic, lesson: lesson, minutes: String(mins), voice: $('fxVoice').value,
                 language: $('fxLang').value, subtitles: mode === 'quiz' || mode === 'robots' ? 'none' : $('fxSubs').value, text_size: $('fxSize').value,
                 channel_name: $('fxChannel').value.trim(),
-                backgrounds: $('fxBg').value, style: $('fxStyle').value, format: mode === 'robots' ? 'vertical' : $('fxFormat').value, clips_folder: $('fxBg').value === 'stock' ? '' : $('fxFolder').value.trim() }
+                backgrounds: $('fxBg').value, style: $('fxStyle').value, format: $('fxFormat').value, clips_folder: $('fxBg').value === 'stock' ? '' : $('fxFolder').value.trim() }
     }}).then(function () {
       lsSet('jve-fx-channel', $('fxChannel').value.trim());
       showView('videos');
@@ -2460,12 +2461,11 @@
     $('fxLongOnly').hidden = m !== 'long';
     $('fxQuizBox').hidden = m !== 'quiz';
     $('fxTutBox').hidden = m !== 'tutorial';
-    $('fxSize').parentNode.hidden = m !== 'long';
+    $('fxSize').parentNode.hidden = m !== 'long' && m !== 'robots';
     $('fxSubs').parentNode.hidden = m === 'quiz' || m === 'robots';
     $('fxRobotsBox').hidden = m !== 'robots';
     $('fxLang').parentNode.hidden = m === 'robots';
-    $('fxFormat').parentNode.hidden = m === 'robots';
-    $('fxMinutes').parentNode.hidden = m === 'robots';
+    if (m === 'robots' && Number($('fxMinutes').value) > 10) $('fxMinutes').value = 1;
     $('fxDraftLbl').hidden = m === 'robots';
     if ((m === 'robots') !== (prevMode === 'robots')) {
       if (m === 'robots') { $('fxLang').value = 'en'; fillVoices(lsGet('jve-fx-rvoice') || 'jenny'); }
@@ -2545,7 +2545,7 @@
       if (txt.length > 60000) throw new Error('The draft is too long (limit about 60,000 characters after packing). Delete some parts.');
       var inp = { topic: st.topic, minutes: String(st.minutes), voice: st.voice, language: st.language, subtitles: st.subtitles,
         format: st.format, channel_name: st.channel_name || '', lesson: txt };
-      if (!isQuiz) {
+      if (!isQuiz || (st.lesson && st.lesson.mode === 'robots')) {
         if (st.text_size) inp.text_size = st.text_size;
         if (st.style) inp.style = st.style;
         if (st.backgrounds) inp.backgrounds = st.backgrounds;
