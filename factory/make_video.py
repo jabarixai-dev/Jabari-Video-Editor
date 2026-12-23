@@ -1298,6 +1298,70 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     Path(path).write_text(head + "\n".join(ev) + "\n", encoding="utf-8")
 
 
+# --------------------------------------------------------------------------
+# closing banner (end of a livestream block): calm footage + thank-you text
+# --------------------------------------------------------------------------
+OUTRO = {"on": False, "minutes": 10.0, "time_text": "6:00 a. m. (hora de México)",
+         "time_spoken": "a las seis de la mañana, hora de México"}
+OUTRO_SEARCHES = ["calm sky clouds sunrise", "gentle ocean waves", "peaceful mountain lake", "golden wheat field sunrise",
+                  "misty forest morning light", "calm river sunrise", "quiet green valley", "soft clouds over mountains",
+                  "sun rays through trees", "peaceful sunset sky"]
+
+
+def write_ass_banner(path, channel, scene_end, title, first=False):
+    """Same calm panel as the prayer layout, but the panel shows the thank-you banner for the whole scene."""
+    write_ass_prayer(path, [], channel, scene_end, False, title)
+    (bx, by, bw, bh), _, _, _, _ = prayer_geometry()
+    pad = int(bw * 0.06)
+    fs = max(26, int((bw - 2 * pad) / (13.5 if VERTICAL else 22)))
+    big, mid = int(fs * 1.25), int(fs * 1.0)
+    cx, cy = bx + bw // 2, by + bh // 2
+    fade = "\\fad(900,0)" if first else ""
+    txt = (f"{{\\fs{big}\\b1}}Gracias por acompañarnos\\N\\N"
+           f"{{\\fs{mid}\\b0}}Vuelve mañana a esta misma hora\\N\\N"
+           f"{{\\fs{int(mid * 1.1)}\\b1\\c{GOLD}}}{ass_text(OUTRO['time_text'])}")
+    txt = txt.replace("Gracias por acompañarnos", ass_text("Gracias por acompañarnos"))
+    ev = (f"Dialogue: 3,{ass_time(0)},{ass_time(scene_end + 5)},PRAY,,0,0,0,,"
+          f"{{\\an5\\q0\\pos({cx},{cy}){fade}}}{txt}\n")
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(ev)
+
+
+def _write_padded_wav(src, dst, dur):
+    pcm = b""
+    if src:
+        with wave.open(str(src), "rb") as wf:
+            pcm = wf.readframes(wf.getnframes())
+    need = int(dur * SAMPLE_RATE) * 2
+    pcm = pcm[:need] + b"\x00\x00" * max(0, (need - len(pcm)) // 2)
+    with wave.open(str(dst), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(SAMPLE_RATE)
+        wf.writeframes(pcm)
+
+
+def make_outro_scenes(work, voice, rate, offline):
+    """~10 one-minute scenes of calm footage; the thanks is spoken at the start and again at the halfway point."""
+    spoken = ["Gracias por acompañarnos en esta oración.",
+              "Que Dios te bendiga y te guarde durante todo este día.",
+              f"Vuelve mañana a esta misma hora, {OUTRO['time_spoken']}."]
+    paras = [{"sentences": [{"es": s, "en": ""} for s in spoken], "search": OUTRO_SEARCHES[0]}]
+    thanks = voice_paragraphs(paras, work, voice, rate, offline, "outro")[0]
+    total = max(30.0, OUTRO["minutes"] * 60)
+    n = max(1, round(total / 60))
+    per = total / n
+    scenes = []
+    for i in range(n):
+        wav = work / f"outro_scene_{i:02d}.wav"
+        speaks = (i == 0 or i == n // 2)
+        _write_padded_wav(thanks["wav"] if speaks else None, wav, per)
+        scenes.append({"wav": wav, "duration": per, "search": OUTRO_SEARCHES[i % len(OUTRO_SEARCHES)],
+                       "lines": thanks["lines"] if speaks else [], "banner": True, "banner_first": i == 0})
+    Path(thanks["wav"]).unlink(missing_ok=True)
+    return scenes
+
+
 def _key_markup(text, size, bold_first=False):
     """ASS text where *word* marks become bigger key words: gold, or white on a purple box."""
     out = []
@@ -2177,6 +2241,14 @@ def main():
         for k, v in json.loads(args.config).items():
             if k in ("draft_only", "draft_text", "title_card", "rate", "speaker_photo", "subscribe_button", "highlight", "caption_y", "caption_lang", "layout") and v not in ("", None):
                 setattr(args, k, (str(v).lower() in ("1", "true", "yes")) if k == "draft_only" else v)
+            elif k == "outro_banner":
+                OUTRO["on"] = str(v).lower() in ("1", "true", "yes", "on")
+            elif k == "outro_minutes" and v not in ("", None):
+                OUTRO["minutes"] = float(v)
+            elif k == "outro_time_text" and v:
+                OUTRO["time_text"] = str(v)
+            elif k == "outro_time_spoken" and v:
+                OUTRO["time_spoken"] = str(v)
     args.draft_text = unpack_text(args.draft_text)
 
     set_format(args.format == "vertical", args.text_size)
@@ -2288,6 +2360,9 @@ def main():
                     log(f"Chapter {ci + 1}: voicing {sum(len(p['sentences']) for p in paras)} sentences")
                     scenes = voice_paragraphs(paras, work, voice, args.rate, args.offline_test, f"c{ci:03d}")
                     chapters_q.put(("chapter", scenes))
+                if OUTRO["on"]:
+                    log(f"Closing banner: {OUTRO['minutes']:.0f} minutes")
+                    chapters_q.put(("chapter", make_outro_scenes(work, voice, args.rate, args.offline_test)))
                 chapters_q.put(("end", None))
                 return
             while voiced < stop_at and ch_index < max_chapters:
@@ -2430,7 +2505,9 @@ def main():
                         write_ass_dynamic(ass, cues, english, args.font, args.channel, title, sc["duration"])
                     else:
                         cues = caption_cues(sc["lines"])
-                        if OVERLAY["layout"] == "prayer":
+                        if sc.get("banner"):
+                            write_ass_banner(ass, args.channel, sc["duration"], outline.get("title_es", ""), sc.get("banner_first", False))
+                        elif OVERLAY["layout"] == "prayer":
                             write_ass_prayer(ass, sc["lines"], args.channel, sc["duration"],
                                              english and OVERLAY["caption_lang"] == "en", outline.get("title_es", ""))
                         elif OVERLAY["layout"] == "split":
