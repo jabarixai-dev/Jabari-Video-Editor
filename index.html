@@ -258,7 +258,7 @@
     <div class="panel">
       <section class="step" id="fxSetup">
         <h2><span class="badge">&#9881;</span>Connect GitHub (one time)</h2>
-        <p class="hint">The long videos are made in your GitHub repo's free cloud. This page needs a token to press Run for you. It stays only in this browser on this phone.</p>
+        <p class="hint"><b>Only the owner of this app can connect.</b> Visitors: please use the Quick editor on the Home screen. The long videos are made in the owner's GitHub repo's free cloud. This page needs a token to press Run for you. It stays only in this browser on this phone.</p>
         <ol>
           <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub: new fine-grained token</a>.</li>
           <li>Name it <code>video editor</code>, set Expiration to the longest allowed.</li>
@@ -2280,9 +2280,13 @@
   // Sections (bottom bar)
   var VIEWS = { home: 'tabHome', editor: 'tabShort', create: 'tabCreate', videos: 'tabVideos', live: 'tabLive' };
   var view = 'home';
+  var ownerSetup = false;
+  var OWNER_NOTE = "That tool is for the owner of this app: it runs on the owner's GitHub account. Visitors can use the Quick editor.";
   function showView(v) {
     if (!VIEWS[v]) v = 'home';
-    if (!token && v !== 'editor' && v !== 'home') v = 'create';
+    var ownerNote = false;
+    if (!token && v !== 'editor' && v !== 'home' && !(v === 'create' && ownerSetup)) { v = 'home'; ownerNote = true; }
+    if (v !== 'create') ownerSetup = false;
     view = v;
     Object.keys(VIEWS).forEach(function (k) {
       var b = $(VIEWS[k]);
@@ -2297,24 +2301,26 @@
     lsSet('jve-tab', fac ? 'long' : 'short');
     var hp = document.querySelector('.head p'); if (hp) hp.hidden = fac;
     window.scrollTo(0, 0);
-    if (fac) { refreshUI(); if (v === 'videos') loadRuns(); } else { stopTimer(); if (v === 'home') updateHome(); else refreshUI(); }
+    if (fac) { refreshUI(); if (v === 'videos') loadRuns(); } else { stopTimer(); if (v === 'home') updateHome(ownerNote ? OWNER_NOTE : ''); else refreshUI(); }
   }
   Object.keys(VIEWS).forEach(function (k) { $(VIEWS[k]).addEventListener('click', function () { showView(k); }); });
 
   // Home screen: tiles, connection status, light/dark switch
-  function updateHome() {
+  function updateHome(note) {
     var el = $('hmStatus');
     if (token) el.innerHTML = '<span><b class="dot">&#9679;</b> Connected to GitHub. Ready to make videos.</span>';
-    else el.innerHTML = '<span>Connect GitHub once to make long videos.</span><button type="button" class="primary" data-go="settings">Connect GitHub</button>';
+    else el.innerHTML = '<b>Welcome!</b><span>Make a video right here in your browser. It is free and nothing is uploaded.</span><button type="button" class="primary" data-go="editor">Open the Quick editor</button><button type="button" class="link" data-go="settings">I am the owner: connect GitHub</button>' + (note ? '<span class="fxmsg warn">' + note + '</span>' : '');
   }
   $('homeView').addEventListener('click', function (e) {
     var b = e.target.closest('[data-go]'); if (!b) return;
     var go = b.getAttribute('data-go'), mode = b.getAttribute('data-mode'), f = b.getAttribute('data-f');
     if (go === 'settings') {
+      ownerSetup = true;
       showView('create');
       setTimeout(function () { var el = $('fxMake').hidden ? $('fxSetup') : document.querySelector('#fxMake .connected'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60);
       return;
     }
+    if (!token && (go === 'create' || go === 'videos' || go === 'live')) { updateHome(OWNER_NOTE); return; }
     showView(go);
     if (mode && token) { $('fxMode').value = mode; $('fxMode').dispatchEvent(new Event('change')); }
     if (f) { var chip = document.querySelector('#fxFilter button[data-f="' + f + '"]'); if (chip) chip.click(); }
