@@ -1,0 +1,82 @@
+TITLE: How to use Jabari Video Editor
+TITLE_SUB: A quick tour of every feature
+INTRO: Welcome! In this short tour I will show you every feature of Jabari Video Editor, one screen at a time.
+OUTRO: That is the whole app. Open it, tap New video, and make your first video today.
+RECAP: Tap New video to make a video in the cloud.
+RECAP: Always check your draft before the video is made.
+RECAP: Find finished videos in My videos and post them from there.
+RECAP: Use the Quick editor for fast videos with your own voiceover.
+
+STEP 1: The home screen
+SAY: This is the home screen, where everything starts.
+SAY: The two big cards are your main buttons.
+SAY: New video makes a video for you, and My videos shows everything you have already made.
+FOCUS: 175 40 375 960
+
+STEP 2: The quick tiles
+SAY: Below the cards are shortcuts to every tool.
+SAY: Long video, Quiz, Tutorial and Robots story open the make-a-video form with that type already chosen.
+SAY: Quick editor, Drafts, Post to YouTube, Live chat and Settings take you straight to those screens.
+FOCUS: 520 40 890 960
+
+STEP 3: Start a long video
+SAY: To make a long video, type your topic in any language.
+SAY: Then choose what to make. A long video uses stock footage or your own clips.
+FOCUS: 165 50 400 950
+
+STEP 4: Format, length and voice
+SAY: Pick vertical for Shorts, TikTok and vertical lives, or horizontal for YouTube.
+SAY: Choose how many minutes, from one to one hundred twenty.
+SAY: Then choose the narration language and a voice that fits your channel.
+FOCUS: 410 50 650 950
+
+STEP 5: Draft first, then start
+SAY: Leave the draft box ticked. The app writes the script first, so you can fix any mistake before the video exists.
+SAY: When you are ready, press Start video.
+SAY: The video is made in the cloud, so you can close the page. It uses almost no data.
+FOCUS: 800 50 960 500
+
+STEP 6: Quiz videos
+SAY: A quiz video shows a word, a countdown, and then the answer.
+SAY: Choose words or trivia, the answer language, the level, and how many seconds the countdown lasts.
+SAY: It is drawn by code, so there is no stock footage.
+FOCUS: 610 50 970 950
+
+STEP 7: Tutorial videos
+SAY: Tutorial mode makes step by step how-to videos, like this one.
+SAY: Give it a topic and it plans the steps. You can also use your own screenshots.
+
+STEP 8: Robots story
+SAY: Robots story makes two little egg robots act out a story, read by one narrator.
+SAY: Write your own story, one line per row, or let the app write it. You can check and edit it before the video is made.
+FOCUS: 570 50 970 950
+
+STEP 9: My videos
+SAY: Every video you make lands in My videos.
+SAY: Use the filters to see all videos, finished videos, drafts, or failed ones.
+SAY: When a video is ready, copy its Google Drive link for your playout service, or save it to your phone.
+FOCUS: 300 40 560 960
+
+STEP 10: Post to YouTube
+SAY: On a finished video, press Post to YouTube.
+SAY: Check the title and description, choose private or public, or schedule it for later.
+SAY: You can also add a thumbnail picture before you upload.
+FOCUS: 505 40 700 960
+
+STEP 11: Live chat assistant
+SAY: The Live tab starts a chat assistant for your livestream.
+SAY: Paste your stream link, choose the channel language, and press Start chat assistant.
+SAY: It welcomes new viewers and answers their questions, and it runs in the cloud, so your phone uses no data.
+FOCUS: 275 40 620 960
+
+STEP 12: The quick editor
+SAY: The Editor tab is the quick editor. It runs entirely in your browser.
+SAY: Paste your script, add your own voiceover, pick a look and background sound, then preview and record.
+SAY: Nothing is uploaded, so it costs nothing.
+FOCUS: 505 40 570 520
+
+STEP 13: Connect once
+SAY: Cloud features need a one time connection to GitHub.
+SAY: You paste a token once, and it stays only on your phone.
+SAY: You can disconnect any time from the top of the Create screen.
+FOCUS: 40 40 95 960

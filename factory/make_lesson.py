@@ -1022,8 +1022,11 @@ def run_tutorial(args, work, font, fontsdir, offline):
     voice = mv.pick_voice(args.voice, args.language)
     make_lesson_sfx(work)
     shots = []
-    if args.folder or args.clips_dir:
-        own = mv.OwnClips(work / "shots", args.folder, os.environ.get("GDRIVE_API_KEY", "").strip(), args.clips_dir)
+    folder, clips_dir = args.folder, args.clips_dir
+    if folder.startswith("repo:"):      # screenshots committed in the repository
+        folder, clips_dir = "", folder[5:]
+    if folder or clips_dir:
+        own = mv.OwnClips(work / "shots", folder, os.environ.get("GDRIVE_API_KEY", "").strip(), clips_dir)
         shots = [it for it in own.items if it["kind"] == "image"]
         shots.sort(key=lambda it: [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", it["name"])])
         if not shots:
@@ -1034,7 +1037,17 @@ def run_tutorial(args, work, font, fontsdir, offline):
     def submit(sc):
         futs.append(pool.submit(render_scene, *sc))
 
-    if shots:
+    if shots and args.draft_text:
+        # the narration is written by a person (a draft); screenshot i belongs to step i
+        meta = text_to_draft("tutorial", args.draft_text)
+        step_data = meta["steps"]
+        for i, st in enumerate(step_data):
+            if i < len(shots):
+                st["_shot"], st["_path"] = True, own._fetch(shots[i])
+                foc = st.get("focus")
+                st["focus"] = foc if (isinstance(foc, list) and len(foc) == 4) else None
+        n = len(step_data)
+    elif shots:
         meta, step_data = plan_from_screenshots(args, own, shots, sub, offline, work)
         n = len(step_data)
     else:
@@ -1354,6 +1367,11 @@ def text_to_draft(kind, text):
                     cur["say"].append({"t": t, "s": u})
                 elif up.startswith("BOARD:"):
                     cur["board"].append(ln[6:].strip())
+                elif up.startswith("FOCUS:"):     # screenshot tutorials: area to spotlight, 0-1000: top left bottom right
+                    try:
+                        cur["focus"] = [int(x) for x in ln[6:].replace(",", " ").split()][:4]
+                    except ValueError:
+                        pass
                 elif up.startswith("SCREEN:"):
                     f = [x.strip() for x in ln[7:].split("|")] + [""] * 5
                     try:
