@@ -197,6 +197,30 @@
   details.more > summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
   .connected { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
   .connected b { color: var(--good); }
+  /* Home screen */
+  .home { max-width: 560px; margin-inline: auto; display: grid; gap: 18px; }
+  .hhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand img { width: 46px; height: 46px; border-radius: 12px; flex: none; }
+  .brand b { font-family: var(--display); font-size: 20px; display: block; line-height: 1.1; }
+  .brand span { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+  button.round { width: 46px; height: 46px; min-height: 46px; padding: 0; border-radius: 50%; display: grid; place-items: center; box-shadow: 0 4px 14px rgba(60,40,140,.12); }
+  .home svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .hgs { font-size: clamp(1.9rem, 8vw, 2.4rem); font-weight: 800; letter-spacing: -0.02em; }
+  .hcards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  button.hcard { display: grid; gap: 6px; justify-items: center; align-content: center; text-align: center; padding: 22px 10px; border-radius: 22px; min-height: 160px; box-shadow: 0 8px 24px rgba(60,40,140,.10); }
+  .hcard .ic { width: 58px; height: 58px; border-radius: 17px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); margin-bottom: 4px; }
+  .hcard.dark .ic { background: var(--ink); color: var(--surface); }
+  .hcard b { font-family: var(--display); font-size: 19px; }
+  .hcard small { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .hstatus { border: 1.5px dashed var(--line); border-radius: 18px; padding: 16px; text-align: center; color: var(--muted); display: grid; gap: 10px; justify-items: center; font-size: 15px; }
+  .hstatus b.dot { color: var(--good); }
+  .hgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 8px; padding-top: 4px; }
+  button.tile { display: grid; justify-items: center; align-content: start; gap: 8px; border: 0; background: none; padding: 4px 2px; min-height: 0; font-size: 13px; font-weight: 500; text-align: center; line-height: 1.25; }
+  .tile .ic { width: 62px; height: 62px; border-radius: 19px; background: color-mix(in srgb, var(--focus) 14%, var(--surface)); border: 1px solid var(--line); color: var(--focus); display: grid; place-items: center; }
+  button.tile:active .ic, button.hcard:active { transform: scale(.97); }
+  .bnav { grid-template-columns: repeat(5, 1fr); }
+  .bnav button { font-size: 12px; }
   @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 </style>
 
@@ -205,6 +229,30 @@
     <h1>Jabari Video Editor</h1>
     <p>Paste your Spanish script, add your voiceover and get a finished video with English subtitles. Everything runs in this page, so it costs nothing and nothing is uploaded.</p>
   </header>
+
+  <section id="homeView" class="home" aria-label="Home">
+    <div class="hhead">
+      <div class="brand"><img src="icon-192.png" alt="" width="46" height="46"><div><b>Jabari Video Editor</b><span>Create. Edit. Publish.</span></div></div>
+      <button type="button" id="hmTheme" class="round" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg></button>
+    </div>
+    <h2 class="hgs">Get started</h2>
+    <div class="hcards">
+      <button type="button" class="hcard" data-go="create"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><b>New video</b><small>Long, quiz, tutorial, robots</small></button>
+      <button type="button" class="hcard dark" data-go="videos"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M9 4v5M15 4v5"/></svg></span><b>My videos</b><small>Watch, download, post</small></button>
+    </div>
+    <div class="hstatus" id="hmStatus"></div>
+    <div class="hgrid">
+      <button type="button" class="tile" data-go="create" data-mode="long"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg></span>Long video</button>
+      <button type="button" class="tile" data-go="create" data-mode="quiz"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg></span>Quiz</button>
+      <button type="button" class="tile" data-go="create" data-mode="tutorial"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4zM8 20h8M12 16v4"/></svg></span>Tutorial</button>
+      <button type="button" class="tile" data-go="create" data-mode="robots"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9 16.5h6"/></svg></span>Robots story</button>
+      <button type="button" class="tile" data-go="editor"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></span>Quick editor</button>
+      <button type="button" class="tile" data-go="videos" data-f="draft"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg></span>Drafts</button>
+      <button type="button" class="tile" data-go="videos" data-f="video"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 20h14"/></svg></span>Post to YouTube</button>
+      <button type="button" class="tile" data-go="live"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.7 4.7a10.4 10.4 0 0 0 0 14.6M19.3 4.7a10.4 10.4 0 0 1 0 14.6"/></svg></span>Live chat</button>
+      <button type="button" class="tile" data-go="settings"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></span>Settings</button>
+    </div>
+  </section>
 
   <section id="factoryView" class="fx" hidden aria-label="Long video factory">
     <div class="panel">
@@ -524,7 +572,7 @@
     </section>
   </section>
 
-  <div class="grid" id="editorView">
+  <div class="grid" id="editorView" hidden>
     <section class="stage" aria-label="Video preview">
       <div class="screen" id="screen"><canvas id="cv" width="1280" height="720"></canvas></div>
       <div class="meter" aria-hidden="true"><span id="prog"></span></div>
@@ -732,7 +780,8 @@
   </div>
 
   <nav class="bnav" aria-label="Main sections">
-    <button type="button" id="tabShort" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg>Editor</button>
+    <button type="button" id="tabHome" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</button>
+    <button type="button" id="tabShort"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg>Editor</button>
     <button type="button" id="tabCreate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Create</button>
     <button type="button" id="tabVideos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M9 4v5M15 4v5"/></svg>My videos</button>
     <button type="button" id="tabLive"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.7 4.7a10.4 10.4 0 0 0 0 14.6M19.3 4.7a10.4 10.4 0 0 1 0 14.6"/></svg>Live</button>
@@ -2229,26 +2278,56 @@
   var timer = null;
 
   // Sections (bottom bar)
-  var VIEWS = { editor: 'tabShort', create: 'tabCreate', videos: 'tabVideos', live: 'tabLive' };
-  var view = 'editor';
+  var VIEWS = { home: 'tabHome', editor: 'tabShort', create: 'tabCreate', videos: 'tabVideos', live: 'tabLive' };
+  var view = 'home';
   function showView(v) {
-    if (!VIEWS[v]) v = 'editor';
-    if (!token && v !== 'editor') v = 'create';
+    if (!VIEWS[v]) v = 'home';
+    if (!token && v !== 'editor' && v !== 'home') v = 'create';
     view = v;
     Object.keys(VIEWS).forEach(function (k) {
       var b = $(VIEWS[k]);
       if (k === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
-    var fac = v !== 'editor';
-    $('editorView').hidden = fac;
+    var fac = v !== 'editor' && v !== 'home';
+    $('homeView').hidden = v !== 'home';
+    document.querySelector('.head').hidden = v === 'home';
+    $('editorView').hidden = v !== 'editor';
     $('factoryView').hidden = !fac;
     $('factoryView').setAttribute('data-view', v);
-    lsSet('jve-view', v); lsSet('jve-tab', fac ? 'long' : 'short');
+    lsSet('jve-tab', fac ? 'long' : 'short');
     var hp = document.querySelector('.head p'); if (hp) hp.hidden = fac;
     window.scrollTo(0, 0);
-    if (fac) { refreshUI(); if (v === 'videos') loadRuns(); } else stopTimer();
+    if (fac) { refreshUI(); if (v === 'videos') loadRuns(); } else { stopTimer(); if (v === 'home') updateHome(); else refreshUI(); }
   }
   Object.keys(VIEWS).forEach(function (k) { $(VIEWS[k]).addEventListener('click', function () { showView(k); }); });
+
+  // Home screen: tiles, connection status, light/dark switch
+  function updateHome() {
+    var el = $('hmStatus');
+    if (token) el.innerHTML = '<span><b class="dot">&#9679;</b> Connected to GitHub. Ready to make videos.</span>';
+    else el.innerHTML = '<span>Connect GitHub once to make long videos.</span><button type="button" class="primary" data-go="settings">Connect GitHub</button>';
+  }
+  $('homeView').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-go]'); if (!b) return;
+    var go = b.getAttribute('data-go'), mode = b.getAttribute('data-mode'), f = b.getAttribute('data-f');
+    if (go === 'settings') {
+      showView('create');
+      setTimeout(function () { var el = $('fxMake').hidden ? $('fxSetup') : document.querySelector('#fxMake .connected'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60);
+      return;
+    }
+    showView(go);
+    if (mode && token) { $('fxMode').value = mode; $('fxMode').dispatchEvent(new Event('change')); }
+    if (f) { var chip = document.querySelector('#fxFilter button[data-f="' + f + '"]'); if (chip) chip.click(); }
+  });
+  (function () {
+    var t = lsGet('jve-theme');
+    if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+    $('hmTheme').addEventListener('click', function () {
+      var cur = document.documentElement.getAttribute('data-theme') || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      var nx = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', nx); lsSet('jve-theme', nx);
+    });
+  })();
   document.querySelectorAll('#fxFilter button').forEach(function (b) {
     b.addEventListener('click', function () {
       $('fxRuns').setAttribute('data-filter', b.getAttribute('data-f'));
@@ -3109,7 +3188,7 @@
     if (document.hidden) stopTimer(); else if (!$('factoryView').hidden) loadRuns();
   });
 
-  (function () { var v = lsGet('jve-view') || (lsGet('jve-tab') === 'long' ? 'create' : 'editor'); if (v !== 'editor') showView(v); else refreshUI(); })();
+  showView('home');
 })();
 </script>
 </body>
