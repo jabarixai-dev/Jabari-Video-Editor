@@ -116,7 +116,10 @@ jobs:
         run: |
           set -o pipefail
           make_it() {
-            if printf '%s' "$LESSON" | grep -q '"mode":"robots"'; then
+            if printf '%s' "$LESSON" | grep -q '"mode":"twist"'; then
+              python factory/make_twist.py --config "$LESSON" --topic "$TOPIC" --voice "$VOICE" --channel "$CHANNEL" \
+                --minutes "$MINUTES" --format "$FORMAT" --text-size "$TEXT_SIZE" --out out --work "$RUNNER_TEMP/work"
+            elif printf '%s' "$LESSON" | grep -q '"mode":"robots"'; then
               python factory/make_robots.py --config "$LESSON" --topic "$TOPIC" --voice "$VOICE" --channel "$CHANNEL" \
                 --minutes "$MINUTES" --format "$FORMAT" --text-size "$TEXT_SIZE" --out out --work "$RUNNER_TEMP/work"
             elif printf '%s' "$LESSON" | grep -q '"mode"'; then
