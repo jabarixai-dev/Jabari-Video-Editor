@@ -262,10 +262,13 @@
         <ol>
           <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub: new fine-grained token</a>.</li>
           <li>Name it <code>video editor</code>, set Expiration to the longest allowed.</li>
-          <li>Repository access: Only select repositories, choose <code>Jabari-Video-Editor</code>.</li>
+          <li>Repository access: Only select repositories, choose <code class="repoName">Jabari-Video-Editor</code>.</li>
           <li>Permissions: <b>Actions</b> = Read and write. (Metadata read-only is added automatically.)</li>
           <li>Generate token, copy it and paste it below.</li>
         </ol>
+        <label for="fxRepo">Your GitHub repository (owner/name)
+          <input id="fxRepo" type="text" autocomplete="off" spellcheck="false" placeholder="yourname/video-editor">
+        </label>
         <label for="fxToken">GitHub token
           <input id="fxToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_...">
         </label>
@@ -2268,7 +2271,15 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var REPO = 'jabarixai-dev/Jabari-Video-Editor';
+  var DEFAULT_REPO = 'jabarixai-dev/Jabari-Video-Editor';
+  var REPO_RE = /^[\w.-]+\/[\w.-]+$/;
+  // The repository that makes the videos: saved on this phone, else taken from a github.io address, else the default.
+  var REPO = (function () {
+    try { var sv = localStorage.getItem('jve-repo'); if (sv && REPO_RE.test(sv)) return sv; } catch (e) {}
+    var m = location.hostname.match(/^([^.]+)\.github\.io$/i), seg = location.pathname.split('/')[1];
+    if (m && seg && REPO_RE.test(m[1] + '/' + seg)) return m[1] + '/' + seg;
+    return DEFAULT_REPO;
+  })();
   var API = 'https://api.github.com/repos/' + REPO;
   var KEY = 'jve-gh-token';
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -2383,17 +2394,28 @@
     if (token) loadChat();
   }
 
+  function setRepoName() {
+    $('fxRepo').value = REPO;
+    document.querySelectorAll('.repoName').forEach(function (e) { e.textContent = REPO.split('/')[1]; });
+  }
+  setRepoName();
+
   $('fxSaveToken').addEventListener('click', function () {
     var t = $('fxToken').value.trim();
     if (!t) { $('fxToken').focus(); return; }
+    var rp = $('fxRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/$/, '');
+    if (!REPO_RE.test(rp)) { alert('Type your repository as owner/name, for example yourname/video-editor.'); $('fxRepo').focus(); return; }
+    REPO = rp; API = 'https://api.github.com/repos/' + REPO;
     token = t;
     $('fxSaveToken').disabled = true;
     gh('/actions/workflows/long-video.yml').then(function () {
       lsSet(KEY, t); $('fxToken').value = '';
+      if (REPO !== DEFAULT_REPO) lsSet('jve-repo', REPO); else lsDel('jve-repo');
+      setRepoName();
       refreshUI(); loadRuns(); msg('Connected.', 'good');
     }).catch(function (e) {
       token = '';
-      alert('That token did not work (' + e.message + '). Check it has access to Jabari-Video-Editor with Actions: Read and write.');
+      alert('That token did not work (' + e.message + '). Check the repository name and that the token has access to it with Actions: Read and write.');
     }).then(function () { $('fxSaveToken').disabled = false; });
   });
 
