@@ -1,0 +1,109 @@
+TITLE: Jabari Ltd admin tour
+TITLE_SUB: The private dashboard, screen by screen
+INTRO: Welcome! This is a tour of the private admin side of the Jabari Ltd website, the part only the owner can see. Everything on screen is demo data, so nothing here is real.
+OUTRO: That is the whole admin. One sign-in gives you your money, your shop, your website visitors and your AI team in one place, built to be run from a phone.
+RECAP: Money covers overview, income, expenses, what you are owed, and a history of every change.
+RECAP: Business covers the shop, your website visitors and reviews, and the site editor.
+RECAP: The AI team drafts work, and nothing goes out until you approve it.
+RECAP: Settings connect Telegram, email, AI providers and backups.
+
+STEP 1: Signing in
+SAY: The admin lives at a private address on the same site, and it needs your sign-in.
+SAY: Use your email and password, or ask for a sign-in link by email.
+SAY: Search engines are told never to list this page.
+FOCUS: 190 30 540 970
+
+STEP 2: The menu
+SAY: Tap the menu button and you see everything in four groups.
+SAY: Money, Business, AI company and More.
+SAY: The Site editor in the Business group lets you open your website, tap anything on the page, and change its text, style and colours.
+FOCUS: 60 0 800 660
+
+STEP 3: Overview
+SAY: Overview is your money at a glance. Pick today, seven days, this month or thirty days at the top.
+SAY: Revenue is what you have earned, even if it is not paid yet. Cash received is money that has actually arrived.
+SAY: Outstanding is what clients still owe you. Expenses is what you spent.
+SAY: Estimated profit is revenue minus expenses, and cash profit is cash received minus expenses.
+FOCUS: 95 30 730 970
+
+STEP 4: Sources, chart and reports
+SAY: Scroll down to see where your money came from, split into offline jobs, client services and digital product sales.
+SAY: The chart shows revenue, cash and expenses over time.
+SAY: At the bottom you can download your income and expenses as a file for Excel or Google Sheets.
+FOCUS: 170 40 800 960
+
+STEP 5: Income
+SAY: Income lists every job and sale in the period you chose.
+SAY: You can filter by income type, client or product.
+SAY: Each line shows a badge. Paid, part paid, or owing.
+FOCUS: 150 30 800 970
+
+STEP 6: Add income
+SAY: Tap Add income to record a job or a sale.
+SAY: Enter the amount, the date, the client and what the job was for, then choose the income type and how it was paid.
+SAY: If the payment status is partial or outstanding, the rest shows up under Owed.
+SAY: If what you enter looks like something you already recorded, the app warns you about a possible duplicate.
+FOCUS: 80 30 1000 970
+
+STEP 7: Expenses
+SAY: Expenses works the same way for money going out.
+SAY: Each entry shows who you paid, what it was for, and the amount.
+SAY: Tap Add expense to record a new one.
+FOCUS: 190 30 420 970
+
+STEP 8: Owed
+SAY: Owed collects everything that is unpaid or only part paid.
+SAY: The total at the top is the money you are still waiting for, and the oldest jobs come first so you know who to follow up.
+FOCUS: 100 30 460 970
+
+STEP 9: History
+SAY: History is the record of every change, with the date and who made it.
+SAY: If a number ever looks wrong, this is where you check what happened.
+SAY: Be careful with the delete buttons here, because deleting removes an entry for good.
+FOCUS: 130 30 440 970
+
+STEP 10: Shop products
+SAY: The Shop is where you sell digital products.
+SAY: Each product has a name and a price, and a label that shows whether it is on sale.
+SAY: Tap New product to add one, with its description, price and the content or file the buyer receives.
+FOCUS: 140 20 500 980
+
+STEP 11: Shop orders
+SAY: The Orders tab shows who bought what.
+SAY: If the amount paid does not match the price, the order is flagged, so you can check it before you trust it.
+SAY: The Contacts tab keeps the people you can reach later.
+FOCUS: 140 20 670 980
+
+STEP 12: Website visitors
+SAY: The Website section shows what visitors do on your public site.
+SAY: Visitors lists the people who left their details, with a New badge until you have dealt with them.
+SAY: Facts are the approved answers your website chat assistant may use, and Chats shows recent conversations.
+FOCUS: 90 20 360 980
+
+STEP 13: Reviews
+SAY: When a visitor leaves a review, it stays hidden until you approve it.
+SAY: Tap Approve to show it on your site, Hide to take it down, or Delete to remove it for good.
+FOCUS: 200 20 680 980
+
+STEP 14: AI team, waiting for you
+SAY: The AI team is a set of employees that draft work for you, such as posts, emails and product ideas.
+SAY: Everything they write lands in Waiting for you. Nothing is sent or published until you approve it.
+SAY: If no AI provider is switched on yet, the page tells you, and the employees cannot work until you switch one on.
+FOCUS: 110 20 400 980
+
+STEP 15: Employees
+SAY: The Employees tab lists your AI staff, each with a job title and a daily limit on how much they can use.
+SAY: You can add a new employee, switch one on or off, or tap Run queued tasks now to start the waiting work.
+FOCUS: 290 20 620 980
+
+STEP 16: Settings
+SAY: Settings has six tabs.
+SAY: Connect Telegram, turn automatic email on or off with a daily limit, set up Autopilot, choose your AI providers, add outside connections, make a backup, and manage your account.
+SAY: Automatic email stays off until you switch it on.
+FOCUS: 90 20 250 980
+
+STEP 17: AI providers
+SAY: AI providers is where you choose which AI service powers your team.
+SAY: Test checks that a provider works, and Switch on turns it on.
+SAY: The secret key is kept safely on the server, and the page only shows its name.
+FOCUS: 290 20 510 980
