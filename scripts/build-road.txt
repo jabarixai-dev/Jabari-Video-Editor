@@ -1,0 +1,14 @@
+# Build-It: the road. One narrated line per row. Format: [beat] text
+[narrow] On a narrow road, two vehicles meet head on, and one of them has to back up.
+[two] So you add a second lane, and now both can pass.
+[wait] But a driver waiting to turn left holds up everyone behind.
+[turn] So you add a middle lane, just for turning.
+[busy] Then more cars arrive, and even that is not enough.
+[four] So you widen the road to four lanes, two in each direction.
+[light] But every time the light turns red, all four lanes freeze at once.
+[fly] So you build a flyover, and the straight traffic glides right over the junction.
+[stuck] But the cars that want to turn are still stuck down below.
+[round] So you add a roundabout, and they circle round without crossing.
+[heavy] Until the traffic gets heavy, and nobody can find a gap to get in.
+[lift] So you lift the roundabout up on ramps, and let the rest pass underneath.
+[end] Three levels, three directions, and not one traffic light. Congratulations, you just designed a modern interchange.
