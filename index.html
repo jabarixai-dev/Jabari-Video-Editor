@@ -241,6 +241,9 @@
       <button type="button" class="hcard dark" data-go="videos"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M9 4v5M15 4v5"/></svg></span><b>My videos</b><small>Watch, download, post</small></button>
     </div>
     <div class="hstatus" id="hmStatus"></div>
+    <div class="hstatus" id="hmHow" style="padding:0;overflow:hidden">
+      <button type="button" id="hmHowBtn" class="hcard dark" style="width:100%;flex-direction:row;gap:12px;align-items:center;text-align:left"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/></svg></span><span><b>How to use the app</b><small style="display:block">5-minute video tour of every feature (about 16 MB, loads only when you press play)</small></span></button>
+    </div>
     <div class="hgrid">
       <button type="button" class="tile" data-go="create" data-mode="long"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg></span>Long video</button>
       <button type="button" class="tile" data-go="create" data-mode="quiz"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg></span>Quiz</button>
@@ -2399,6 +2402,10 @@
     document.querySelectorAll('.repoName').forEach(function (e) { e.textContent = REPO.split('/')[1]; });
   }
   setRepoName();
+
+  $('hmHowBtn').addEventListener('click', function () {
+    $('hmHow').innerHTML = '<video controls autoplay playsinline preload="auto" src="assets/how-to.mp4" style="display:block;width:100%;max-height:70vh;background:#000"></video>';
+  });
 
   $('fxSaveToken').addEventListener('click', function () {
     var t = $('fxToken').value.trim();
