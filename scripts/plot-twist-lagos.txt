@@ -1,0 +1,26 @@
+# Plot Twist Lab - first test video: What If Every Car in Lagos Suddenly Stopped Moving?
+# An illustrative simulation of an imaginary district. No real statistics.
+[wide] What if every car in Lagos suddenly stopped moving? Not slowed down. Not stuck at a red light. Stopped. All of them, at the same second.
+[fly] This is an imaginary district, simulated from above: wide avenues, busy junctions, a lagoon on the edge, and traffic that never really sleeps.
+CARD: ILLUSTRATIVE SIMULATION | An imaginary district. Not real data.
+[bus] Meet the yellow danfo. It is full of people heading home, and it knows these streets by heart.
+[junction] Around it, cars, taxis and trucks flow through the traffic lights. Green, go. Red, wait. Just another evening.
+[junction] Everything looks normal. Everything is moving. For now.
+[stop] Now. Stop.
+[stop] Brakes squeal. Horns blare. And then, a very strange quiet.
+[queue] But the city does not know that yet. Cars keep arriving at the edges of the map, and they roll straight into the back of the line.
+[pullback] Every second, the queue grows. One short line becomes a long snake. It spills into the next street, and the next one.
+[pullback] Soon, every junction is blocked, in every direction. The whole district is one giant parking lot.
+[siren] And then you hear it. A siren. An ambulance, trapped in the middle of the queue.
+[siren] It has flashing lights. It has the right of way. But it has nowhere to go.
+[people] Then something happens that nobody planned. A door opens. Then another. People start climbing out of their cars.
+[people] They look around. They check the time. And one by one, they start to walk.
+[bikes] Motorbikes slip through the gaps that cars cannot use. Slowly, the street starts moving again, just not the way it used to.
+[people] Walkers pass the buses. They pass the taxis. They pass the very same cars that were speeding past them a minute ago.
+[lagoon] Out on the lagoon, a ferry glides by. No traffic. No jam. It never noticed a thing.
+[twist] And here is the plot twist.
+[twist] The city did not stop. Only the cars did.
+CARD: THE CITY DIDN'T STOP | ONLY THE CARS DID
+[twist] The people, the bikes, the boats, everything that was not stuck in a queue kept on moving. And in this simulation, the fastest way across the district became walking.
+[end] So the next time you are stuck in a jam, ask yourself: is the road really the problem, or is it how everyone is trying to use it?
+[end] MESSAGE: A city does not move because of its cars. It moves because of its people.
