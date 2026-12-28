@@ -1,0 +1,572 @@
+#!/usr/bin/env python3
+"""Robot story videos with several settings (night rooftop, road, workshop, mountain, storm, summit).
+
+Two cartoon robots, Red and Blue, act out the story while a voice tells it. A robot's mouth opens and closes with the
+sound of its own voice. Everything is drawn by code and every voice is a free Edge voice.
+
+Script: one row per line,   [scene pose] Speaker: spoken text || English subtitle
+   scenes: night road workshop mountain storm summit (stays the same until you change it)
+   poses : idle talk sad think shrug walk tired tinker fail success climb slip down getup reach cheer look point
+   speaker: N (narrator, optional) R (Red) B (Blue). Red and Blue open their mouths when they speak.
+The spoken text can be any language the voices cover (Spanish by default); the subtitles are the English part.
+"""
+import argparse
+import asyncio
+import json
+import math
+import multiprocessing as mp
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import make_video as mv  # noqa: E402
+import make_robots as mr  # noqa: E402
+import story_scenes as ss  # noqa: E402
+from make_video import log  # noqa: E402
+
+FPS = 24
+SR = mr.SR
+POSES = {"idle", "talk", "sad", "think", "shrug", "walk", "tired", "tinker", "fail", "success", "climb", "slip", "down", "getup",
+         "reach", "cheer", "look", "point"}
+SCROLL = {"walk": 130.0, "tired": 70.0}
+G = {}
+
+
+def sm(x):
+    x = min(max(x, 0.0), 1.0)
+    return x * x * (3 - 2 * x)
+
+
+def lerp(a, b, k):
+    return a + (b - a) * k
+
+
+# ------------------------------------------------------------------ script
+def parse_script(text):
+    lines, scene, pose = [], "night", "idle"
+    for raw in text.splitlines():
+        s = raw.strip()
+        if not s or s.startswith("#"):
+            continue
+        tags = []
+        m = re.match(r"^\[([^\]]*)\]\s*(.*)$", s)
+        if m:
+            tags = m.group(1).lower().split()
+            s = m.group(2)
+        who = "N"
+        m = re.match(r"^([NRB]):\s*(.*)$", s)
+        if m:
+            who, s = m.group(1), m.group(2)
+        if "||" in s:
+            spoken, sub = [x.strip() for x in s.split("||", 1)]
+        else:
+            spoken, sub = s.strip(), ""
+        new_pose = None
+        for tg in tags:
+            if tg in ss.NAMES:
+                scene = tg
+            elif tg in POSES:
+                new_pose = tg
+        pose = new_pose or ("talk" if who != "N" else "idle")
+        if spoken:
+            lines.append(dict(scene=scene, pose=pose, who=who, spoken=spoken, sub=sub))
+    if not lines:
+        sys.exit("The script is empty.")
+    return lines
+
+
+# ------------------------------------------------------------------ voices
+def voices(a):
+    lang = a.language
+    nar = mv.pick_voice(a.voice, lang)
+    alt = {"es": ("jorge", "elvira"), "en": ("guy", "aria")}.get(lang, ("guy", "aria"))
+    red = mv.pick_voice(alt[0], lang)
+    blue = mv.pick_voice(alt[1], lang)
+    return {"N": nar, "R": red, "B": blue}
+
+
+def build_audio(lines, a, work):
+    d = work / "tts"
+    d.mkdir(parents=True, exist_ok=True)
+    vc = voices(a)
+    log(f"Voices: narrator {vc['N']}, Red {vc['R']}, Blue {vc['B']}")
+    base = [d / f"l{i:02d}" for i in range(len(lines))]
+    if a.offline_test:
+        for i, ln in enumerate(lines):
+            n = len(ln["spoken"].split())
+            mv.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"sine=frequency={140 + 40 * (i % 3)}:sample_rate={SR}", "-af",
+                    "tremolo=f=5:d=0.9,volume=0.2", "-t", f"{max(1.2, n / 2.5):.2f}", "-sample_fmt", "s16", "-ac", "1", str(base[i].with_suffix(".wav"))])
+    else:
+        async def go():
+            sem = asyncio.Semaphore(4)
+            await asyncio.gather(*[mv._tts_one(ln["spoken"], vc[ln["who"]], a.rate, base[i].with_suffix(".mp3"), sem)
+                                   for i, ln in enumerate(lines)])
+        asyncio.run(go())
+        for i in range(len(lines)):
+            mv.mp3_to_pcm(base[i].with_suffix(".mp3"), base[i].with_suffix(".wav"))
+    t = a.lead
+    out = np.zeros(int((a.lead + 4) * SR), dtype=np.int16)
+    timing, pcms = [], []
+    for i, ln in enumerate(lines):
+        pcm = mr.trim(mr.read_wav(base[i].with_suffix(".wav")))
+        s = int(t * SR)
+        need = s + len(pcm) + SR * 3
+        if need > len(out):
+            out = np.concatenate([out, np.zeros(need - len(out), dtype=np.int16)])
+        out[s:s + len(pcm)] = pcm
+        dur = len(pcm) / SR
+        timing.append((t, t + dur))
+        pcms.append(pcm)
+        nxt = lines[i + 1] if i + 1 < len(lines) else None
+        gap = a.gap + (0.35 if nxt and nxt["scene"] != ln["scene"] else 0.0)
+        t += dur + gap
+    total = timing[-1][1] + a.tail
+    out = out[:int(total * SR)]
+    if len(out) < int(total * SR):
+        out = np.concatenate([out, np.zeros(int(total * SR) - len(out), dtype=np.int16)])
+    return out, timing, pcms, total
+
+
+def mouth_curves(lines, timing, pcms, total):
+    """Per-frame mouth opening (0..1) for Red and Blue, from the loudness of their own voice."""
+    n = int(total * FPS) + 2
+    cur = {"R": np.zeros(n, np.float32), "B": np.zeros(n, np.float32)}
+    for ln, (t0, t1), pcm in zip(lines, timing, pcms):
+        if ln["who"] not in cur or len(pcm) < 10:
+            continue
+        x = pcm.astype(np.float32) / 32768.0
+        hop = SR / FPS
+        k = int(len(x) / hop) + 1
+        env = np.array([np.sqrt(np.mean(x[int(i * hop):int((i + 1) * hop + hop * 0.5)] ** 2) + 1e-9) if int(i * hop) < len(x) else 0.0 for i in range(k)], np.float32)
+        env = np.nan_to_num(env)
+        ref = np.percentile(env, 88) + 1e-6
+        m = np.clip(env / ref, 0, 1.0) ** 0.8
+        m[env < ref * 0.12] = 0.0
+        m = np.convolve(m, [0.25, 0.5, 0.25], mode="same")
+        f0 = int(round(t0 * FPS))
+        cur[ln["who"]][f0:f0 + len(m)] = m[:max(0, n - f0)][:len(cur[ln["who"]][f0:f0 + len(m)])]
+    return cur
+
+
+# ------------------------------------------------------------------ acting
+def act(pose, who, lt, p, t, name, speaking):
+    """Pose of one robot. who: 'R' or 'B'. lt: seconds into the line, p: 0..1 through it, t: video time."""
+    a = dict(lean=0.0, sy=1.0, hop=0.0, aL=12.0, aR=12.0, look=0.0, eyes="n", dx=0.0)
+    sway = math.sin(t * 1.6 + (0 if who == "R" else 1.9)) * 2.0
+    a["hop"] = sway
+    a["look"] = 0.7 if who == "R" else -0.7
+    if speaking:
+        a["aR" if who == "B" else "aL"] = 28 + 24 * math.sin(t * 5.3)
+        a["hop"] -= 3 * abs(math.sin(t * 5.4))
+    hero = who == "R"
+    if pose == "sad":
+        if hero:
+            a.update(lean=26, sy=0.94, eyes="sad", aL=6, aR=6, look=0.0)
+        else:
+            a.update(lean=-8, eyes="n", aR=70 + 6 * math.sin(t * 2), look=0.8)
+    elif pose == "think":
+        if hero:
+            a.update(eyes="think", aR=125 + 8 * math.sin(t * 1.4), lean=6)
+        else:
+            a.update(look=0.9)
+    elif pose == "shrug":
+        a.update(aL=58 + 10 * math.sin(t * 3), aR=58 + 10 * math.sin(t * 3), sy=0.98, hop=a["hop"] + 3 * abs(math.sin(t * 3)))
+    elif pose in ("walk", "tired"):
+        tired = pose == "tired"
+        sp = 3.6 if tired else 5.4
+        sw = math.sin(t * sp)
+        a.update(hop=-abs(math.sin(t * sp)) * (6 if tired else 10), aL=12 + 28 * sw, aR=12 - 28 * sw,
+                 lean=(20 if tired and hero else 6), look=0.0, eyes="sad" if (tired and hero) else "n", sy=0.97 if tired and hero else 1.0)
+    elif pose == "tinker":
+        if hero:
+            a.update(aL=70 + 40 * math.sin(t * 9), aR=60 + 40 * math.sin(t * 9 + 2), lean=10, look=0.0, eyes="determined")
+        else:
+            a.update(look=0.9, aR=40)
+    elif pose == "fail":
+        k = sm(lt / 0.25)
+        if hero:
+            a.update(sy=1 - 0.08 * k, hop=a["hop"] + 5 * math.sin(t * 40) * (1 - sm((lt - 0.6) / 0.8)), aL=120 * k + 12, aR=120 * k + 12,
+                     eyes="wide", lean=-6)
+        else:
+            a.update(eyes="wide", aL=100 * k + 12, aR=100 * k + 12, lean=-10)
+    elif pose == "success":
+        k = sm(lt / 0.4)
+        a.update(aL=12 + 150 * k, aR=12 + 150 * k, hop=-abs(math.sin(t * 6)) * 22 * k, eyes="happy")
+    elif pose == "climb":
+        sw = math.sin(t * 4.6)
+        a.update(aL=95 + 55 * sw, aR=95 - 55 * sw, hop=-abs(math.sin(t * 4.6)) * 7, lean=-10 if hero else -10, eyes="determined" if hero else "n", look=0.0)
+    elif pose == "slip":
+        k = sm(lt / 1.1)
+        if hero:
+            a.update(lean=-30 * sm(lt / 0.35) + 118 * sm((lt - 0.35) / 0.8), sy=1 - 0.45 * k, aL=150 * (1 - k) + 40, aR=150 * (1 - k) + 40, eyes="wide")
+        else:
+            a.update(eyes="wide", aL=120, aR=120, lean=-12)
+    elif pose == "down":
+        if hero:
+            a.update(lean=118, sy=0.55, eyes="sad", aL=30, aR=30, look=0.0)
+        else:
+            a.update(sy=0.84, lean=-14, aR=88 + 6 * math.sin(t * 2), eyes="n", look=0.9)
+    elif pose == "getup":
+        k = sm(p * 1.15)
+        if hero:
+            a.update(lean=118 * (1 - k), sy=0.55 + 0.45 * k, eyes="determined", aL=60, aR=60)
+        else:
+            a.update(sy=0.84 + 0.16 * k, aR=88, eyes="happy" if k > 0.8 else "n", lean=-12 * (1 - k))
+    elif pose == "reach":
+        if hero:
+            a.update(lean=14, look=-0.8, eyes="sad", aR=70)
+        else:
+            a.update(aR=92 + 6 * math.sin(t * 2.5), lean=-14)
+    elif pose == "cheer":
+        a.update(aL=12 + 148 * sm(lt / 0.4), aR=12 + 148 * sm(lt / 0.4), hop=-abs(math.sin(t * 5 + (0 if hero else 1))) * 20, eyes="happy", look=0.0)
+    elif pose == "look":
+        a.update(look=0.9 if hero else 0.9, aR=10, eyes="n")
+    elif pose == "point":
+        if hero:
+            a.update(aR=105 + 6 * math.sin(t * 2), look=0.9, eyes="determined")
+        else:
+            a.update(look=0.9)
+    elif pose == "talk":
+        pass
+    # standing next to somebody who is sad / fallen: gentler eyes
+    return a
+
+
+def blend(a, b, k):
+    out = {}
+    for key in a:
+        if isinstance(a[key], str):
+            out[key] = b[key] if k > 0.35 else a[key]
+        else:
+            out[key] = lerp(a[key], b[key], k)
+    return out
+
+
+def layout(scene, who, name, rx, t, pose=""):
+    """x position (design canvas) of a robot; the mountain uses the climbing progress rx."""
+    if name == "mountain" or name == "storm":
+        near = pose in ("reach", "getup", "down", "slip")
+        return rx if who == "R" else rx - (120 if near else 240)
+    pos = {"night": (700, 1040), "road": (800, 1060), "workshop": (880, 1190), "summit": (700, 1010)}[name]
+    return pos[0] if who == "R" else pos[1]
+
+
+# ------------------------------------------------------------------ plan: per frame states
+def plan(lines, timing, total):
+    n = int(total * FPS) + 2
+    starts = [a for a, b in timing]
+    ends = [b for a, b in timing]
+    states = []
+    scroll = 0.0
+    rx = 380.0
+    prev_scene = None
+    scene_t0 = 0.0
+    scene_u = []
+    # scene intervals for the progress value u (used by the sunrise)
+    spans = {}
+    for i, ln in enumerate(lines):
+        sc = ln["scene"]
+        s0 = starts[i]
+        j = i
+        while j + 1 < len(lines) and lines[j + 1]["scene"] == sc:
+            j += 1
+        spans.setdefault(i, (s0, ends[j] + 0.4))
+    run_start = {}
+    for i, ln in enumerate(lines):
+        if i == 0 or lines[i - 1]["scene"] != ln["scene"]:
+            run_start[i] = i
+        else:
+            run_start[i] = run_start[i - 1]
+    bulb_t = None
+    for i, ln in enumerate(lines):
+        if ln["scene"] == "workshop" and ln["pose"] == "success" and bulb_t is None:
+            bulb_t = starts[i] + 0.2
+    dt = 1.0 / FPS
+    for f in range(n):
+        t = f * dt
+        li = 0
+        for k in range(len(lines)):
+            if t >= starts[k] - 0.2:
+                li = k
+        ln = lines[li]
+        lt = max(0.0, t - starts[li])
+        dur = max(ends[li] - starts[li], 0.5)
+        p = min(lt / dur, 1.0)
+        name = ln["scene"]
+        if name != prev_scene:
+            prev_scene = name
+            rx = 380.0
+            scene_t0 = t
+        pose = ln["pose"]
+        scroll += SCROLL.get(pose, 0.0) * dt if t >= starts[0] - 0.2 else 0.0
+        if name in ("mountain", "storm") and pose == "climb":
+            rx = min(rx + 52.0 * dt, 1480.0)
+        elif name in ("mountain", "storm") and pose == "getup":
+            rx = min(rx + 14.0 * dt, 1480.0)
+        # who is talking now
+        speaking = ln["who"] if (starts[li] - 0.05 <= t <= ends[li] + 0.1) else None
+        cur = {}
+        for who in ("R", "B"):
+            cur[who] = act(pose, who, lt, p, t, name, speaking == who)
+        # smooth change from the previous line's pose
+        if li > 0:
+            pl = lines[li - 1]
+            pv = {w: act(pl["pose"], w, ends[li - 1] - starts[li - 1], 1.0, t, pl["scene"], False) for w in ("R", "B")}
+            k = sm(lt / 0.5)
+            for w in ("R", "B"):
+                cur[w] = blend(pv[w], cur[w], k)
+        sc_obj = ss.build(name)
+        st = {}
+        for w in ("R", "B"):
+            x = layout(name, w, name, rx, t, pose)
+            st[w] = dict(cur[w])
+            st[w]["x"] = x
+        # blend positions after a scene change
+        if li > 0 and lines[li - 1]["scene"] != name:
+            k = sm(lt / 0.6)
+            oldn = lines[li - 1]["scene"]
+            for w in ("R", "B"):
+                st[w]["x"] = lerp(layout(oldn, w, oldn, 1300.0, t), st[w]["x"], k)
+        u0, u1 = spans[run_start[li]] if run_start[li] in spans else (0, total)
+        u = min(max((t - u0) / max(u1 - u0, 1.0), 0.0), 1.0)
+        trans = None
+        if li > 0 and lines[li - 1]["scene"] != name and lt < 0.8:
+            trans = (lines[li - 1]["scene"], 1.0 - sm(lt / 0.8))
+        states.append(dict(t=t, li=li, lt=lt, scene=name, pose=pose, scroll=scroll, u=u, st=st, trans=trans, speaking=speaking,
+                           bulb=(0.0 if bulb_t is None else sm((t - bulb_t) / 0.7) if name == "workshop" else 0.0)))
+    return states
+
+
+# ------------------------------------------------------------------ rendering
+_fonts = {}
+_subs = {}
+
+
+def sub_img(text):
+    if text in _subs:
+        return _subs[text]
+    f = mr.get_font(int(40 * G["TS"]))
+    words, lines, cur = text.split(), [], ""
+    for w in words:
+        trial = (cur + " " + w).strip()
+        if cur and f.getlength(trial) > 1080:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = trial
+    lines.append(cur)
+    lh = int(48 * G["TS"])
+    im = Image.new("RGBA", (1280, lh * len(lines) + 20), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    y = 8
+    for ln in lines:
+        d.text((640, y + lh / 2), ln, font=f, fill=(255, 255, 255, 255), anchor="mm", stroke_width=6, stroke_fill=(10, 8, 18, 255))
+        y += lh
+    _subs[text] = im
+    return im
+
+
+def draw_world(S, fr):
+    sc = ss.build(S["scene"])
+    base = sc.draw(S["t"], S["scroll"], S["u"])
+    if S["trans"]:
+        old = ss.build(S["trans"][0]).draw(S["t"], S["scroll"], 1.0)
+        base = base * (1 - S["trans"][1]) + old * S["trans"][1]
+    fr[:] = base
+    if S["scene"] == "workshop" and S["bulb"] > 0:
+        b = S["bulb"]
+        mr.glow(fr, 980, 690, 420, (1.0, 0.86, 0.5), 0.8 * b)
+        mr.blob(fr, 980, 700, 20, 26, (1.0, 0.95, 0.7), emis=0.9 * b, gloss=0.3)
+        mr.blob(fr, 980, 730, 12, 12, (0.4, 0.4, 0.45))
+
+
+def render(f):
+    S = G["states"][min(f, len(G["states"]) - 1)]
+    fr = np.empty((mr.H, mr.W, 3), np.float32)
+    draw_world(S, fr)
+    sc = ss.build(S["scene"])
+    # robots: Blue behind Red when Blue is further left, so they never hide each other badly
+    order = ["B", "R"] if S["st"]["B"]["x"] < S["st"]["R"]["x"] else ["R", "B"]
+    spec = {"R": mr.RED, "B": mr.BLUE}
+    for w in order:
+        s = S["st"][w]
+        x = s["x"]
+        fy = sc.ground_y(x) if S["scene"] in ("mountain", "storm") else sc.floor
+        tilt = 0.0
+        look = s["look"]
+        if S["scene"] in ("mountain", "storm"):
+            look = look * 0.5
+        mo = G["mouth"][w][min(f, len(G["mouth"][w]) - 1)]
+        st = dict(sx=1 + (1 - s["sy"]) * 0.45, sy=s["sy"], lean=s["lean"], hop=s["hop"], armL=s["aL"], armR=s["aR"], look=look,
+                  eyes=s["eyes"], blink=(int(S["t"] * 3) % 11 == 0 and (S["t"] * 3) % 1 < 0.25), t=S["t"],
+                  chest=0.45 + 0.25 * math.sin(S["t"] * 3), lookv=-1 if s["eyes"] == "think" else 0, mouth=float(mo))
+        mr.draw_robot(fr, spec[w], x, fy, 1.0, st)
+    if S["pose"] == "fail" and S["scene"] == "workshop":
+        lt = S["lt"]
+        for i in range(7):
+            k = min(max((lt - 0.12 * i) / 1.6, 0), 1)
+            if 0 < k < 1:
+                mr.blob(fr, 900 + 16 * i - 40 + 22 * math.sin(i + lt * 3), 560 - 160 * k - 10 * i, 26 + 38 * k, 22 + 30 * k,
+                        (0.42, 0.42, 0.46), alpha=0.6 * (1 - k), gloss=0.0)
+    img = np.clip(fr[mr.CROP[0]:mr.CROP[1]], 0, 255).astype(np.uint8)
+    im = Image.fromarray(img).resize((mr.OW, mr.OH), Image.BILINEAR)
+    if S["scene"] == "storm":
+        d = ImageDraw.Draw(im, "RGBA")
+        rng = np.random.RandomState(f % 7)
+        for _ in range(110):
+            x, y = rng.randint(0, 1280), rng.randint(0, 720)
+            d.line([x, y, x - 8, y + 26], fill=(200, 214, 240, 120), width=2)
+    # subtitles
+    li = S["li"]
+    a, b = G["timing"][li]
+    sub = G["lines"][li]["sub"]
+    t = S["t"]
+    if sub and a - 0.1 <= t <= b + 0.35:
+        sp = sub_img(sub)
+        im.paste(sp, (0, 718 - sp.size[1] - 6), sp)
+    tot = G["total"]
+    k = min(1.0, t / 0.5) * min(1.0, (tot - t) / 0.9)
+    if k < 1:
+        im = Image.blend(Image.new("RGB", im.size, (0, 0, 0)), im.convert("RGB"), k)
+    return im.convert("RGB").tobytes()
+
+
+# ------------------------------------------------------------------ sound
+def make_sfx(lines, timing, states, total, music=True):
+    import make_twist as mt
+    n = int(total * SR)
+    rng = np.random.RandomState(5)
+    out = np.zeros(n, np.float32)
+    mt_SR = mt.SR
+    for i, ln in enumerate(lines):
+        t0 = timing[i][0]
+        pose = ln["pose"]
+        if pose == "slip":
+            k = int(0.6 * SR)
+            tt = np.arange(k) / SR
+            mt.put(out, (np.sin(2 * np.pi * 60 * tt) * np.exp(-tt / 0.18) * 0.45).astype(np.float32), t0 + 0.55)
+        if pose == "fail":
+            k = int(0.9 * SR)
+            tt = np.arange(k) / SR
+            mt.put(out, (mt.bandpass(rng.randn(k).astype(np.float32), 200, 2500) * np.exp(-tt / 0.2) * 0.30 +
+                         np.sin(2 * np.pi * 80 * tt) * np.exp(-tt / 0.3) * 0.35).astype(np.float32), t0 + 0.05)
+        if pose == "success":
+            for j, fq in enumerate((784, 988, 1175, 1568)):
+                mt.put(out, (mt.tone(fq, 0.5, "sine") * 0.10).astype(np.float32), t0 + 0.1 + 0.11 * j)
+        if pose in ("walk", "tired", "climb"):
+            step = 0.5 if pose != "tired" else 0.85
+            e = timing[i][1]
+            tt_ = t0
+            while tt_ < e:
+                k = int(0.12 * SR)
+                x = np.arange(k) / SR
+                mt.put(out, (mt.bandpass(rng.randn(k).astype(np.float32), 120, 900) * np.exp(-x / 0.03) * 0.12).astype(np.float32), tt_)
+                tt_ += step
+        if ln["scene"] == "storm":
+            pass
+    # rain and wind under the storm lines
+    st = [i for i, ln in enumerate(lines) if ln["scene"] == "storm"]
+    if st:
+        a, b = timing[st[0]][0], timing[st[-1]][1]
+        env = mt.env_curve(n, [(0, 0), (a - 0.5, 0), (a + 0.8, 1), (b, 1), (b + 1.0, 0), (total, 0)])
+        x = rng.randn(n).astype(np.float32)
+        out += mt.bandpass(x / (np.std(x) + 1e-6), 1500, 6000) * 0.05 * env
+        out += mt.bandpass(x / (np.std(x) + 1e-6), 60, 300) * 0.05 * env
+    if music:
+        out += mt.make_music(total, None, None) * 0.9
+    return out
+
+
+# ------------------------------------------------------------------ main
+def main():
+    ap = argparse.ArgumentParser(description="Robot story videos with several settings.")
+    ap.add_argument("--topic", default="")
+    ap.add_argument("--script-file", default="")
+    ap.add_argument("--config", default="")
+    ap.add_argument("--voice", default="auto")
+    ap.add_argument("--language", default="es")
+    ap.add_argument("--rate", default="-3%")
+    ap.add_argument("--music", default="yes")
+    ap.add_argument("--channel", default="")
+    ap.add_argument("--lead", type=float, default=0.8)
+    ap.add_argument("--gap", type=float, default=0.35)
+    ap.add_argument("--tail", type=float, default=3.0)
+    ap.add_argument("--out", default="out")
+    ap.add_argument("--work", default="work")
+    ap.add_argument("--offline-test", action="store_true")
+    ap.add_argument("--only-frames", default="")
+    ap.add_argument("--workers", type=int, default=0)
+    ap.add_argument("--format", default="horizontal")
+    ap.add_argument("--text-size", default="normal")
+    ap.add_argument("--minutes", type=float, default=5.0)
+    a = ap.parse_args()
+    cfg = json.loads(a.config) if a.config.strip() else {}
+    for k in ("rate", "music", "language"):
+        if cfg.get(k):
+            setattr(a, k, str(cfg[k]))
+    out, work = Path(a.out), Path(a.work)
+    out.mkdir(parents=True, exist_ok=True)
+    work.mkdir(parents=True, exist_ok=True)
+    title = (a.topic or "Robot story").strip()
+    script = mv.unpack_text(cfg.get("draft_text") or "") or cfg.get("script") or \
+        (Path(a.script_file).read_text(encoding="utf-8") if a.script_file else "")
+    if not script.strip():
+        sys.exit("Give the story script (script or draft_text).")
+    lines = parse_script(script)
+    log(f"{len(lines)} story lines")
+    mr.set_layout(False, a.text_size)
+    pcm, timing, pcms, total = build_audio(lines, a, work)
+    log(f"Narration ready: {total:.1f} s")
+    states = plan(lines, timing, total)
+    mouth = mouth_curves(lines, timing, pcms, total)
+    sfx = make_sfx(lines, timing, states, total, music=str(a.music).lower() not in ("no", "0", "false", "off"))
+    mixed = pcm.astype(np.float32) / 32768.0 * 0.95
+    nn = min(len(mixed), len(sfx))
+    mixed[:nn] += sfx[:nn]
+    peak = float(np.max(np.abs(mixed))) or 1.0
+    if peak > 0.97:
+        mixed *= 0.97 / peak
+    wav = work / "audio.wav"
+    mr.write_wav(wav, (mixed * 32767).astype(np.int16))
+    G.update(states=states, mouth=mouth, lines=lines, timing=timing, total=total, TS=mr.TS)
+    frames = int(total * FPS) + 1
+    if a.only_frames:
+        for fi in [int(x) for x in a.only_frames.split(",")]:
+            Image.frombytes("RGB", (mr.OW, mr.OH), render(min(fi, frames - 1))).save(work / f"frame_{fi:05d}.png")
+            log(f"saved frame {fi}")
+        return
+    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{mr.OW}x{mr.OH}", "-r", str(FPS),
+                            "-i", "-", "-i", str(wav), "-c:v", "libx264", "-preset", "veryfast", "-crf", "27", "-maxrate", "2000k",
+                            "-bufsize", "4000k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "112k", "-shortest",
+                            "-movflags", "+faststart", str(out / "video.mp4")], stdin=subprocess.PIPE)
+    workers = a.workers or max(1, os.cpu_count() or 1)
+    t0 = time.time()
+    log(f"Rendering {frames} frames with {workers} worker(s)")
+    with mp.get_context("fork").Pool(workers) as pool:
+        for i, raw in enumerate(pool.imap(render, range(frames), chunksize=3)):
+            enc.stdin.write(raw)
+            if i % 240 == 0:
+                log(f"  frame {i}/{frames} ({time.time() - t0:.0f}s)")
+    enc.stdin.close()
+    if enc.wait() != 0:
+        sys.exit("ffmpeg failed to encode the video")
+    Image.frombytes("RGB", (mr.OW, mr.OH), render(min(int(total * 0.55 * FPS), frames - 1))).save(out / "thumbnail.jpg", quality=88)
+    with open(out / "captions.srt", "w", encoding="utf-8") as fh:
+        for i, ln in enumerate(lines, 1):
+            fh.write(f"{i}\n{mr.srt_time(timing[i - 1][0])} --> {mr.srt_time(timing[i - 1][1])}\n{ln['sub'] or ln['spoken']}\n\n")
+    (out / "youtube.txt").write_text(f"TITLE: {title}\n\nDESCRIPTION:\n" + " ".join(l["spoken"] for l in lines) + "\n\n#motivacion #historia #superacion\n", encoding="utf-8")
+    size = (out / "video.mp4").stat().st_size / 1e6
+    (out / "summary.json").write_text(json.dumps({"title_es": title, "title_en": title, "format": "horizontal", "minutes": round(total / 60, 1),
+                                                  "size_mb": round(size, 1), "requested_minutes": round(total / 60, 1), "problem": ""}, indent=2), encoding="utf-8")
+    log(f"Done: {out / 'video.mp4'} - {total:.0f} s, {size:.1f} MB (took {(time.time() - t0) / 60:.1f} min)")
+
+
+if __name__ == "__main__":
+    main()

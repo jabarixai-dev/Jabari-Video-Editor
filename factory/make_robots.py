@@ -369,6 +369,13 @@ def draw_robot(fr, spec, x, y, s, st):
             k = "n"
         ex, ey = P(sd * 27 + look * 9, -190 + (-6 if kind == "think" else 0) + st.get("lookv", 0) * 6)
         eye(fr, ex, ey, 13 * sx, 17 * sy, "n" if k == "think" else k, spec["eye"], sd)
+    # mouth (only when a pose asks for one: the story videos open it with the voice)
+    mo = st.get("mouth")
+    if mo is not None:
+        mx_, my_ = P(0, -156)
+        blob(fr, mx_, my_, (13 + 7 * mo) * sx, (2.2 + 9.5 * mo) * sy, spec["eye"], emis=0.55, gloss=0.1, p=2.6)
+        if mo > 0.22:
+            blob(fr, mx_, my_ + 1.0 * sy, (9 + 5 * mo) * sx, (1.2 + 6.0 * mo) * sy, (0.05, 0.02, 0.1), gloss=0.0, p=2.6)
     # antenna
     ax0, ay0 = P(0, -276)
     ax1, ay1 = P(10 + st.get("lean", 0) * 0.08 + 6 * math.sin(st.get("t", 0) * 3.1), -322)
