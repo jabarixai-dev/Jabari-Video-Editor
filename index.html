@@ -293,6 +293,7 @@
             <option value="tutorial">Tutorial: step by step (drawn screens or your screenshots)</option>
             <option value="robots">Robots: two egg robots act out a story (English page)</option>
             <option value="twist">Build It: invent something, one problem and one fix at a time</option>
+            <option value="story">Robot Story: Spanish voice, English subtitles, many settings</option>
           </select>
         </label>
         <div id="fxRobotsBox" hidden>
@@ -305,6 +306,15 @@
           <p class="hint">Red and Blue act it out while one narrator reads everything. The topic above is the title. Start a row with <b>Red said:</b> or <b>Blue replied:</b> (any word before the colon) to show that label on screen. An optional tag at the start of a row directs the robots: <b>[excuses] [talk] [think] [sad] [far] [lift] [climb] [light] [cheer] [idle]</b>. Start a row with <b>MESSAGE:</b> for the big closing line. Choose <b>Minutes</b> (1 to 10) and Vertical or Horizontal above. Minutes is used when the app writes the story (about 12 rows per minute); if you write the story yourself, its length is whatever you write. Text size, channel name, speaker picture and the Subscribe button are in More options. Made in the cloud with a free voice, so nothing is uploaded from this phone.</p>
           <label for="fxRobotMusic">Soft night sound under the voice
             <select id="fxRobotMusic"><option value="yes">Yes, very quiet</option><option value="no">No, voice only</option></select>
+          </label>
+        </div>
+        <div id="fxStoryBox" hidden>
+          <label for="fxStoryScript">Story (one row per line)
+            <textarea id="fxStoryScript" rows="14" spellcheck="false" style="width:100%;font:inherit;padding:10px;border-radius:10px;box-sizing:border-box"></textarea>
+          </label>
+          <p class="hint">Two robots, Red and Blue, act out the story in different places while the voice tells it. Their mouths move when they speak. The voice is Spanish and the subtitles are English. Each row looks like this: <b>[scene pose] R: Spanish text || English subtitle</b>. Scenes: night road workshop mountain storm summit. Poses: idle talk sad think shrug walk tired tinker fail success climb slip down getup reach cheer look point. R = Red, B = Blue, no letter = narrator. The sample is ready to use. It is made in the cloud, so nothing is uploaded from this phone.</p>
+          <label for="fxStoryMusic">Sound effects and soft music under the voice
+            <select id="fxStoryMusic"><option value="yes">Yes, quiet</option><option value="no">No, voice only</option></select>
           </label>
         </div>
         <div id="fxTwistBox" hidden>
@@ -2457,7 +2467,13 @@
     if (mode !== 'robots' && mode !== 'twist') { lsSet('jve-fx-lang', $('fxLang').value); lsSet('jve-fx-voice', $('fxVoice').value); } else lsSet('jve-fx-rvoice', $('fxVoice').value);
     lsSet('jve-fx-subs', $('fxSubs').value); lsSet('jve-fx-size', $('fxSize').value); lsSet('jve-fx-folder', $('fxFolder').value.trim());
     var lesson = '', isDraft = false;
-    if (mode === 'twist') {
+    if (mode === 'story') {
+      var ss_ = $('fxStoryScript').value.trim();
+      if (!ss_) { msg('Write the story first.', 'warn'); $('fxStoryScript').focus(); return; }
+      if (ss_.length > 14000) { msg('The story is too long. Keep it under 14000 characters.', 'warn'); return; }
+      lsSet('jve-fx-mode', 'story'); lsSet('jve-fx-story', ss_); lsSet('jve-fx-smusic', $('fxStoryMusic').value);
+      lesson = JSON.stringify(Object.assign({ mode: 'story', language: 'es', script: ss_, music: $('fxStoryMusic').value }, lessonFx()));
+    } else if (mode === 'twist') {
       var ts = $('fxTwistScript').value.trim(), tw = false;
       if (!tw && !ts) { msg('Write the story first, or tick "Write the story for me".', 'warn'); $('fxTwistScript').focus(); return; }
       if (ts.length > 6000) { msg('The story is too long. Keep it under 6000 characters.', 'warn'); return; }
@@ -2495,10 +2511,10 @@
     msg('Starting...');
     gh('/actions/workflows/long-video.yml/dispatches', { method: 'POST', body: {
       ref: 'main',
-      inputs: { topic: topic, lesson: lesson, minutes: String(mins), voice: $('fxVoice').value,
-                language: $('fxLang').value, subtitles: mode === 'quiz' || mode === 'robots' || mode === 'twist' ? 'none' : $('fxSubs').value, text_size: $('fxSize').value,
+      inputs: { topic: topic, lesson: lesson, minutes: String(mode === 'story' ? 5 : mins), voice: mode === 'story' ? 'auto' : $('fxVoice').value,
+                language: mode === 'story' ? 'es' : $('fxLang').value, subtitles: mode === 'quiz' || mode === 'robots' || mode === 'twist' || mode === 'story' ? 'none' : $('fxSubs').value, text_size: $('fxSize').value,
                 channel_name: $('fxChannel').value.trim(),
-                backgrounds: $('fxBg').value, style: $('fxStyle').value, format: $('fxFormat').value, clips_folder: $('fxBg').value === 'stock' ? '' : $('fxFolder').value.trim() }
+                backgrounds: $('fxBg').value, style: $('fxStyle').value, format: mode === 'story' ? 'horizontal' : $('fxFormat').value, clips_folder: $('fxBg').value === 'stock' ? '' : $('fxFolder').value.trim() }
     }}).then(function () {
       lsSet('jve-fx-channel', $('fxChannel').value.trim());
       showView('videos');
@@ -2540,6 +2556,51 @@
     '[lift] So you lift the roundabout up on ramps, and let the rest pass underneath.',
     '[end] Three levels, three directions, and not one traffic light. Congratulations, you just designed a modern interchange.'
   ].join('\n');
+  var STORY_SAMPLE = [
+    "[night idle] Había una vez un pequeño robot rojo que soñaba con llegar a una luz lejana, en la cima de la montaña más alta. || Once upon a time there was a little red robot who dreamed of reaching a distant light on top of the tallest mountain.",
+    "[night sad] Pero cada noche se sentaba en el mismo tejado, miraba esa luz, y se decía que todavía no era el momento. || But every night he sat on the same rooftop, stared at that light, and told himself it wasn't time yet.",
+    "[night sad] R: No tengo dinero, no tengo ayuda, y nunca tengo suerte. Quizás esto no es para mí. || I have no money, no help, and I never have any luck. Maybe this isn't for me.",
+    "[night talk] B: Rojo, ¿cuántas noches llevas diciendo lo mismo? || Red, how many nights have you been saying the same thing?",
+    "[night shrug] R: No sé... muchas. || I don't know... a lot.",
+    "[night talk] B: Las excusas son como una escalera que no sube. Te hacen sentir que haces algo, pero te dejan en el mismo lugar. || Excuses are like a staircase that doesn't go up. They make you feel like you're doing something, but they leave you in the same place.",
+    "[night think] B: No necesitas ver todo el camino. Solo necesitas dar el primer paso. || You don't need to see the whole road. You only need to take the first step.",
+    "[night think] Rojo guardó silencio. Miró la luz una vez más. Y por primera vez, no encontró otra excusa. || Red stayed quiet. He looked at the light once more. And for the first time, he couldn't find another excuse.",
+    "[night point] R: Está bien. Mañana, al amanecer, salgo. || All right. Tomorrow, at dawn, I leave.",
+    "[road walk] Al día siguiente, los dos robots tomaron el camino que salía de la ciudad. || The next day, the two robots took the road out of the city.",
+    "[road walk] Al principio todo fue emocionante. Cada paso se sentía como una victoria. || At first it was exciting. Every step felt like a victory.",
+    "[road tired] Pero pasaron las horas, los pies pesaban, y la luz parecía no acercarse nunca. || But the hours passed, his feet grew heavy, and the light never seemed to get any closer.",
+    "[road tired] R: Voy demasiado lento. Cualquiera ya habría llegado. || I'm going too slowly. Anyone else would have arrived by now.",
+    "[road talk] B: Lento sigue siendo avanzar. Lo único que nunca llega a ningún lado es quedarse quieto. || Slow is still moving forward. The only thing that never gets anywhere is standing still.",
+    "[road walk] R: Entonces... un paso más. || Then... one more step.",
+    "[road walk] Y así, un paso a la vez, la ciudad se hizo pequeña a sus espaldas. || And so, one step at a time, the city grew small behind them.",
+    "[workshop idle] Al llegar a un pequeño taller, Rojo entendió que para subir esa montaña necesitaba algo más que ganas. Necesitaba aprender. || Reaching a small workshop, Red understood that to climb that mountain he needed more than willpower. He needed to learn.",
+    "[workshop tinker] Pasó días construyendo una lámpara para iluminar el camino. || He spent days building a lamp to light the way.",
+    "[workshop fail] Y cuando la encendió por primera vez... explotó. || And when he switched it on for the first time... it blew up.",
+    "[workshop sad] R: Lo sabía. Soy un fracaso. || I knew it. I'm a failure.",
+    "[workshop talk] B: No, Rojo. Fallaste, pero eso no te hace un fracaso. Cada error te enseña algo que ya no tendrás que repetir. || No, Red. You failed, but that doesn't make you a failure. Every mistake teaches you something you'll never have to repeat.",
+    "[workshop tinker] Rojo respiró hondo, recogió las piezas y volvió a empezar, esta vez con más cuidado. || Red took a deep breath, picked up the pieces and started again, this time more carefully.",
+    "[workshop success] Y esta vez, la luz brilló. || And this time, the light shone.",
+    "[workshop success] R: ¡Funciona! ¡Funciona! || It works! It works!",
+    "[mountain climb] Con la lámpara en la mano, comenzaron a subir la montaña. El camino era empinado, pero cada metro los acercaba. || With the lamp in his hand, they began to climb the mountain. The path was steep, but every metre brought them closer.",
+    "[storm climb] De pronto, el cielo se oscureció y empezó una tormenta. El viento los empujaba y la lluvia no paraba. || Suddenly the sky grew dark and a storm began. The wind pushed them and the rain wouldn't stop.",
+    "[storm slip] Entonces Rojo resbaló... y cayó. || Then Red slipped... and fell.",
+    "[storm down] R: Ya no puedo más. Déjame aquí. || I can't go on. Leave me here.",
+    "[storm reach] B: Mírame. Nadie llega a la cima sin caerse alguna vez. Lo que importa no es cuántas veces caes, sino cuántas veces te levantas. || Look at me. Nobody reaches the top without falling. What matters isn't how many times you fall, but how many times you get up.",
+    "[storm reach] B: Toma mi mano. || Take my hand.",
+    "[storm getup] Rojo miró su mano. Pensó en la luz, en la noche del tejado, en todas las excusas que ya había dejado atrás. || Red looked at her hand. He thought of the light, of the night on the rooftop, of all the excuses he had already left behind.",
+    "[storm getup] Y con las pocas fuerzas que le quedaban... se levantó. || And with the little strength he had left... he stood up.",
+    "[storm climb] Paso a paso, bajo la lluvia, siguieron subiendo, hasta que las nubes quedaron debajo de ellos. || Step by step, through the rain, they kept climbing, until the clouds were far below them.",
+    "[summit look] Y entonces, el sol salió. || And then, the sun rose.",
+    "[summit look] Ahí estaba la luz que habían visto desde lejos. No era una lámpara. Era el amanecer, esperándolos en la cima. || There was the light they had seen from far away. It wasn't a lamp. It was the sunrise, waiting for them at the top.",
+    "[summit cheer] R: ¡Lo logramos! || We did it!",
+    "[summit talk] R: Pensé que no era para mí. Pero solo tenía miedo de dar el primer paso. || I thought it wasn't for me. But I was only afraid to take the first step.",
+    "[summit talk] B: Y ahora sabes que no tienes que ser el más rápido ni el más fuerte. Solo tienes que no rendirte. || And now you know you don't have to be the fastest or the strongest. You just have to not give up.",
+    "[summit look] Dios no te dio un sueño para que lo mires toda la vida desde un tejado. Te lo dio para que camines hacia él. || God didn't give you a dream so you could look at it from a rooftop all your life. He gave it to you so you would walk toward it.",
+    "[summit look] Quizás hoy no puedas ver toda la montaña. Pero sí puedes dar un paso. || Maybe today you can't see the whole mountain. But you can take one step.",
+    "[summit cheer] Da ese paso hoy. Motívate... y avanza. || Take that step today. Motivate yourself... and move forward."
+  ].join('\n');
+  $('fxStoryScript').value = lsGet('jve-fx-story') || STORY_SAMPLE;
+  $('fxStoryMusic').value = lsGet('jve-fx-smusic') || 'yes';
   $('fxTwistScript').value = lsGet('jve-fx-build') || TWIST_SAMPLE;
   $('fxRobotMusic').value = lsGet('jve-fx-rmusic') || 'yes';
   [['fxCard', 'yes'], ['fxRate', '+10%'], ['fxSubBtn', 'yes'], ['fxHi', 'purple'], ['fxCapY', '0.62'], ['fxCapLang', 'both']].forEach(function (p) {
@@ -2613,22 +2674,24 @@
     $('fxQuizBox').hidden = m !== 'quiz';
     $('fxTutBox').hidden = m !== 'tutorial';
     var eng = m === 'robots' || m === 'twist';
-    $('fxSize').parentNode.hidden = m !== 'long' && !eng;
-    $('fxSubs').parentNode.hidden = m === 'quiz' || eng;
+    $('fxSize').parentNode.hidden = m !== 'long' && !eng && m !== 'story';
+    $('fxSubs').parentNode.hidden = m === 'quiz' || eng || m === 'story';
     $('fxRobotsBox').hidden = m !== 'robots';
     $('fxTwistBox').hidden = m !== 'twist';
-    $('fxLang').parentNode.hidden = eng;
+    $('fxStoryBox').hidden = m !== 'story';
+    $('fxLang').parentNode.hidden = eng || m === 'story';
+    $('fxVoice').parentNode.hidden = m === 'story';
     if (m === 'robots' && Number($('fxMinutes').value) > 10) $('fxMinutes').value = 1;
     if (m === 'twist' && (Number($('fxMinutes').value) < 1 || Number($('fxMinutes').value) > 5)) $('fxMinutes').value = 2;
-    $('fxDraftLbl').hidden = eng;
+    $('fxDraftLbl').hidden = eng || m === 'story';
     if (eng !== !!prevEng) {
       if (eng) { $('fxLang').value = 'en'; fillVoices(lsGet('jve-fx-rvoice') || 'jenny'); }
       else { $('fxLang').value = lsGet('jve-fx-lang') || 'es'; fillVoices(lsGet('jve-fx-voice')); }
     }
     prevMode = m; prevEng = eng;
     $('fxToLbl').hidden = $('fxKind').value === 'trivia';
-    $('fxStart').textContent = m === 'quiz' ? 'Start quiz video' : m === 'tutorial' ? 'Start tutorial video' : m === 'robots' ? 'Start robot story' : m === 'twist' ? 'Start Build It video' : 'Start video';
-    $('fxTopic').placeholder = m === 'quiz' ? 'Animals, Food, Travel words...' : m === 'tutorial' ? 'How to install WhatsApp, How to open a bank account...' : m === 'robots' ? 'The Day He Stopped Making Excuses' : m === 'twist' ? 'How to Build a Road That Never Jams' : 'Superar la ansiedad y confiar en Dios';
+    $('fxStart').textContent = m === 'quiz' ? 'Start quiz video' : m === 'tutorial' ? 'Start tutorial video' : m === 'robots' ? 'Start robot story' : m === 'twist' ? 'Start Build It video' : m === 'story' ? 'Start Robot Story' : 'Start video';
+    $('fxTopic').placeholder = m === 'quiz' ? 'Animals, Food, Travel words...' : m === 'tutorial' ? 'How to install WhatsApp, How to open a bank account...' : m === 'robots' ? 'The Day He Stopped Making Excuses' : m === 'twist' ? 'How to Build a Road That Never Jams' : m === 'story' ? 'El primer paso' : 'Superar la ansiedad y confiar en Dios';
   }
   $('fxMode').value = lsGet('jve-fx-mode') || 'long';
   $('fxMode').addEventListener('change', applyMode);
@@ -2699,7 +2762,7 @@
       if (txt.length > 60000) throw new Error('The draft is too long (limit about 60,000 characters after packing). Delete some parts.');
       var inp = { topic: st.topic, minutes: String(st.minutes), voice: st.voice, language: st.language, subtitles: st.subtitles,
         format: st.format, channel_name: st.channel_name || '', lesson: txt };
-      if (!isQuiz || (st.lesson && (st.lesson.mode === 'robots' || st.lesson.mode === 'twist'))) {
+      if (!isQuiz || (st.lesson && (st.lesson.mode === 'robots' || st.lesson.mode === 'twist' || st.lesson.mode === 'story'))) {
         if (st.text_size) inp.text_size = st.text_size;
         if (st.style) inp.style = st.style;
         if (st.backgrounds) inp.backgrounds = st.backgrounds;
