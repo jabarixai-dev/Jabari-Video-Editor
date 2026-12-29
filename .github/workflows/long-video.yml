@@ -149,6 +149,12 @@ jobs:
             exit 1
           }
 
+      - name: Label the feature on the video
+        if: ${{ contains(inputs.lesson, 'feature_tag') && !contains(inputs.lesson, 'draft_only') }}
+        env:
+          LESSON: ${{ inputs.lesson }}
+        run: python factory/tag_feature.py out/video.mp4 "$LESSON"
+
       - name: Publish the draft
         if: ${{ contains(inputs.lesson, 'draft_only') }}
         env:

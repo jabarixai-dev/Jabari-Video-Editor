@@ -1,0 +1,36 @@
+# Trivia quiz, general knowledge
+Q1: What is the largest planet in our solar system?
+* Jupiter
+- Saturn
+- Neptune
+REF: General knowledge
+
+Q2: Which ocean is the largest on Earth?
+* The Pacific Ocean
+- The Atlantic Ocean
+- The Indian Ocean
+REF: General knowledge
+
+Q3: How many continents are there?
+* Seven
+- Five
+- Nine
+REF: General knowledge
+
+Q4: What is the chemical formula for water?
+* H2O
+- CO2
+- O2
+REF: General knowledge
+
+Q5: Which animal is the tallest in the world?
+* The giraffe
+- The elephant
+- The ostrich
+REF: General knowledge
+
+Q6: In which country are the pyramids of Giza?
+* Egypt
+- Mexico
+- Peru
+REF: General knowledge

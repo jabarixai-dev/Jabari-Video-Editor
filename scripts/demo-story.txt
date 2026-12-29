@@ -1,0 +1,12 @@
+# Robots story demo, English voice, English subtitles (no || needed)
+[night idle] One night, a little red robot sat on a rooftop, staring at a faraway light.
+[night sad] R: I want to reach it, but it is too far.
+[night talk] B: Far is only a number. Let us walk one step at a time.
+[road walk] So they began to walk, and the road felt long.
+[road tired] R: My legs are tired. Maybe we should stop.
+[road talk] B: Stopping is fine. Quitting is not. Rest, then walk again.
+[mountain climb] At last they reached the mountain, and they started to climb.
+[storm slip] Then the storm came, and Red slipped.
+[storm reach] B: Take my hand. I will not let go.
+[summit cheer] R: We did it! Together, we reached the top.
+[summit idle] The light was never a place. It was every step they took.

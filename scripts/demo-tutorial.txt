@@ -1,0 +1,28 @@
+TITLE: Make a video in five steps
+TITLE_SUB: Jabari Video Editor
+INTRO: Here is how to make a video with Jabari Video Editor.
+OUTRO: That is it. Five steps, and your video is ready.
+
+STEP 1: Open the app
+SAY: This is Jabari Video Editor.
+SAY: Tap New video to begin.
+FOCUS: 175 40 375 960
+
+STEP 2: Choose what to make
+SAY: Type your topic, then choose what to make.
+SAY: A long video, a quiz, a tutorial, a robot story, or a build it video.
+FOCUS: 195 50 370 950
+
+STEP 3: Pick the format
+SAY: Choose vertical or horizontal, how many minutes, and the voice.
+FOCUS: 360 40 560 960
+
+STEP 4: Start the video
+SAY: Check the draft, then press Start video.
+SAY: It is made in the cloud, so you can close the page.
+FOCUS: 650 40 900 960
+
+STEP 5: Find your video
+SAY: Your finished video appears in My videos.
+SAY: Copy the link, or save it to your phone.
+FOCUS: 300 40 850 960
