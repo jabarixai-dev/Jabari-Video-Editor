@@ -4,6 +4,7 @@ INTRO: Drafts let you read and fix a script before the video is made.
 OUTRO: That is how drafts work. Nothing is made until you say so.
 
 STEP 1: Open your drafts
+SAY: A draft is a script the app writes first, when you tick the draft box.
 SAY: In My videos, tap Drafts to see every script waiting for you.
 FOCUS: 290 40 360 960
 

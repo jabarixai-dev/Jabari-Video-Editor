@@ -9,8 +9,7 @@ SAY: Everything here runs in your browser, so nothing is uploaded.
 FOCUS: 200 40 640 960
 
 STEP 2: Write your script
-SAY: Type one quote or sentence per line.
-SAY: Add the English subtitle after a bar, if you want one.
+SAY: Type one quote or sentence per line, and add the subtitle after a bar.
 FOCUS: 690 40 1000 960
 
 STEP 3: Add a voiceover
@@ -18,18 +17,14 @@ SAY: Add your own voiceover as an MP3, or make a voice here for free.
 FOCUS: 20 40 500 960
 
 STEP 4: Pick the look
-SAY: Choose the animated backgrounds you like, or add your own photos and videos.
+SAY: Choose the animated backgrounds you like, or add your own photos and videos. You can add a soft sound underneath, too.
 FOCUS: 30 40 400 960
 
 STEP 5: Captions
 SAY: Choose the caption language, and highlight each word as it is spoken.
 FOCUS: 20 40 330 960
 
-STEP 6: Background sound
-SAY: Add a soft sound under the voice. It fades in and out for you.
-FOCUS: 200 40 440 960
-
-STEP 7: Record
+STEP 6: Record
 SAY: Press Preview, check it, then Record video.
 SAY: Keep the screen on while it records, then save your video and your subtitles.
 FOCUS: 480 40 960 960

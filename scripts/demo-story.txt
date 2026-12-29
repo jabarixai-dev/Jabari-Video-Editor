@@ -5,6 +5,8 @@
 [road walk] So they began to walk, and the road felt long.
 [road tired] R: My legs are tired. Maybe we should stop.
 [road talk] B: Stopping is fine. Quitting is not. Rest, then walk again.
+[workshop tinker] They stopped at a workshop and built a strong rope and a bright lantern.
+[workshop success] R: It works! Now I feel ready.
 [mountain climb] At last they reached the mountain, and they started to climb.
 [storm slip] Then the storm came, and Red slipped.
 [storm reach] B: Take my hand. I will not let go.

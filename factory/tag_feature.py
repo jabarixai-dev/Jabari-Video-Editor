@@ -41,7 +41,7 @@ def main():
     pill.save(png)
     tmp = video + ".tagged.mp4"
     m = int(24 * S)
-    cmd = ["ffmpeg", "-v", "error", "-y", "-i", video, "-i", png, "-filter_complex", f"[0:v][1:v]overlay=W-w-{m}:{m}",
+    cmd = ["ffmpeg", "-v", "error", "-y", "-i", video, "-loop", "1", "-i", png, "-filter_complex", f"[0:v][1:v]overlay=W-w-{m}:{m}:shortest=1",
            "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", tmp]
     subprocess.run(cmd, check=True)
     os.replace(tmp, video)
