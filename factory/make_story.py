@@ -86,7 +86,13 @@ def parse_script(text):
 def voices(a):
     lang = a.language
     nar = mv.pick_voice(a.voice, lang)
-    alt = {"es": ("jorge", "elvira"), "en": ("guy", "aria")}.get(lang, ("guy", "aria"))
+    alt = {"es": ("jorge", "elvira"), "en": ("guy", "aria")}.get(lang)
+    if alt is None:
+        # other languages: use different voices of that language when the app has several
+        cands = [k for k, v in mv.VOICES.items() if v.lower().startswith(lang + "-")]
+        rest = [k for k in cands if mv.VOICES[k] != nar]
+        # the app lists women first and men last, so Red takes the last (a man) and Blue the first
+        alt = (rest[-1], rest[0]) if rest else ("auto", "auto")
     red = mv.pick_voice(alt[0], lang)
     blue = mv.pick_voice(alt[1], lang)
     return {"N": nar, "R": red, "B": blue}
@@ -484,6 +490,43 @@ def make_sfx(lines, timing, states, total, music=True):
     return out
 
 
+
+# ------------------------------------------------------------------ subtitles
+def translate_script(script, src, dst, offline=False):
+    """Draft the subtitle half of every row ("voice || subtitle") with the free writer.
+    The person edits the result before any video is made."""
+    rows, jobs = [], []
+    for raw in script.splitlines():
+        s = raw.strip()
+        if not s or s.startswith("#"):
+            rows.append((raw, None, None, None))
+            continue
+        m = re.match(r"^((?:\[[^\]]*\]\s*)?(?:[NRB]:\s*)?)(.*)$", s)
+        prefix, rest = m.group(1), m.group(2)
+        spoken = rest.split("||", 1)[0].strip()
+        rows.append((raw, prefix, spoken, len(jobs)))
+        jobs.append(spoken)
+    done = []
+    for i in range(0, len(jobs), 20):
+        chunk = jobs[i:i + 20]
+        if offline:
+            done += [f"[{dst}] {t}" for t in chunk]
+            continue
+        prompt = (f"Translate these {len(chunk)} lines from {mv.lang_name(src)} to {mv.lang_name(dst)} for video subtitles. "
+                  "Keep the meaning and the tone, keep each line short and natural, do not merge or split lines. "
+                  'Answer ONLY with JSON like {"lines": ["...", "..."]} with exactly '
+                  f"{len(chunk)} strings in the same order.\n\n" + json.dumps(chunk, ensure_ascii=False))
+        res = mv.ai_json(prompt, 0.2)
+        got = res.get("lines") if isinstance(res, dict) else res
+        if not isinstance(got, list) or len(got) != len(chunk):
+            raise RuntimeError("The free writer returned the wrong number of lines")
+        done += [str(x).strip() for x in got]
+    out = []
+    for raw, prefix, spoken, j in rows:
+        out.append(raw if prefix is None else f"{prefix}{spoken} || {done[j]}")
+    return "\n".join(out) + "\n"
+
+
 # ------------------------------------------------------------------ main
 def main():
     ap = argparse.ArgumentParser(description="Robot story videos with several settings.")
@@ -511,15 +554,32 @@ def main():
     for k in ("rate", "music", "language"):
         if cfg.get(k):
             setattr(a, k, str(cfg[k]))
+    subs = str(cfg.get("subs") or "en").lower()
     out, work = Path(a.out), Path(a.work)
     out.mkdir(parents=True, exist_ok=True)
     work.mkdir(parents=True, exist_ok=True)
     title = (a.topic or "Robot story").strip()
     script = mv.unpack_text(cfg.get("draft_text") or "") or cfg.get("script") or \
         (Path(a.script_file).read_text(encoding="utf-8") if a.script_file else "")
+    if cfg.get("draft_only"):
+        tr = cfg.get("translate") or {}
+        if not script.strip():
+            sys.exit("Write the story first.")
+        try:
+            text = translate_script(script, tr.get("from") or a.language, tr.get("to") or subs, a.offline_test)
+        except Exception as e:
+            sys.exit(f"Could not draft the subtitles: {e}. Try again, or write them yourself after ||.")
+        (out / "draft.txt").write_text(text, encoding="utf-8")
+        log("Subtitle draft written. No video made.")
+        return
     if not script.strip():
         sys.exit("Give the story script (script or draft_text).")
     lines = parse_script(script)
+    for ln in lines:
+        if subs == "none":
+            ln["sub"] = ""
+        elif not ln["sub"]:
+            ln["sub"] = ln["spoken"]
     log(f"{len(lines)} story lines")
     mr.set_layout(False, a.text_size)
     pcm, timing, pcms, total = build_audio(lines, a, work)

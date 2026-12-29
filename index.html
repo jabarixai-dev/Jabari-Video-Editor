@@ -246,8 +246,7 @@
       <button type="button" class="tile" data-go="create" data-mode="long"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg></span>Long video</button>
       <button type="button" class="tile" data-go="create" data-mode="quiz"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg></span>Quiz</button>
       <button type="button" class="tile" data-go="create" data-mode="tutorial"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4zM8 20h8M12 16v4"/></svg></span>Tutorial</button>
-      <button type="button" class="tile" data-go="create" data-mode="robots"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9 16.5h6"/></svg></span>Robots: English story</button>
-      <button type="button" class="tile" data-go="create" data-mode="story"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9 16.5h6"/></svg></span>Spanish story + English subtitles</button>
+      <button type="button" class="tile" data-go="create" data-mode="story"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9 16.5h6"/></svg></span>Robots story</button>
       <button type="button" class="tile" data-go="create" data-mode="twist"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M6 20V10l6-5 6 5v10M10 20v-5h4v5"/></svg></span>Build It</button>
       <button type="button" class="tile" data-go="editor"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></span>Quick editor</button>
       <button type="button" class="tile" data-go="videos" data-f="draft"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg></span>Drafts</button>
@@ -295,9 +294,8 @@
             <option value="long">Long video (motivational, stock or own clips)</option>
             <option value="quiz">Quiz: word, countdown, answer (drawn by code)</option>
             <option value="tutorial">Tutorial: step by step (drawn screens or your screenshots)</option>
-            <option value="robots">Robots: two egg robots act out a story (English page)</option>
             <option value="twist">Build It: invent something, one problem and one fix at a time</option>
-            <option value="story">Robot Story: Spanish voice, English subtitles, many settings</option>
+            <option value="story">Robots story: two robots act it out in many settings (any voice and subtitle language)</option>
           </select>
         </label>
         <div id="fxRobotsBox" hidden>
@@ -316,7 +314,14 @@
           <label for="fxStoryScript">Story (one row per line)
             <textarea id="fxStoryScript" rows="14" spellcheck="false" style="width:100%;font:inherit;padding:10px;border-radius:10px;box-sizing:border-box"></textarea>
           </label>
-          <p class="hint">Two robots, Red and Blue, act out the story in different places while the voice tells it. Their mouths move when they speak. The voice is Spanish and the subtitles are English. Each row looks like this: <b>[scene pose] R: Spanish text || English subtitle</b>. Scenes: night road workshop mountain storm summit. Poses: idle talk sad think shrug walk tired tinker fail success climb slip down getup reach cheer look point. R = Red, B = Blue, no letter = narrator. The sample is ready to use. It is made in the cloud, so nothing is uploaded from this phone.</p>
+          <p class="hint">Two robots, Red and Blue, act out the story in different places while the voice tells it. Their mouths move when they speak. Pick the voice language above and the subtitle language below. Each row looks like this: <b>[scene pose] R: what is said || subtitle text</b>. Scenes: night, road, mountain, storm, workshop, summit. Poses: idle talk sad think shrug walk tired tinker fail success climb slip down getup reach cheer look point. R is Red, B is Blue, no letter is the narrator. If the subtitle language is the same as the voice, or you choose none, you can leave out the part after ||.</p>
+          <label for="fxStorySub">Subtitle language
+            <select id="fxStorySub"></select>
+          </label>
+          <label id="fxStoryTrLbl" class="chk" for="fxStoryTr" style="display:flex;gap:10px;align-items:flex-start">
+            <input type="checkbox" id="fxStoryTr" style="margin-top:4px">
+            <span>First draft the subtitles for me. The free writer translates every row, then you read and fix them before the video is made. It can make mistakes, so check them.</span>
+          </label>
           <label for="fxStoryMusic">Sound effects and soft music under the voice
             <select id="fxStoryMusic"><option value="yes">Yes, quiet</option><option value="no">No, voice only</option></select>
           </label>
@@ -2468,15 +2473,18 @@
       msg('Paste your Google Drive folder link first.', 'warn'); $('fxFolder').focus(); return;
     }
     lsSet('jve-fx-bg', $('fxBg').value); lsSet('jve-fx-style', $('fxStyle').value); lsSet('jve-fx-format', $('fxFormat').value);
-    if (mode !== 'robots' && mode !== 'twist') { lsSet('jve-fx-lang', $('fxLang').value); lsSet('jve-fx-voice', $('fxVoice').value); } else lsSet('jve-fx-rvoice', $('fxVoice').value);
+    if (mode !== 'robots' && mode !== 'twist') { if (mode !== 'story') lsSet('jve-fx-lang', $('fxLang').value); lsSet('jve-fx-voice', $('fxVoice').value); } else lsSet('jve-fx-rvoice', $('fxVoice').value);
     lsSet('jve-fx-subs', $('fxSubs').value); lsSet('jve-fx-size', $('fxSize').value); lsSet('jve-fx-folder', $('fxFolder').value.trim());
     var lesson = '', isDraft = false;
     if (mode === 'story') {
       var ss_ = $('fxStoryScript').value.trim();
       if (!ss_) { msg('Write the story first.', 'warn'); $('fxStoryScript').focus(); return; }
       if (ss_.length > 14000) { msg('The story is too long. Keep it under 14000 characters.', 'warn'); return; }
-      lsSet('jve-fx-mode', 'story'); lsSet('jve-fx-story', ss_); lsSet('jve-fx-smusic', $('fxStoryMusic').value);
-      lesson = JSON.stringify(Object.assign({ mode: 'story', language: 'es', script: ss_, music: $('fxStoryMusic').value }, lessonFx()));
+      var sl_ = $('fxLang').value, sb_ = $('fxStorySub').value, tr_ = $('fxStoryTr').checked && sb_ !== 'none' && sb_ !== sl_;
+      lsSet('jve-fx-mode', 'story'); lsSet('jve-fx-story', ss_); lsSet('jve-fx-smusic', $('fxStoryMusic').value); lsSet('jve-fx-ssub', sb_); lsSet('jve-fx-lang', sl_);
+      var sobj_ = { mode: 'story', language: sl_, subs: sb_, script: ss_, music: $('fxStoryMusic').value };
+      if (tr_) { sobj_.draft_only = true; sobj_.translate = { from: sl_, to: sb_ }; isDraft = true; }
+      lesson = JSON.stringify(Object.assign(sobj_, lessonFx()));
     } else if (mode === 'twist') {
       var ts = $('fxTwistScript').value.trim(), tw = false;
       if (!tw && !ts) { msg('Write the story first, or tick "Write the story for me".', 'warn'); $('fxTwistScript').focus(); return; }
@@ -2516,7 +2524,7 @@
     gh('/actions/workflows/long-video.yml/dispatches', { method: 'POST', body: {
       ref: 'main',
       inputs: { topic: topic, lesson: lesson, minutes: String(mode === 'story' ? 5 : mins), voice: mode === 'story' ? 'auto' : $('fxVoice').value,
-                language: mode === 'story' ? 'es' : $('fxLang').value, subtitles: mode === 'quiz' || mode === 'robots' || mode === 'twist' || mode === 'story' ? 'none' : $('fxSubs').value, text_size: $('fxSize').value,
+                language: $('fxLang').value, subtitles: mode === 'quiz' || mode === 'robots' || mode === 'twist' || mode === 'story' ? 'none' : $('fxSubs').value, text_size: $('fxSize').value,
                 channel_name: $('fxChannel').value.trim(),
                 backgrounds: $('fxBg').value, style: $('fxStyle').value, format: mode === 'story' ? 'horizontal' : $('fxFormat').value, clips_folder: $('fxBg').value === 'stock' ? '' : $('fxFolder').value.trim() }
     }}).then(function () {
@@ -2605,6 +2613,15 @@
   ].join('\n');
   $('fxStoryScript').value = lsGet('jve-fx-story') || STORY_SAMPLE;
   $('fxStoryMusic').value = lsGet('jve-fx-smusic') || 'yes';
+  (function () {
+    var sel = $('fxStorySub'), none = document.createElement('option');
+    none.value = 'none'; none.textContent = 'No subtitles'; sel.appendChild(none);
+    Array.prototype.forEach.call($('fxLang').options, function (o) { var n = document.createElement('option'); n.value = o.value; n.textContent = o.textContent; sel.appendChild(n); });
+    sel.value = lsGet('jve-fx-ssub') || 'en'; if (!sel.value) sel.value = 'en';
+    sel.addEventListener('change', function () { applyMode(); });
+    $('fxLang').addEventListener('change', function () { if ($('fxMode').value === 'story') applyMode(); });
+    $('fxStoryTr').addEventListener('change', function () { applyMode(); });
+  })();
   $('fxTwistScript').value = lsGet('jve-fx-build') || TWIST_SAMPLE;
   $('fxRobotMusic').value = lsGet('jve-fx-rmusic') || 'yes';
   [['fxCard', 'yes'], ['fxRate', '+10%'], ['fxSubBtn', 'yes'], ['fxHi', 'purple'], ['fxCapY', '0.62'], ['fxCapLang', 'both']].forEach(function (p) {
@@ -2683,7 +2700,8 @@
     $('fxRobotsBox').hidden = m !== 'robots';
     $('fxTwistBox').hidden = m !== 'twist';
     $('fxStoryBox').hidden = m !== 'story';
-    $('fxLang').parentNode.hidden = eng || m === 'story';
+    if (m === 'story') $('fxStoryTrLbl').hidden = $('fxStorySub').value === 'none' || $('fxStorySub').value === $('fxLang').value;
+    $('fxLang').parentNode.hidden = eng;
     $('fxVoice').parentNode.hidden = m === 'story';
     if (m === 'robots' && Number($('fxMinutes').value) > 10) $('fxMinutes').value = 1;
     if (m === 'twist' && (Number($('fxMinutes').value) < 1 || Number($('fxMinutes').value) > 5)) $('fxMinutes').value = 2;
@@ -2694,10 +2712,11 @@
     }
     prevMode = m; prevEng = eng;
     $('fxToLbl').hidden = $('fxKind').value === 'trivia';
-    $('fxStart').textContent = m === 'quiz' ? 'Start quiz video' : m === 'tutorial' ? 'Start tutorial video' : m === 'robots' ? 'Start robot story' : m === 'twist' ? 'Start Build It video' : m === 'story' ? 'Start Robot Story' : 'Start video';
+    $('fxStart').textContent = m === 'quiz' ? 'Start quiz video' : m === 'tutorial' ? 'Start tutorial video' : m === 'robots' ? 'Start robot story (old)' : m === 'twist' ? 'Start Build It video' : m === 'story' ? ($('fxStoryTr').checked && !$('fxStoryTrLbl').hidden ? 'Draft the subtitles' : 'Start Robots story') : 'Start video';
     $('fxTopic').placeholder = m === 'quiz' ? 'Animals, Food, Travel words...' : m === 'tutorial' ? 'How to install WhatsApp, How to open a bank account...' : m === 'robots' ? 'The Day He Stopped Making Excuses' : m === 'twist' ? 'How to Build a Road That Never Jams' : m === 'story' ? 'El primer paso' : 'Superar la ansiedad y confiar en Dios';
   }
-  $('fxMode').value = lsGet('jve-fx-mode') || 'long';
+  $('fxMode').value = (lsGet('jve-fx-mode') === 'robots' ? 'story' : lsGet('jve-fx-mode')) || 'long';
+  if (!$('fxMode').value) $('fxMode').value = 'long';
   $('fxMode').addEventListener('change', applyMode);
   $('fxKind').addEventListener('change', applyMode);
   $('fxKind').value = lsGet('jve-fx-kind') || 'vocab';
