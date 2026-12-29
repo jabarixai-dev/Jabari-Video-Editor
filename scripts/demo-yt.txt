@@ -1,0 +1,22 @@
+TITLE: Post to YouTube
+TITLE_SUB: Upload straight from the app
+INTRO: Here is how to post a finished video to YouTube, straight from the app.
+OUTRO: That is how you post to YouTube without leaving the app.
+
+STEP 1: Find your video
+SAY: Open My videos, and find the video you want to post.
+SAY: Press Post to YouTube.
+FOCUS: 630 40 720 960
+
+STEP 2: Title and description
+SAY: Type the title and the description, or paste them from the video details.
+FOCUS: 700 40 990 960
+
+STEP 3: Channel and privacy
+SAY: Choose your channel, and who can see the video.
+SAY: Private is the safest way to check it first.
+FOCUS: 460 40 700 960
+
+STEP 4: Upload
+SAY: Add a thumbnail picture if you like, then press Upload to this channel.
+FOCUS: 20 40 200 960

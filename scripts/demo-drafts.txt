@@ -1,0 +1,21 @@
+TITLE: Drafts
+TITLE_SUB: Check before you make the video
+INTRO: Drafts let you read and fix a script before the video is made.
+OUTRO: That is how drafts work. Nothing is made until you say so.
+
+STEP 1: Open your drafts
+SAY: In My videos, tap Drafts to see every script waiting for you.
+FOCUS: 290 40 360 960
+
+STEP 2: Edit the draft
+SAY: Press Edit the draft.
+FOCUS: 440 40 640 960
+
+STEP 3: Fix anything
+SAY: Read the script. Change any word, or delete a part you do not like.
+FOCUS: 100 40 700 960
+
+STEP 4: Make the video
+SAY: When it is perfect, press Make the video from this draft.
+SAY: Nothing is made until you press it.
+FOCUS: 740 40 870 960

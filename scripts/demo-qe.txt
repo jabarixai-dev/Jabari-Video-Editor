@@ -1,0 +1,35 @@
+TITLE: The Quick Editor
+TITLE_SUB: Make a video right in your browser
+INTRO: The Quick editor makes a video right inside your phone. No cloud, no waiting.
+OUTRO: That is the Quick editor. It works even with no internet.
+
+STEP 1: Preview and record
+SAY: Open the Editor tab. You see a preview screen and a Record video button.
+SAY: Everything here runs in your browser, so nothing is uploaded.
+FOCUS: 200 40 640 960
+
+STEP 2: Write your script
+SAY: Type one quote or sentence per line.
+SAY: Add the English subtitle after a bar, if you want one.
+FOCUS: 690 40 1000 960
+
+STEP 3: Add a voiceover
+SAY: Add your own voiceover as an MP3, or make a voice here for free.
+FOCUS: 20 40 500 960
+
+STEP 4: Pick the look
+SAY: Choose the animated backgrounds you like, or add your own photos and videos.
+FOCUS: 30 40 400 960
+
+STEP 5: Captions
+SAY: Choose the caption language, and highlight each word as it is spoken.
+FOCUS: 20 40 330 960
+
+STEP 6: Background sound
+SAY: Add a soft sound under the voice. It fades in and out for you.
+FOCUS: 200 40 440 960
+
+STEP 7: Record
+SAY: Press Preview, check it, then Record video.
+SAY: Keep the screen on while it records, then save your video and your subtitles.
+FOCUS: 480 40 960 960

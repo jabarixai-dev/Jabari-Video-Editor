@@ -1,0 +1,19 @@
+TITLE: Live chat assistant
+TITLE_SUB: An AI helper for your livestream
+INTRO: Meet the live chat assistant, a helper that talks with your viewers during a livestream.
+OUTRO: That is the live chat assistant. Your viewers always get a friendly answer.
+
+STEP 1: What it does
+SAY: The assistant welcomes new viewers, answers their questions, and thanks Super Chats.
+SAY: It runs in the cloud, so your phone uses no data.
+FOCUS: 90 40 300 960
+
+STEP 2: Connect your stream
+SAY: Paste your stream link or your channel handle.
+SAY: Choose the language of your channel, and when it should stop.
+FOCUS: 300 40 560 960
+
+STEP 3: Start it
+SAY: Press Start chat assistant. You can also press Test replies first, to see how it answers.
+SAY: For another channel, paste its link and start again.
+FOCUS: 590 40 840 960
