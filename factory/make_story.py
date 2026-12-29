@@ -355,27 +355,35 @@ _fonts = {}
 _subs = {}
 
 
+def outsize():
+    return (720, 1280) if G.get("vert") else (mr.OW, mr.OH)
+
+
 def sub_img(text):
-    if text in _subs:
-        return _subs[text]
+    vert = bool(G.get("vert"))
+    key = (text, vert)
+    if key in _subs:
+        return _subs[key]
+    W = 720 if vert else 1280
+    limit = 640 if vert else 1080
     f = mr.get_font(int(40 * G["TS"]))
     words, lines, cur = text.split(), [], ""
     for w in words:
         trial = (cur + " " + w).strip()
-        if cur and f.getlength(trial) > 1080:
+        if cur and f.getlength(trial) > limit:
             lines.append(cur)
             cur = w
         else:
             cur = trial
     lines.append(cur)
     lh = int(48 * G["TS"])
-    im = Image.new("RGBA", (1280, lh * len(lines) + 20), (0, 0, 0, 0))
+    im = Image.new("RGBA", (W, lh * len(lines) + 20), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     y = 8
     for ln in lines:
-        d.text((640, y + lh / 2), ln, font=f, fill=(255, 255, 255, 255), anchor="mm", stroke_width=6, stroke_fill=(10, 8, 18, 255))
+        d.text((W // 2, y + lh / 2), ln, font=f, fill=(255, 255, 255, 255), anchor="mm", stroke_width=6, stroke_fill=(10, 8, 18, 255))
         y += lh
-    _subs[text] = im
+    _subs[key] = im
     return im
 
 
@@ -434,7 +442,20 @@ def render(f):
     a, b = G["timing"][li]
     sub = G["lines"][li]["sub"]
     t = S["t"]
-    if sub and a - 0.1 <= t <= b + 0.35:
+    if G.get("vert"):
+        # tall video: a 640 px wide slice around the two robots, enlarged, over a blurred copy of the whole picture
+        from PIL import ImageFilter
+        cx = (S["st"]["R"]["x"] + S["st"]["B"]["x"]) / 2 * 0.7739
+        left = int(min(max(cx - 320, 0), 640))
+        rgb = im.convert("RGB")
+        bg = rgb.resize((2276, 1280), Image.BILINEAR).crop((778, 0, 1498, 1280)).filter(ImageFilter.GaussianBlur(26))
+        bg = Image.blend(Image.new("RGB", bg.size, (0, 0, 0)), bg, 0.55)
+        bg.paste(rgb.crop((left, 0, left + 640, 720)).resize((720, 810), Image.LANCZOS), (0, 190))
+        im = bg
+        if sub and a - 0.1 <= t <= b + 0.35:
+            sp = sub_img(sub)
+            im.paste(sp, (0, 1030), sp)
+    elif sub and a - 0.1 <= t <= b + 0.35:
         sp = sub_img(sub)
         im.paste(sp, (0, 718 - sp.size[1] - 6), sp)
     tot = G["total"]
@@ -595,14 +616,15 @@ def main():
         mixed *= 0.97 / peak
     wav = work / "audio.wav"
     mr.write_wav(wav, (mixed * 32767).astype(np.int16))
+    G["vert"] = str(a.format).lower() == "vertical"
     G.update(states=states, mouth=mouth, lines=lines, timing=timing, total=total, TS=mr.TS)
     frames = int(total * FPS) + 1
     if a.only_frames:
         for fi in [int(x) for x in a.only_frames.split(",")]:
-            Image.frombytes("RGB", (mr.OW, mr.OH), render(min(fi, frames - 1))).save(work / f"frame_{fi:05d}.png")
+            Image.frombytes("RGB", outsize(), render(min(fi, frames - 1))).save(work / f"frame_{fi:05d}.png")
             log(f"saved frame {fi}")
         return
-    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{mr.OW}x{mr.OH}", "-r", str(FPS),
+    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "x".join(map(str, outsize())), "-r", str(FPS),
                             "-i", "-", "-i", str(wav), "-c:v", "libx264", "-preset", "veryfast", "-crf", "27", "-maxrate", "2000k",
                             "-bufsize", "4000k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "112k", "-shortest",
                             "-movflags", "+faststart", str(out / "video.mp4")], stdin=subprocess.PIPE)
@@ -617,13 +639,13 @@ def main():
     enc.stdin.close()
     if enc.wait() != 0:
         sys.exit("ffmpeg failed to encode the video")
-    Image.frombytes("RGB", (mr.OW, mr.OH), render(min(int(total * 0.55 * FPS), frames - 1))).save(out / "thumbnail.jpg", quality=88)
+    Image.frombytes("RGB", outsize(), render(min(int(total * 0.55 * FPS), frames - 1))).save(out / "thumbnail.jpg", quality=88)
     with open(out / "captions.srt", "w", encoding="utf-8") as fh:
         for i, ln in enumerate(lines, 1):
             fh.write(f"{i}\n{mr.srt_time(timing[i - 1][0])} --> {mr.srt_time(timing[i - 1][1])}\n{ln['sub'] or ln['spoken']}\n\n")
     (out / "youtube.txt").write_text(f"TITLE: {title}\n\nDESCRIPTION:\n" + " ".join(l["spoken"] for l in lines) + "\n\n#motivacion #historia #superacion\n", encoding="utf-8")
     size = (out / "video.mp4").stat().st_size / 1e6
-    (out / "summary.json").write_text(json.dumps({"title_es": title, "title_en": title, "format": "horizontal", "minutes": round(total / 60, 1),
+    (out / "summary.json").write_text(json.dumps({"title_es": title, "title_en": title, "format": "vertical" if G.get("vert") else "horizontal", "minutes": round(total / 60, 1),
                                                   "size_mb": round(size, 1), "requested_minutes": round(total / 60, 1), "problem": ""}, indent=2), encoding="utf-8")
     log(f"Done: {out / 'video.mp4'} - {total:.0f} s, {size:.1f} MB (took {(time.time() - t0) / 60:.1f} min)")
 

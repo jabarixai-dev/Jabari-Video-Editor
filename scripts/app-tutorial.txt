@@ -49,18 +49,20 @@ FOCUS: 560 40 920 960
 
 STEP 8: Robots story
 SAY: Robots story is one mode for every language. Two little robots, Red and Blue, act out your story in different places, like a rooftop, a road, a workshop and a mountain.
-SAY: Write one row per line. Their mouths move when they speak, and the video is always horizontal.
+SAY: Write one row per line. Their mouths move when they speak. The more rows you write, the longer the video.
 FOCUS: 300 40 760 960
 
-STEP 9: Voice and subtitle languages
-SAY: Choose the narration language for the voice, and a separate language for the subtitles, or no subtitles at all.
+STEP 9: Subtitle language
+SAY: Choose a language for the subtitles, or no subtitles at all.
 SAY: Each row holds what is said, then two bars, then the subtitle text.
-FOCUS: 160 40 380 960
+SAY: The app also shows about how long your video will be.
+FOCUS: 190 40 440 960
 
-STEP 10: Draft the subtitles first
+STEP 10: Voice, format and subtitle draft
+SAY: Below, choose the narration language for the voice, and the format, horizontal or vertical.
 SAY: If you tick the draft box, the free writer translates every row for you.
 SAY: The draft appears in My videos. Read it, fix any mistake, then make the video. Nothing is made until you decide.
-FOCUS: 540 40 780 960
+FOCUS: 520 40 800 960
 
 STEP 11: Build It
 SAY: Build It makes a step by step video where something is invented one problem and one fix at a time, like a road that never jams.
