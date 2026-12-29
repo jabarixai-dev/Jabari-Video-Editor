@@ -314,7 +314,7 @@
           <label for="fxStoryScript">Story (one row per line)
             <textarea id="fxStoryScript" rows="14" spellcheck="false" style="width:100%;font:inherit;padding:10px;border-radius:10px;box-sizing:border-box"></textarea>
           </label>
-          <p class="hint">Two robots, Red and Blue, act out the story in different places while the voice tells it. Their mouths move when they speak. Pick the voice language above and the subtitle language below. Each row looks like this: <b>[scene pose] R: what is said || subtitle text</b>. Scenes: night, road, mountain, storm, workshop, summit. Poses: idle talk sad think shrug walk tired tinker fail success climb slip down getup reach cheer look point. R is Red, B is Blue, no letter is the narrator. If the subtitle language is the same as the voice, or you choose none, you can leave out the part after ||.</p>
+          <p class="hint">Two robots, Red and Blue, act out the story in different places while the voice tells it. Their mouths move when they speak. The video is always horizontal (YouTube). Pick the narration language (the voice) and the subtitle language. Each row looks like this: <b>[scene pose] R: what is said || subtitle text</b>. Scenes: night, road, mountain, storm, workshop, summit. Poses: idle talk sad think shrug walk tired tinker fail success climb slip down getup reach cheer look point. R is Red, B is Blue, no letter is the narrator. If the subtitle language is the same as the voice, or you choose none, you can leave out the part after ||.</p>
           <label for="fxStorySub">Subtitle language
             <select id="fxStorySub"></select>
           </label>
@@ -2700,6 +2700,8 @@
     $('fxRobotsBox').hidden = m !== 'robots';
     $('fxTwistBox').hidden = m !== 'twist';
     $('fxStoryBox').hidden = m !== 'story';
+    $('fxFormat').parentNode.hidden = m === 'story';
+    $('fxMinutes').parentNode.hidden = m === 'story';
     if (m === 'story') $('fxStoryTrLbl').hidden = $('fxStorySub').value === 'none' || $('fxStorySub').value === $('fxLang').value;
     $('fxLang').parentNode.hidden = eng;
     $('fxVoice').parentNode.hidden = m === 'story';
