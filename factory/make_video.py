@@ -1212,7 +1212,7 @@ PRAYER_FONT = "DejaVu Serif"
 def prayer_geometry():
     """panel (x, y, w, h), title y, icon centre y, icon size, brand y"""
     if VERTICAL:
-        return (int(W * 0.07), int(H * 0.27), int(W * 0.86), int(H * 0.42)), int(H * 0.15), int(H * 0.845), int(W * 0.17), int(H * 0.935)
+        return (int(W * 0.07), int(H * 0.27), int(W * 0.86), int(H * 0.42)), int(H * 0.225), int(H * 0.115), int(W * 0.17), int(H * 0.935)
     return (int(W * 0.08), int(H * 0.26), int(W * 0.84), int(H * 0.46)), int(H * 0.12), int(H * 0.84), int(H * 0.15), int(H * 0.955)
 
 
@@ -2096,7 +2096,8 @@ def make_split_portrait(photo, out_png):
 def add_overlays(mp4, wav, duration, scene_no, work, font, fontsdir, starts=None):
     """Second pass on a finished scene: pulsing speaker picture (top right) and/or the SUBSCRIBE animation."""
     photo = OVERLAY["photo"]
-    split = OVERLAY.get("layout") in ("split", "prayer") and bool(photo)
+    split = OVERLAY.get("layout") == "split" and bool(photo)
+    pray = OVERLAY.get("layout") == "prayer" and bool(photo)
     sub = OVERLAY["subscribe"] and (bool(starts) or (scene_no % 3 == 1 and duration >= 11))
     if not photo and not sub:
         return
@@ -2104,7 +2105,7 @@ def add_overlays(mp4, wav, duration, scene_no, work, font, fontsdir, starts=None
     tmp = mp4.with_suffix(".fx.mp4")
     inputs = ["-i", str(mp4)]
     chain, last = [], "0:v"
-    size = int(min(W, H) * 0.30)
+    size = int(prayer_geometry()[3] * 1.62) if pray else int(min(W, H) * 0.30)
     frames = int(duration * FPS) + 2
     if split:
         png = work / "portrait_split.png"
@@ -2115,7 +2116,11 @@ def add_overlays(mp4, wav, duration, scene_no, work, font, fontsdir, starts=None
         last = "o"
     elif photo:
         inputs += ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{size}x{size}", "-r", str(FPS), "-i", "-"]
-        chain.append(f"[0:v][1:v]overlay=x={W - size - int(W * 0.03)}:y={int(H * 0.06)}:shortest=1[o]")
+        if pray:   # pulsing round picture on top of the text panel
+            ox, oy = W // 2 - size // 2, prayer_geometry()[2] - size // 2
+        else:
+            ox, oy = W - size - int(W * 0.03), int(H * 0.06)
+        chain.append(f"[0:v][1:v]overlay=x={ox}:y={oy}:shortest=1[o]")
         last = "o"
     if sub:
         ass = work / f"fx_{scene_no:04d}.ass"
