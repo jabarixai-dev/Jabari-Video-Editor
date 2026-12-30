@@ -1212,7 +1212,7 @@ PRAYER_FONT = "DejaVu Serif"
 def prayer_geometry():
     """panel (x, y, w, h), title y, icon centre y, icon size, brand y"""
     if VERTICAL:
-        return (int(W * 0.07), int(H * 0.27), int(W * 0.86), int(H * 0.42)), int(H * 0.15), int(H * 0.775), int(W * 0.17), int(H * 0.92)
+        return (int(W * 0.07), int(H * 0.27), int(W * 0.86), int(H * 0.42)), int(H * 0.15), int(H * 0.845), int(W * 0.17), int(H * 0.935)
     return (int(W * 0.08), int(H * 0.26), int(W * 0.84), int(H * 0.46)), int(H * 0.12), int(H * 0.84), int(H * 0.15), int(H * 0.955)
 
 
@@ -1297,7 +1297,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 continue
             en_end = lines[li + 1]["start"] if li + 1 < len(lines) else ln["end"] + 0.6
             en_end = max(ln["start"] + 0.5, min(en_end, ln["end"] + 1.0))
-            ev.append(f"Dialogue: 3,{ass_time(ln['start'])},{ass_time(en_end)},ENSUB,,0,0,0,,{{\\an8\\pos({W // 2},{int(y1 + H * 0.02)})\\fad(120,120)}}{ass_text(ln['en'].replace('*', ''))}")
+            ev.append(f"Dialogue: 3,{ass_time(ln['start'])},{ass_time(en_end)},ENSUB,,0,0,0,,{{\\an8\\pos({W // 2},{int(y1 + H * 0.015)})\\fad(120,120)}}{ass_text(ln['en'].replace('*', ''))}")
     for ci, ch in enumerate(chunks):
         st = ch[0][1]
         nxt = chunks[ci + 1][0][1] if ci + 1 < len(chunks) else ch[-1][2] + 0.5
