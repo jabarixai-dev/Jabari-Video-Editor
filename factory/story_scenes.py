@@ -391,11 +391,169 @@ class Summit(Scene):
         return fr
 
 
+class Stadium(Scene):
+    """Floodlit football stadium at night: a crowd that does the wave, camera flashes, striped pitch."""
+    name, floor = "stadium", 900
+
+    def __init__(self):
+        self.sky = grad([(0, (8, 12, 40)), (0.4, (22, 34, 86)), (0.7, (40, 60, 120)), (1, (40, 60, 120))])
+        r = np.random.RandomState(31)
+        im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.polygon([(0, 440), (W, 440), (W, 800), (0, 800)], fill=(26, 30, 62, 255))
+        d.rectangle([0, 420, W, 452], fill=(14, 16, 36, 255))
+        cols = [(214, 40, 48), (240, 240, 240), (250, 200, 60), (214, 40, 48), (70, 74, 110), (240, 240, 240)]
+        for row, y in enumerate(range(486, 790, 24)):
+            for x in range(-6 + (row % 2) * 8, W + 10, 17):
+                c = cols[r.randint(0, len(cols))]
+                jx, jy = r.randint(-2, 3), r.randint(-2, 3)
+                d.ellipse([x + jx - 5, y + jy - 6, x + jx + 5, y + jy + 6], fill=c + (255,))
+                d.ellipse([x + jx - 3, y + jy - 13, x + jx + 3, y + jy - 7], fill=(236, 190, 150, 255))
+        self.crowd = rgba(im)
+        pit = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(pit)
+        d.rectangle([0, 800, W, 812], fill=(210, 210, 220, 255))
+        for i, y in enumerate(range(812, H, 78)):
+            d.rectangle([0, y, W, y + 78], fill=((34, 118, 54, 255) if i % 2 == 0 else (44, 136, 66, 255)))
+        d.line([0, 818, W, 818], fill=(236, 240, 236, 255), width=6)
+        d.arc([W // 2 - 190, 830, W // 2 + 190, 1230], 180, 360, fill=(236, 240, 236, 255), width=5)
+        self.pitch = rgba(pit)
+        tw = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(tw)
+        for x in (150, W - 150):
+            d.rectangle([x - 8, 330, x + 8, 440], fill=(20, 22, 40, 255))
+            d.rectangle([x - 70, 240, x + 70, 336], fill=(24, 26, 46, 255))
+            for ix in range(4):
+                for iy in range(3):
+                    d.rectangle([x - 62 + ix * 33, 248 + iy * 28, x - 38 + ix * 33, 268 + iy * 28], fill=(255, 250, 225, 255))
+        self.towers = rgba(tw)
+
+    def draw(self, t, scroll, u):
+        fr = self.sky.copy()
+        for x in (150, W - 150):
+            blur_glow(fr, x, 280, 520, (255, 250, 220), 0.55)
+        over(fr, self.towers)
+        over(fr, self.crowd)
+        xs = np.arange(W, dtype=np.float32)
+        wave = 1.0 + 0.20 * np.maximum(0, np.sin(xs * 0.006 - t * 2.6)) - 0.08
+        fr[452:800] *= wave[None, :, None]
+        r = np.random.RandomState(int(t * 7) % 997)
+        for _ in range(5):
+            blur_glow(fr, r.randint(30, W - 30), r.randint(500, 780), 34, (255, 255, 255), 0.9 * r.rand())
+        over(fr, self.pitch)
+        return fr
+
+
+class City(Scene):
+    """Sunny city street: drifting clouds, two layers of buildings, sidewalk, moving road markings and lamps."""
+    name, floor = "city", 920
+
+    def __init__(self):
+        self.sky = grad([(0, (70, 130, 214)), (0.5, (160, 206, 240)), (1, (250, 232, 200))])
+        self.cl = clouds(3, W * 2, 160, 420, (255, 255, 255), 170)
+        self.far = skyline(5, (150, 172, 206), (470, 640), 0.0, W * 2, windows=False)
+        self.mid = skyline(8, (92, 108, 148), (560, 780), 0.18, W * 2)
+        g = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(g)
+        d.rectangle([0, 840, W, 966], fill=(178, 176, 188, 255))
+        d.rectangle([0, 834, W, 848], fill=(210, 208, 216, 255))
+        for x in range(0, W, 150):
+            d.line([x, 848, x - 40, 966], fill=(150, 148, 160, 255), width=3)
+        d.rectangle([0, 966, W, 978], fill=(120, 120, 132, 255))
+        d.rectangle([0, 978, W, H], fill=(70, 72, 84, 255))
+        self.ground = rgba(g)
+        L = Image.new("RGBA", (W * 2, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(L)
+        for x in range(200, W * 2, 540):
+            d.rectangle([x, 660, x + 9, 846], fill=(44, 46, 62, 255))
+            d.rectangle([x - 6, 652, x + 40, 664], fill=(44, 46, 62, 255))
+            d.ellipse([x + 22, 660, x + 40, 678], fill=(255, 240, 170, 255))
+        for x in range(420, W * 2, 1080):
+            d.rectangle([x - 5, 760, x + 5, 846], fill=(90, 64, 44, 255))
+            d.ellipse([x - 52, 650, x + 52, 770], fill=(52, 128, 76, 255))
+        self.props = rgba(L)
+
+    def draw(self, t, scroll, u):
+        fr = self.sky.copy()
+        blur_glow(fr, 300, 230, 380, (255, 244, 200), 0.7)
+        over(fr, self.cl, t * 12)
+        over(fr, self.far, scroll * 0.06)
+        over(fr, self.mid, scroll * 0.2)
+        over(fr, self.ground)
+        dash = np.zeros((H, W, 4), np.float32)
+        off = int(scroll * 1.0) % 200
+        for x in range(-200 + off, W, 200):
+            dash[1040:1052, max(x, 0):max(min(x + 100, W), 0)] = (240, 230, 160, 255)
+        over(fr, dash)
+        over(fr, self.props, scroll * 0.8)
+        return fr
+
+
+class Classroom(Scene):
+    """Classroom: chalkboard with chalk being written, sun beam from the window with floating dust, desks."""
+    name, floor = "classroom", 900
+
+    def __init__(self):
+        self.wall = grad([(0, (238, 228, 198)), (1, (214, 200, 160))])
+        im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rectangle([0, 700, W, 884], fill=(96, 140, 110, 255))
+        d.rectangle([0, 884, W, H], fill=(150, 106, 70, 255))
+        for x in range(0, W, 180):
+            d.line([x, 884, x - 80, H], fill=(122, 84, 54, 255), width=4)
+        d.rectangle([0, 876, W, 890], fill=(96, 64, 44, 255))
+        d.rectangle([500, 200, 1400, 580], fill=(112, 78, 52, 255))
+        d.rectangle([516, 216, 1384, 564], fill=(38, 66, 56, 255))
+        r = np.random.RandomState(9)
+        y = 260
+        for _ in range(5):
+            x = 560
+            end = r.randint(900, 1280)
+            while x < end:
+                seg = r.randint(30, 80)
+                d.line([x, y, min(x + seg, end), y + r.randint(-3, 4)], fill=(232, 238, 232, 210), width=5)
+                x += seg + r.randint(10, 24)
+            y += 52
+        d.rectangle([540, 566, 1360, 580], fill=(86, 58, 40, 255))
+        d.rectangle([100, 230, 410, 600], fill=(112, 78, 52, 255))
+        d.rectangle([114, 244, 396, 586], fill=(150, 205, 245, 255))
+        d.line([255, 244, 255, 586], fill=(112, 78, 52, 255), width=8)
+        d.line([114, 415, 396, 415], fill=(112, 78, 52, 255), width=8)
+        d.ellipse([1450, 250, 1570, 370], fill=(250, 250, 246, 255), outline=(60, 50, 44, 255), width=6)
+        d.line([1510, 310, 1510, 266], fill=(40, 40, 44, 255), width=5)
+        d.line([1510, 310, 1540, 322], fill=(40, 40, 44, 255), width=5)
+        for x in (180, 520, 860, 1200, 1540):
+            d.rectangle([x, 760, x + 130, 782], fill=(160, 114, 76, 255))
+            d.rectangle([x + 10, 782, x + 20, 880], fill=(110, 76, 52, 255))
+            d.rectangle([x + 110, 782, x + 120, 880], fill=(110, 76, 52, 255))
+            d.rectangle([x + 30, 712, x + 100, 760], fill=(210, 80, 70, 255) if x % 2 == 0 else (80, 120, 210, 255))
+        self.room = rgba(im)
+        self.dust = [(r.randint(130, 700), r.randint(300, 880), r.uniform(0.3, 1.0), r.uniform(0, 6.28)) for _ in range(46)]
+
+    def draw(self, t, scroll, u):
+        fr = self.wall.copy()
+        over(fr, self.room)
+        beam = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(beam).polygon([(114, 244), (396, 244), (940, 900), (330, 900)], fill=(255, 244, 190, 60))
+        over(fr, rgba(beam.filter(ImageFilter.GaussianBlur(14))))
+        for x, y, sp, ph in self.dust:
+            px = x + 40 * math.sin(t * 0.4 * sp + ph) + 20 * t * sp % 600
+            py = y - 28 * sp * math.sin(t * 0.7 + ph)
+            blur_glow(fr, px % W, py, 7, (255, 250, 220), 0.55 + 0.35 * math.sin(t * 2 + ph))
+        k = (t * 0.45) % 1.0                              # a chalk stroke being written under the last line
+        yy = 500
+        x1 = int(560 + 520 * k)
+        fr[yy:yy + 5, 560:x1] = np.array([240, 220, 120], np.float32)
+        blur_glow(fr, x1, yy + 2, 22, (255, 240, 160), 0.8)
+        return fr
+
+
 def build(name):
     if name not in SCENES:
         SCENES[name] = {"night": Night, "road": Road, "mountain": Mountain, "storm": lambda: Mountain(True),
-                        "workshop": Workshop, "summit": Summit}[name]()
+                        "workshop": Workshop, "summit": Summit, "stadium": Stadium, "city": City,
+                        "classroom": Classroom}[name]()
     return SCENES[name]
 
 
-NAMES = ("night", "road", "mountain", "storm", "workshop", "summit")
+NAMES = ("night", "road", "mountain", "storm", "workshop", "summit", "stadium", "city", "classroom")

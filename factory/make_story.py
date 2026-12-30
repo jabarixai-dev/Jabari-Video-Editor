@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Robot story videos with several settings (night rooftop, road, workshop, mountain, storm, summit).
+"""Robot story videos with several settings (night rooftop, road, workshop, mountain, storm, summit, stadium, city, classroom).
 
 Two cartoon robots, Red and Blue, act out the story while a voice tells it. A robot's mouth opens and closes with the
 sound of its own voice. Everything is drawn by code and every voice is a free Edge voice.
 
 Script: one row per line,   [scene pose] Speaker: spoken text || English subtitle
-   scenes: night road workshop mountain storm summit (stays the same until you change it)
+   scenes: night road workshop mountain storm summit stadium city classroom (stays the same until you change it)
    poses : idle talk sad think shrug walk tired tinker fail success climb slip down getup reach cheer look point
    speaker: N (narrator, optional) R (Red) B (Blue). Red and Blue open their mouths when they speak.
 The spoken text can be any language the voices cover (Spanish by default); the subtitles are the English part.
@@ -260,7 +260,8 @@ def layout(scene, who, name, rx, t, pose=""):
     if name == "mountain" or name == "storm":
         near = pose in ("reach", "getup", "down", "slip")
         return rx if who == "R" else rx - (120 if near else 240)
-    pos = {"night": (700, 1040), "road": (800, 1060), "workshop": (880, 1190), "summit": (700, 1010)}[name]
+    pos = {"night": (700, 1040), "road": (800, 1060), "workshop": (880, 1190), "summit": (700, 1010),
+           "stadium": (760, 1060), "city": (800, 1080), "classroom": (860, 1160)}[name]
     return pos[0] if who == "R" else pos[1]
 
 
@@ -401,6 +402,88 @@ def draw_world(S, fr):
         mr.blob(fr, 980, 730, 12, 12, (0.4, 0.4, 0.45))
 
 
+# ------------------------------------------------------------------ extra animation: particles, confetti, subtitle pop, camera drift
+def ambient(im, S, f):
+    """Soft moving particles that fit each scene, plus confetti when a robot cheers."""
+    d = ImageDraw.Draw(im, "RGBA")
+    t, sc = S["t"], S["scene"]
+    Wd, Hd = im.size
+    if sc in ("night", "summit"):                       # fireflies / golden sparkles
+        gold = (255, 236, 140) if sc == "night" else (255, 214, 120)
+        for i in range(16):
+            r = np.random.RandomState(100 + i)
+            x = (r.rand() * Wd + 26 * math.sin(t * 0.5 + i) + t * 6 * (r.rand() - 0.5)) % Wd
+            y = (r.rand() * Hd * 0.55 + Hd * 0.3 + 22 * math.sin(t * 0.7 + i * 2)) % Hd
+            a = int(60 + 190 * max(0, math.sin(t * 1.6 + i * 1.7)))
+            d.ellipse([x - 8, y - 8, x + 8, y + 8], fill=gold + (a // 6,))
+            d.ellipse([x - 3, y - 3, x + 3, y + 3], fill=gold + (a,))
+    elif sc == "mountain":                              # drifting snow
+        for i in range(60):
+            r = np.random.RandomState(200 + i)
+            x = (r.rand() * Wd + 30 * math.sin(t * 0.6 + i) + t * 14) % Wd
+            y = (r.rand() * Hd + t * (30 + 40 * r.rand())) % Hd
+            rr = 1.5 + 2.5 * r.rand()
+            d.ellipse([x - rr, y - rr, x + rr, y + rr], fill=(255, 255, 255, 190))
+    elif sc in ("road", "city"):                        # pollen and leaves drifting past
+        for i in range(22):
+            r = np.random.RandomState(300 + i)
+            x = (r.rand() * Wd - t * (40 + 50 * r.rand())) % Wd
+            y = (r.rand() * Hd * 0.6 + Hd * 0.25 + 18 * math.sin(t * 1.1 + i)) % Hd
+            col = (255, 244, 190, 170) if i % 2 == 0 else (150, 200, 110, 190)
+            d.ellipse([x - 3, y - 2, x + 3, y + 2], fill=col)
+    elif sc == "workshop":                              # sparks rising from the bench
+        for i in range(18):
+            r = np.random.RandomState(400 + i)
+            k = (t * (0.35 + 0.3 * r.rand()) + r.rand()) % 1.0
+            x = Wd * 0.62 + 120 * (r.rand() - 0.5) + 26 * math.sin(k * 9 + i)
+            y = Hd * 0.72 - k * Hd * 0.4
+            d.ellipse([x - 2.5, y - 2.5, x + 2.5, y + 2.5], fill=(255, 190, 90, int(220 * (1 - k))))
+    elif sc == "classroom":                             # paper planes of light: slow floating specks
+        for i in range(14):
+            r = np.random.RandomState(500 + i)
+            x = (r.rand() * Wd + t * 8) % Wd
+            y = (r.rand() * Hd * 0.5 + 30 * math.sin(t * 0.5 + i)) % Hd
+            d.ellipse([x - 2, y - 2, x + 2, y + 2], fill=(255, 255, 230, 120))
+    if S["pose"] in ("cheer", "success") and S["lt"] > 0.1:   # confetti
+        cols = [(255, 90, 100), (255, 210, 70), (90, 200, 255), (130, 235, 130), (255, 150, 230)]
+        for i in range(70):
+            r = np.random.RandomState(600 + i)
+            k = (S["lt"] * (0.45 + 0.4 * r.rand()) + r.rand()) % 1.0
+            x = r.rand() * Wd + 40 * math.sin(S["lt"] * 3 + i)
+            y = -20 + k * (Hd + 40)
+            w_, h_ = 9 * (0.4 + abs(math.cos(S["lt"] * 6 + i))), 14
+            d.rectangle([x - w_ / 2, y - h_ / 2, x + w_ / 2, y + h_ / 2], fill=cols[i % 5] + (230,))
+
+
+def breathe(im, t):
+    """Very slow camera push and drift so the picture is never completely still."""
+    w, h = im.size
+    z = 1.03 + 0.022 * math.sin(t * 0.33)
+    cw, ch = int(w / z), int(h / z)
+    cx = w / 2 + 9 * math.sin(t * 0.21)
+    x0 = int(min(max(cx - cw / 2, 0), w - cw))
+    y0 = int((h - ch) / 2 + 4 * math.sin(t * 0.17))
+    y0 = min(max(y0, 0), h - ch)
+    return im.crop((x0, y0, x0 + cw, y0 + ch)).resize((w, h), Image.BILINEAR)
+
+
+def pop_sub(sp, t, a, b):
+    """Subtitle that pops in (grows and fades up) and fades out at the end of its line."""
+    age = t - (a - 0.1)
+    k = min(max(age / 0.26, 0.0), 1.0)
+    e = 1 - (1 - k) ** 3
+    out_k = min(1.0, max(0.0, (b + 0.35 - t) / 0.22))
+    al = e * out_k
+    s = 0.88 + 0.12 * e + 0.04 * math.sin(min(k, 1.0) * math.pi)
+    w, h = sp.size
+    nw, nh = max(1, int(w * s)), max(1, int(h * s))
+    im2 = sp.resize((nw, nh), Image.BILINEAR) if (nw, nh) != (w, h) else sp.copy()
+    if al < 0.999:
+        alpha = im2.getchannel("A").point(lambda v: int(v * al))
+        im2.putalpha(alpha)
+    return im2, (w - nw) // 2, (h - nh) // 2
+
+
 def render(f):
     S = G["states"][min(f, len(G["states"]) - 1)]
     fr = np.empty((mr.H, mr.W, 3), np.float32)
@@ -437,6 +520,8 @@ def render(f):
         for _ in range(110):
             x, y = rng.randint(0, 1280), rng.randint(0, 720)
             d.line([x, y, x - 8, y + 26], fill=(200, 214, 240, 120), width=2)
+    ambient(im, S, f)
+    im = breathe(im, S["t"])
     # subtitles
     li = S["li"]
     a, b = G["timing"][li]
@@ -453,11 +538,12 @@ def render(f):
         bg.paste(rgb.crop((left, 0, left + 640, 720)).resize((720, 810), Image.LANCZOS), (0, 190))
         im = bg
         if sub and a - 0.1 <= t <= b + 0.35:
-            sp = sub_img(sub)
-            im.paste(sp, (0, 1030), sp)
+            sp, ox, oy = pop_sub(sub_img(sub), t, a, b)
+            im.paste(sp, (ox, 1030 + oy), sp)
     elif sub and a - 0.1 <= t <= b + 0.35:
-        sp = sub_img(sub)
-        im.paste(sp, (0, 718 - sp.size[1] - 6), sp)
+        sp0 = sub_img(sub)
+        sp, ox, oy = pop_sub(sp0, t, a, b)
+        im.paste(sp, (ox, 718 - sp0.size[1] - 6 + oy), sp)
     tot = G["total"]
     k = min(1.0, t / 0.5) * min(1.0, (tot - t) / 0.9)
     if k < 1:

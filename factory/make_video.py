@@ -1274,9 +1274,22 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if isinstance(title, (tuple, list)):
         title = title[0] if title else ""
     if title:
-        ev.append(f"Dialogue: 2,{ass_time(0)},{end_all},TITLE,,0,0,0,,{{\\an5\\pos({W // 2},{title_y})}}{ass_text(str(title))}")
+        ev.append(f"Dialogue: 2,{ass_time(0)},{end_all},TITLE,,0,0,0,,{{\\an5\\move({W // 2},{title_y - 34},{W // 2},{title_y},0,700)\\fscx85\\fscy85\\t(0,700,\\fscx100\\fscy100)\\fad(700,0)}}{ass_text(str(title))}")
     if channel:
-        ev.append(f"Dialogue: 2,{ass_time(0)},{end_all},BRAND,,0,0,0,,{{\\an5\\pos({W // 2},{brand_y})}}{ass_text(channel)}")
+        ev.append(f"Dialogue: 2,{ass_time(0)},{end_all},BRAND,,0,0,0,,{{\\an5\\pos({W // 2},{brand_y})\\fad(900,0)}}{ass_text(channel)}")
+    # soft golden light motes drifting upward all through the prayer
+    rnd = random.Random(7)
+    for k in range(16):
+        r_ = rnd.randint(3, 7)
+        circ = f"m 0 {-r_} b {r_} {-r_} {r_} {r_} 0 {r_} b {-r_} {r_} {-r_} {-r_} 0 {-r_}"
+        x_ = rnd.randint(int(W * 0.06), int(W * 0.94))
+        drift = rnd.randint(-int(W * 0.06), int(W * 0.06))
+        per = rnd.uniform(8.0, 13.0)
+        t_ = rnd.uniform(0, per)
+        while t_ < scene_end + 1:
+            ev.append(f"Dialogue: 1,{ass_time(t_)},{ass_time(t_ + per)},PRAY,,0,0,0,,{{\\an5\\p1\\bord0\\shad0\\1c&H8CE6FF&\\1a&HB4&"
+                      f"\\move({x_},{int(H * 0.97)},{x_ + drift},{int(H * 0.12)},0,{int(per * 1000)})\\fad(1500,1500)\\blur2}}{circ}{{\\p0}}")
+            t_ += per
     words = []
     for ln in lines:
         words += kara_words(ln, use_en)
@@ -1297,13 +1310,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 continue
             en_end = lines[li + 1]["start"] if li + 1 < len(lines) else ln["end"] + 0.6
             en_end = max(ln["start"] + 0.5, min(en_end, ln["end"] + 1.0))
-            ev.append(f"Dialogue: 3,{ass_time(ln['start'])},{ass_time(en_end)},ENSUB,,0,0,0,,{{\\an8\\pos({W // 2},{int(y1 + H * 0.015)})\\fad(120,120)}}{ass_text(ln['en'].replace('*', ''))}")
+            ev.append(f"Dialogue: 3,{ass_time(ln['start'])},{ass_time(en_end)},ENSUB,,0,0,0,,{{\\an8\\move({W // 2},{int(y1 + H * 0.015) + 16},{W // 2},{int(y1 + H * 0.015)},0,260)\\fad(200,140)}}{ass_text(ln['en'].replace('*', ''))}")
     for ci, ch in enumerate(chunks):
         st = ch[0][1]
         nxt = chunks[ci + 1][0][1] if ci + 1 < len(chunks) else ch[-1][2] + 0.5
         en = max(st + 0.3, min(nxt, ch[-1][2] + 1.2) if ci + 1 < len(chunks) else nxt)
         txt = " ".join(ass_text(t[0]) for t in ch)
-        ev.append(f"Dialogue: 2,{ass_time(st)},{ass_time(en)},PRAY,,0,0,0,,{{\\an5\\q0\\pos({cx},{cy})\\fad(120,120)}}{txt}")
+        ev.append(f"Dialogue: 2,{ass_time(st)},{ass_time(en)},PRAY,,0,0,0,,{{\\an5\\q0\\move({cx},{cy + 22},{cx},{cy},0,300)\\fscx93\\fscy93\\t(0,300,\\fscx100\\fscy100)\\fad(240,160)}}{txt}")
     Path(path).write_text(head + "\n".join(ev) + "\n", encoding="utf-8")
 
 
@@ -1436,7 +1449,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         es_y = int(top + es_h / 2)
         en_y = int(top + es_h + 24 + (en_h - 24) / 2)
         ev.append(f"Dialogue: 3,{ass_time(0.2)},{ass_time(5.0)},TITLE,,0,0,0,,"
-                  f"{{\\fad(600,500)\\fs{fs_es}\\pos({W // 2},{es_y})}}{ass_text(es_t)}")
+                  f"{{\\fad(600,500)\\fscx80\\fscy80\\t(0,600,\\fscx100\\fscy100)\\fs{fs_es}\\pos({W // 2},{es_y})}}{ass_text(es_t)}")
         if has_en:
             ev.append(f"Dialogue: 3,{ass_time(0.6)},{ass_time(5.0)},TITLEEN,,0,0,0,,"
                       f"{{\\fad(600,500)\\fs{fs_en}\\pos({W // 2},{en_y})}}{ass_text(en_t)}")
@@ -1445,13 +1458,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         if en_only:
             if c["en"]:  # only the English line, in the big style, with key words highlighted
                 ev.append(f"Dialogue: 1,{ass_time(c['start'])},{ass_time(c['end'])},ES,,0,0,{en_margin},,"
-                          f"{{\\fad(120,80)\\fs{int(CAP['es'] * 1.2)}}}{_key_markup(c['en'], int(CAP['es'] * 1.2))}")
+                          f"{{\\fad(120,80)\\fscx90\\fscy90\\t(0,200,\\fscx100\\fscy100)\\fs{int(CAP['es'] * 1.2)}}}{_key_markup(c['en'], int(CAP['es'] * 1.2))}")
             continue
         ev.append(f"Dialogue: 1,{ass_time(c['start'])},{ass_time(c['end'])},ES,,0,0,0,,"
-                  f"{{\\fad(120,80)}}{ass_text(c['es'])}")
+                  f"{{\\fad(120,80)\\fscx90\\fscy90\\t(0,200,\\fscx100\\fscy100)}}{ass_text(c['es'])}")
         if english and c["en"]:
             ev.append(f"Dialogue: 1,{ass_time(c['start'])},{ass_time(c['end'])},EN,,0,0,0,,"
-                      f"{{\\fad(120,80)}}{ass_text(plain(c['en']))}")
+                      f"{{\\fad(120,80)\\fscx90\\fscy90\\t(0,200,\\fscx100\\fscy100)}}{ass_text(plain(c['en']))}")
     Path(path).write_text(head + "\n".join(ev) + "\n", encoding="utf-8")
 
 
