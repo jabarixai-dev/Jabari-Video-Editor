@@ -1257,6 +1257,7 @@ ScaledBorderAndShadow: yes
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: PRAY,{PRAYER_FONT},{fs},&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,-1,-1,0,0,100,100,0,0,1,3,2,5,{bx + pad},{W - bx - bw + pad},0,1
 Style: TITLE,{PRAYER_FONT},{tfs},&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,-1,-1,0,0,100,100,0,0,1,3,2,5,{int(W * 0.06)},{int(W * 0.06)},0,1
+Style: ENSUB,{PRAYER_FONT},{int(fs * 0.62)},&H0000E6FF,&H00FFFFFF,&H00000000,&H96000000,-1,-1,0,0,100,100,0,0,1,3,2,8,{int(W * 0.08)},{int(W * 0.08)},0,1
 Style: BRAND,{PRAYER_FONT},{int(fs * 0.5)},&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,0,-1,0,0,100,100,0,0,1,1.5,1,5,20,20,0,1
 
 [Events]
@@ -1289,6 +1290,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if cur:
         chunks.append(cur)
     cx, cy = x0 + bw // 2, y0 + bh // 2
+    # second-language (English) subtitle line under the panel, one sentence at a time
+    if not use_en and OVERLAY.get("caption_lang") != "es":
+        for li, ln in enumerate(lines):
+            if not ln.get("en") or plain(ln["en"]) == plain(ln["es"]):
+                continue
+            en_end = lines[li + 1]["start"] if li + 1 < len(lines) else ln["end"] + 0.6
+            en_end = max(ln["start"] + 0.5, min(en_end, ln["end"] + 1.0))
+            ev.append(f"Dialogue: 3,{ass_time(ln['start'])},{ass_time(en_end)},ENSUB,,0,0,0,,{{\\an8\\pos({W // 2},{int(y1 + H * 0.02)})\\fad(120,120)}}{ass_text(ln['en'].replace('*', ''))}")
     for ci, ch in enumerate(chunks):
         st = ch[0][1]
         nxt = chunks[ci + 1][0][1] if ci + 1 < len(chunks) else ch[-1][2] + 0.5
