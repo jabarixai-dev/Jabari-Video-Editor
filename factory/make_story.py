@@ -646,11 +646,19 @@ def _card_static(i, w, h, bar):
             d.text((w // 2, ph // 2), ini, font=mr.get_font(int(r * 0.95)), fill=(255, 255, 255, 255), anchor="mm")
     d.rectangle([0, ph, w, h], fill=(14, 18, 32, 255))
     d.rectangle([0, ph, w, ph + 6], fill=(255, 196, 60, 255))
-    tf = mr.get_font(int(bar * 0.30))
+    tsz = int(bar * 0.30)
+    tf = mr.get_font(tsz)
+    while tsz > 20 and len(_wrap(sh["title"], tf, w - 40)) > 1:       # keep the name on one line when it can fit
+        tsz -= 2
+        tf = mr.get_font(tsz)
     cf = mr.get_font(int(bar * 0.19))
     tl = _wrap(sh["title"], tf, w - 40)[:2] if sh["title"] and (sh.get("pil") or not (len(sh["title"]) <= 14 and any(ch.isdigit() for ch in sh["title"]))) else []
     cl = _wrap(sh["caption"], cf, w - 40)[:2] if sh["caption"] else []
-    y = ph + 18
+    if len(tl) == 1:
+        cl = cl[:2]
+    elif len(tl) >= 2:
+        cl = cl[:1]
+    y = ph + 14
     for ln in tl:
         d.text((20, y), ln, font=tf, fill=(255, 255, 255, 255))
         y += int(bar * 0.34)
