@@ -102,6 +102,16 @@ def auto_scene(text):
 
 
 SHOWS = []      # picture cards for podcast-style videos, filled by parse_script
+BOARDS = []     # topic boards (headline + bullet points) for podcast-style videos
+
+
+def parse_board(s):
+    """'BOARD: Headline | bullet | bullet | bullet'   or   'BOARD: none'."""
+    body = s.split(":", 1)[1].strip()
+    if body.lower() in ("none", "off", "-", ""):
+        return None
+    parts = [x.strip() for x in body.split("|") if x.strip()]
+    return dict(title=parts[0], bullets=parts[1:6])
 
 
 def parse_show(s):
@@ -117,13 +127,23 @@ def parse_show(s):
 
 def parse_script(text):
     SHOWS.clear()
+    BOARDS.clear()
     cur_show = None
+    cur_board = None
     lines, scene, pose = [], "night", "idle"
     auto = not any(tg in ss.NAMES for raw in text.splitlines() for m0 in [re.match(r"^\s*\[([^\]]*)\]", raw)] if m0
                    for tg in m0.group(1).lower().split())
     for raw in text.splitlines():
         s = raw.strip()
         if not s or s.startswith("#"):
+            continue
+        if s.upper().startswith("BOARD:"):
+            bd = parse_board(s)
+            if bd is None:
+                cur_board = None
+            else:
+                BOARDS.append(bd)
+                cur_board = len(BOARDS) - 1
             continue
         if s.upper().startswith("SHOW:"):
             sh = parse_show(s)
@@ -156,7 +176,7 @@ def parse_script(text):
         if auto and spoken:               # no scene tags anywhere: let the words choose the setting
             scene = auto_scene(spoken + " " + sub) or scene
         if spoken:
-            lines.append(dict(scene=scene, pose=pose, who=who, spoken=spoken, sub=sub, show=cur_show))
+            lines.append(dict(scene=scene, pose=pose, who=who, spoken=spoken, sub=sub, show=cur_show, board=cur_board))
     if not lines:
         sys.exit("The script is empty.")
     return lines
@@ -342,7 +362,7 @@ def layout(scene, who, name, rx, t, pose=""):
         return rx if who == "R" else rx - (120 if near else 240)
     pos = {"night": (700, 1040), "road": (800, 1060), "workshop": (880, 1190), "summit": (700, 1010),
            "stadium": (760, 1060), "city": (800, 1080), "classroom": (860, 1160),
-           "home": (840, 1140), "church": (780, 1080), "office": (780, 1080), "beach": (800, 1100), "hospital": (700, 1000), "podcast": (330, 640)}[name]
+           "home": (840, 1140), "church": (780, 1080), "office": (780, 1080), "beach": (800, 1100), "hospital": (700, 1000), "podcast": ((470, 1010) if ss.COMPACT else (330, 640))}[name]
     return pos[0] if who == "R" else pos[1]
 
 
@@ -642,7 +662,7 @@ def _card_static(i, w, h, bar):
     return card, mask
 
 
-def draw_panel(im, S):
+def draw_panel(im, S, geom=None):
     """Picture card for whoever/whatever is being talked about; pops in when the topic changes."""
     li = S["li"]
     lines = G["lines"]
@@ -656,7 +676,9 @@ def draw_panel(im, S):
     vert = bool(G.get("vert"))
     w, h, bar = (640, 540, 150) if vert else (550, 470, 140)
     x0, y0 = ((40, 36) if vert else (690, 56))
-    key = (sid, vert)
+    if geom:
+        x0, y0, w, h, bar = geom
+    key = (sid, vert, w, h)
     if key not in _cards:
         _cards[key] = _card_static(sid, w, h, bar)
     card0, mask = _cards[key]
@@ -692,6 +714,93 @@ def draw_panel(im, S):
     base.alpha_composite(card, (ox, oy))
     ImageDraw.Draw(base).rounded_rectangle([ox, oy, ox + nw - 1, oy + nh - 1], 26, outline=(255, 255, 255, int(235 * e)), width=4)
     return base.convert("RGB")
+
+
+# ------------------------------------------------------------------ podcast topic board
+_boards = {}
+BOARD_BOX = (100, 18, 1080, 372)      # x, y, w, h of the big screen on the studio wall
+CARD_BOX = (800, 46, 290, 318, 124)    # picture card inside the board: x, y, w, h, caption-bar height
+
+
+def _board_static(i, has_card):
+    from PIL import ImageFilter
+    bx, by, bw, bh = BOARD_BOX
+    bd = BOARDS[i]
+    im = Image.new("RGBA", (bw + 60, bh + 60), (0, 0, 0, 0))
+    glow = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(glow).rounded_rectangle([20, 20, bw + 40, bh + 40], 30, outline=(255, 70, 90, 255), width=14)
+    im.alpha_composite(glow.filter(ImageFilter.GaussianBlur(14)))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([30, 30, bw + 30, bh + 30], 24, fill=(10, 12, 26, 255), outline=(255, 90, 100, 255), width=5)
+    for yy in range(bh - 16):
+        k = yy / (bh - 17)
+        d.line([40, 38 + yy, bw + 20, 38 + yy], fill=(int(14 + 16 * k), int(22 + 14 * k), int(60 + 50 * k), 255))
+    d.rectangle([40, 38, bw + 20, 44], fill=(255, 196, 60, 255))
+    text_w = (CARD_BOX[0] - bx - 40) if has_card else (bw - 70)
+    fs = 58
+    f = mr.get_font(fs)
+    lines = _wrap(bd["title"].upper(), f, text_w)
+    while len(lines) > 2 and fs > 34:
+        fs -= 4
+        f = mr.get_font(fs)
+        lines = _wrap(bd["title"].upper(), f, text_w)
+    y = 64
+    for k, ln in enumerate(lines[:3]):
+        d.text((60, y), ln, font=f, fill=(255, 255, 255, 255) if k == 0 else (255, 206, 70, 255), stroke_width=2, stroke_fill=(0, 0, 0, 255))
+        y += int(fs * 1.12)
+    return im, y + 14, text_w
+
+
+def draw_board(im, S):
+    """Big wall screen with the topic headline and bullet points that tick in one by one."""
+    if G.get("vert") or not BOARDS:
+        return im, False
+    li = S["li"]
+    lines = G["lines"]
+    bid = lines[li].get("board")
+    if bid is None or bid >= len(BOARDS):
+        return im, False
+    j = li
+    while j > 0 and lines[j - 1].get("board") == bid:
+        j -= 1
+    age = S["t"] - G["timing"][j][0]
+    has_card = lines[li].get("show") is not None
+    key = (bid, has_card)
+    if key not in _boards:
+        _boards[key] = _board_static(bid, has_card)
+    base0, y_b, text_w = _boards[key]
+    base = base0.copy()
+    d = ImageDraw.Draw(base)
+    bf = mr.get_font(30)
+    y = y_b
+    for n, b in enumerate(BOARDS[bid]["bullets"]):
+        t0 = 0.7 + 0.6 * n
+        k = min(1.0, max(0.0, (age - t0) / 0.3))
+        if k <= 0:
+            y += 58
+            continue
+        e = 1 - (1 - k) ** 3
+        cx, cy = 74, y + 20
+        r = int(15 * (0.6 + 0.4 * e))
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(60, 200, 110, int(255 * e)))
+        d.line([cx - 7, cy, cx - 2, cy + 6, cx + 8, cy - 7], fill=(255, 255, 255, int(255 * e)), width=4)
+        off = int((1 - e) * 36)
+        txt = _wrap(b, bf, text_w - 70)[:1]
+        d.text((104 + off, y + 3), txt[0] if txt else b, font=bf, fill=(255, 255, 255, int(255 * e)))
+        y += 58
+    bx, by, bw, bh = BOARD_BOX
+    k = min(1.0, max(0.0, age) / 0.4)
+    e = 1 - (1 - k) ** 3
+    sc = 0.92 + 0.08 * e
+    nw, nh = int(base.size[0] * sc), int(base.size[1] * sc)
+    base = base.resize((nw, nh), Image.BILINEAR)
+    if e < 0.999:
+        base.putalpha(base.getchannel("A").point(lambda v: int(v * e)))
+    ox = bx - 30 + (bw + 60 - nw) // 2
+    oy = by - 30 + (bh + 60 - nh) // 2
+    canvas = im.convert("RGBA")
+    canvas.alpha_composite(base, (ox, oy))
+    return canvas.convert("RGB"), True
 
 
 def render(f):
@@ -756,7 +865,8 @@ def render(f):
         sp0 = sub_img(sub)
         sp, ox, oy = pop_sub(sp0, t, a, b)
         im.paste(sp, (ox, 718 - sp0.size[1] - 6 + oy), sp)
-    im = draw_panel(im, S)
+    im, on_board = draw_board(im, S)
+    im = draw_panel(im, S, CARD_BOX if on_board else None)
     tot = G["total"]
     k = min(1.0, t / 0.5) * min(1.0, (tot - t) / 0.9)
     if k < 1:
@@ -896,6 +1006,7 @@ def main():
         sys.exit("Give the story script (script or draft_text).")
     lines = parse_script(script)
     load_show_images(cfg.get("images") or "")
+    ss.COMPACT = bool(BOARDS) and str(a.format).lower() != "vertical"
     for ln in lines:
         if subs == "none":
             ln["sub"] = ""

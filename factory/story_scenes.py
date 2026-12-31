@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 W, H = 1654, 1130
 SCENES = {}
+COMPACT = False      # podcast scene with a big topic board: set by make_story before rendering
 
 
 def grad(stops, h=H, w=W):
@@ -816,9 +817,14 @@ class Podcast(Scene):
     """Podcast studio: sound foam on the wall, ON AIR sign, level bars, desk with two microphones in front of the robots."""
     name, floor = "podcast", 975
     rscale = 1.3
+    xs = (330, 640)
 
     def __init__(self):
         import make_robots as mr
+        dy = 80 if COMPACT else 0
+        self.dy = dy
+        if COMPACT:                                  # smaller robots at the bottom, room for a big board above
+            self.floor, self.rscale, self.xs = 1058, 1.05, (470, 1010)
         self.wall = grad([(0, (26, 30, 48)), (0.7, (34, 40, 64)), (1, (22, 24, 38))])
         im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(im)
@@ -838,19 +844,19 @@ class Podcast(Scene):
         self.sign = rgba(sign)
         ds = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         dd = ImageDraw.Draw(ds)
-        dd.rounded_rectangle([40, 880, 1000, 912], 10, fill=(176, 124, 82, 255))
-        dd.rectangle([60, 912, 980, H], fill=(52, 38, 38, 255))
-        dd.rectangle([60, 912, 980, 920], fill=(80, 230, 220, 255))
-        for x in (330, 640):
-            dd.line([x + 190, 892, x + 150, 830, x + 120, 800], fill=(30, 30, 36, 255), width=10)
-            dd.ellipse([x + 92, 752, x + 142, 822], fill=(36, 38, 46, 255), outline=(150, 156, 170, 255), width=3)
+        dd.rounded_rectangle([40, 880 + dy, 1614 if COMPACT else 1000, 912 + dy], 10, fill=(176, 124, 82, 255))
+        dd.rectangle([60, 912 + dy, 1594 if COMPACT else 980, H], fill=(52, 38, 38, 255))
+        dd.rectangle([60, 912 + dy, 1594 if COMPACT else 980, 920 + dy], fill=(80, 230, 220, 255))
+        for x in self.xs:
+            dd.line([x + 190, 892 + dy, x + 150, 830 + dy, x + 120, 800 + dy], fill=(30, 30, 36, 255), width=10)
+            dd.ellipse([x + 92, 752 + dy, x + 142, 822 + dy], fill=(36, 38, 46, 255), outline=(150, 156, 170, 255), width=3)
             for q in range(3):
-                dd.line([x + 98, 768 + q * 17, x + 136, 768 + q * 17], fill=(110, 116, 130, 255), width=2)
-            dd.ellipse([x + 72, 748, x + 162, 836], outline=(210, 214, 224, 150), width=3)
-        dd.rounded_rectangle([900, 840, 950, 886], 6, fill=(238, 238, 244, 255))
-        dd.rectangle([950, 854, 962, 874], fill=(238, 238, 244, 255))
-        dd.rounded_rectangle([140, 836, 260, 884], 6, fill=(60, 66, 80, 255))
-        dd.rectangle([150, 844, 250, 876], fill=(30, 34, 46, 255))
+                dd.line([x + 98, 768 + dy + q * 17, x + 136, 768 + dy + q * 17], fill=(110, 116, 130, 255), width=2)
+            dd.ellipse([x + 72, 748 + dy, x + 162, 836 + dy], outline=(210, 214, 224, 150), width=3)
+        dd.rounded_rectangle([1500 if COMPACT else 900, 840 + dy, 1550 if COMPACT else 950, 886 + dy], 6, fill=(238, 238, 244, 255))
+        dd.rectangle([1550 if COMPACT else 950, 854 + dy, 1562 if COMPACT else 962, 874 + dy], fill=(238, 238, 244, 255))
+        dd.rounded_rectangle([140, 836 + dy, 260, 884 + dy], 6, fill=(60, 66, 80, 255))
+        dd.rectangle([150, 844 + dy, 250, 876 + dy], fill=(30, 34, 46, 255))
         self.desk = rgba(ds)
 
     def draw(self, t, scroll, u):
@@ -858,13 +864,14 @@ class Podcast(Scene):
         over(fr, self.back)
         glow = 0.55 + 0.45 * (0.5 + 0.5 * math.sin(t * 2.2))
         sy, sx = 235, 90
-        fr[sy:sy + 110, sx:sx + 300] = fr[sy:sy + 110, sx:sx + 300] * (1 - self.sign[..., 3:4] / 255 * glow) + self.sign[..., :3] * (self.sign[..., 3:4] / 255) * glow
-        blur_glow(fr, sx + 150, sy + 55, 190, (255, 60, 70), 0.5 * glow)
-        for i in range(14):                                  # level bars (a sound meter)
+        if not COMPACT:
+            fr[sy:sy + 110, sx:sx + 300] = fr[sy:sy + 110, sx:sx + 300] * (1 - self.sign[..., 3:4] / 255 * glow) + self.sign[..., :3] * (self.sign[..., 3:4] / 255) * glow
+            blur_glow(fr, sx + 150, sy + 55, 190, (255, 60, 70), 0.5 * glow)
+        for i in range(0 if COMPACT else 14):                                  # level bars (a sound meter)
             hh = 14 + 60 * abs(math.sin(t * (2.0 + 0.23 * i) + i * 1.3)) * abs(math.sin(t * 0.9 + i))
             x = 1280 + i * 24
             fr[int(345 - hh):345, x:x + 14] = (80, 230, 220)
-        for x in (330, 640):
+        for x in self.xs:
             blur_glow(fr, x, 520, 330, (255, 226, 190), 0.16)
         return fr
 
