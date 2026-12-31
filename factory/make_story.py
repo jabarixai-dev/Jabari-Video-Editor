@@ -101,13 +101,37 @@ def auto_scene(text):
             return sc
 
 
+SHOWS = []      # picture cards for podcast-style videos, filled by parse_script
+
+
+def parse_show(s):
+    """'SHOW: 3.jpg | Title | caption'  (picture file, title and caption are all optional)   or   'SHOW: none'."""
+    body = s.split(":", 1)[1].strip()
+    if body.lower() in ("none", "off", "-", ""):
+        return None
+    parts = [x.strip() for x in body.split("|")]
+    parts += [""] * (3 - len(parts))
+    img = "" if parts[0] in ("-", "none") else parts[0]
+    return dict(img=img, title=parts[1], caption=parts[2])
+
+
 def parse_script(text):
+    SHOWS.clear()
+    cur_show = None
     lines, scene, pose = [], "night", "idle"
     auto = not any(tg in ss.NAMES for raw in text.splitlines() for m0 in [re.match(r"^\s*\[([^\]]*)\]", raw)] if m0
                    for tg in m0.group(1).lower().split())
     for raw in text.splitlines():
         s = raw.strip()
         if not s or s.startswith("#"):
+            continue
+        if s.upper().startswith("SHOW:"):
+            sh = parse_show(s)
+            if sh is None:
+                cur_show = None
+            else:
+                SHOWS.append(sh)
+                cur_show = len(SHOWS) - 1
             continue
         tags = []
         m = re.match(r"^\[([^\]]*)\]\s*(.*)$", s)
@@ -132,7 +156,7 @@ def parse_script(text):
         if auto and spoken:               # no scene tags anywhere: let the words choose the setting
             scene = auto_scene(spoken + " " + sub) or scene
         if spoken:
-            lines.append(dict(scene=scene, pose=pose, who=who, spoken=spoken, sub=sub))
+            lines.append(dict(scene=scene, pose=pose, who=who, spoken=spoken, sub=sub, show=cur_show))
     if not lines:
         sys.exit("The script is empty.")
     return lines
@@ -318,7 +342,7 @@ def layout(scene, who, name, rx, t, pose=""):
         return rx if who == "R" else rx - (120 if near else 240)
     pos = {"night": (700, 1040), "road": (800, 1060), "workshop": (880, 1190), "summit": (700, 1010),
            "stadium": (760, 1060), "city": (800, 1080), "classroom": (860, 1160),
-           "home": (840, 1140), "church": (780, 1080), "office": (780, 1080), "beach": (800, 1100), "hospital": (700, 1000)}[name]
+           "home": (840, 1140), "church": (780, 1080), "office": (780, 1080), "beach": (800, 1100), "hospital": (700, 1000), "podcast": (330, 640)}[name]
     return pos[0] if who == "R" else pos[1]
 
 
@@ -541,6 +565,135 @@ def pop_sub(sp, t, a, b):
     return im2, (w - nw) // 2, (h - nh) // 2
 
 
+# ------------------------------------------------------------------ podcast picture panel
+_cards = {}
+
+
+def _wrap(text, font, limit):
+    out, cur = [], ""
+    for w in text.split():
+        trial = (cur + " " + w).strip()
+        if cur and font.getlength(trial) > limit:
+            out.append(cur)
+            cur = w
+        else:
+            cur = trial
+    if cur:
+        out.append(cur)
+    return out
+
+
+def load_show_images(folder):
+    """Load the picture files named in the SHOW rows (a missing file just means a name card instead)."""
+    base = Path(str(folder).replace("repo:", "")) if folder else None
+    for sh in SHOWS:
+        sh["pil"] = None
+        if sh["img"] and base:
+            p = base / sh["img"]
+            if p.exists():
+                try:
+                    sh["pil"] = Image.open(p).convert("RGB")
+                except Exception as e:
+                    log(f"Could not open {p}: {e}")
+            else:
+                log(f"Picture not found: {p} (using a name card)")
+
+
+def _card_static(i, w, h, bar):
+    """Frame, caption bar and rounded corners of a card; the picture area is added per frame."""
+    from PIL import ImageFilter
+    sh = SHOWS[i]
+    card = Image.new("RGBA", (w, h), (18, 22, 36, 255))
+    d = ImageDraw.Draw(card)
+    ph = h - bar
+    if not sh.get("pil"):
+        for yy in range(ph):                                   # name card: gradient + monogram or big number
+            k = yy / max(1, ph - 1)
+            d.line([0, yy, w, yy], fill=(int(40 + 30 * k), int(52 + 40 * k), int(110 + 60 * k), 255))
+        title = sh["title"]
+        stat = len(title) <= 14 and any(ch.isdigit() for ch in title)
+        if stat:
+            fs = int(ph * 0.42)
+            f = mr.get_font(fs)
+            while fs > 28 and f.getlength(title) > w * 0.88:
+                fs -= 4
+                f = mr.get_font(fs)
+            d.text((w // 2, ph // 2), title, font=f, fill=(255, 214, 90, 255), anchor="mm", stroke_width=5, stroke_fill=(10, 12, 30, 255))
+        else:
+            ini = "".join(x[0] for x in title.split()[:2]).upper() or "?"
+            r = int(ph * 0.30)
+            d.ellipse([w // 2 - r, ph // 2 - r, w // 2 + r, ph // 2 + r], fill=(255, 255, 255, 40), outline=(255, 214, 90, 255), width=6)
+            d.text((w // 2, ph // 2), ini, font=mr.get_font(int(r * 0.95)), fill=(255, 255, 255, 255), anchor="mm")
+    d.rectangle([0, ph, w, h], fill=(14, 18, 32, 255))
+    d.rectangle([0, ph, w, ph + 6], fill=(255, 196, 60, 255))
+    tf = mr.get_font(int(bar * 0.30))
+    cf = mr.get_font(int(bar * 0.19))
+    tl = _wrap(sh["title"], tf, w - 40)[:2] if sh["title"] and (sh.get("pil") or not (len(sh["title"]) <= 14 and any(ch.isdigit() for ch in sh["title"]))) else []
+    cl = _wrap(sh["caption"], cf, w - 40)[:2] if sh["caption"] else []
+    y = ph + 18
+    for ln in tl:
+        d.text((20, y), ln, font=tf, fill=(255, 255, 255, 255))
+        y += int(bar * 0.34)
+    for ln in cl:
+        d.text((20, y), ln, font=cf, fill=(255, 214, 120, 255))
+        y += int(bar * 0.23)
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, w - 1, h - 1], 26, fill=255)
+    return card, mask
+
+
+def draw_panel(im, S):
+    """Picture card for whoever/whatever is being talked about; pops in when the topic changes."""
+    li = S["li"]
+    lines = G["lines"]
+    sid = lines[li].get("show")
+    if sid is None or sid >= len(SHOWS):
+        return im
+    j = li
+    while j > 0 and lines[j - 1].get("show") == sid:
+        j -= 1
+    age = S["t"] - G["timing"][j][0]
+    vert = bool(G.get("vert"))
+    w, h, bar = (640, 540, 150) if vert else (550, 470, 140)
+    x0, y0 = ((40, 36) if vert else (690, 56))
+    key = (sid, vert)
+    if key not in _cards:
+        _cards[key] = _card_static(sid, w, h, bar)
+    card0, mask = _cards[key]
+    card = card0.copy()
+    sh = SHOWS[sid]
+    if sh.get("pil"):
+        ph = h - bar
+        src = sh["pil"]
+        z = 1.0 + 0.07 * min(1.0, max(0.0, age) / 8.0)             # slow zoom on the picture
+        sw, sh_ = src.size
+        r = max(w / sw, ph / sh_) * z
+        cw, ch = w / r, ph / r
+        cx = sw / 2
+        cy = min(max(sh_ * 0.40, ch / 2), sh_ - ch / 2)             # keep heads: bias the crop upward
+        box = (cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2)
+        card.paste(src.resize((w, ph), Image.BILINEAR, box=box), (0, 0))
+    k = min(1.0, max(0.0, age) / 0.35)
+    e = 1 - (1 - k) ** 3
+    sc = 0.86 + 0.14 * e
+    nw, nh = int(w * sc), int(h * sc)
+    card.putalpha(mask)
+    card = card.resize((nw, nh), Image.BILINEAR)
+    if e < 0.999:
+        card.putalpha(card.getchannel("A").point(lambda v: int(v * e)))
+    ox = x0 + (w - nw) // 2
+    oy = y0 + (h - nh) // 2 + int((1 - e) * 26)
+    shadow = Image.new("RGBA", (nw + 24, nh + 24), (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle([12, 18, nw + 12, nh + 18], 26, fill=(0, 0, 0, int(110 * e)))
+    from PIL import ImageFilter
+    shadow = shadow.filter(ImageFilter.GaussianBlur(9))
+    base = im.convert("RGBA")
+    base.alpha_composite(shadow, (max(0, ox - 12), max(0, oy - 12)))
+    base.alpha_composite(card, (ox, oy))
+    ImageDraw.Draw(base).rounded_rectangle([ox, oy, ox + nw - 1, oy + nh - 1], 26, outline=(255, 255, 255, int(235 * e)), width=4)
+    return base.convert("RGB")
+
+
 def render(f):
     S = G["states"][min(f, len(G["states"]) - 1)]
     fr = np.empty((mr.H, mr.W, 3), np.float32)
@@ -561,7 +714,9 @@ def render(f):
         st = dict(sx=1 + (1 - s["sy"]) * 0.45, sy=s["sy"], lean=s["lean"], hop=s["hop"], armL=s["aL"], armR=s["aR"], look=look,
                   eyes=s["eyes"], blink=(int(S["t"] * 3) % 11 == 0 and (S["t"] * 3) % 1 < 0.25), t=S["t"],
                   chest=0.45 + 0.25 * math.sin(S["t"] * 3), lookv=-1 if s["eyes"] == "think" else 0, mouth=float(mo))
-        mr.draw_robot(fr, spec[w], x, fy, 1.0, st)
+        mr.draw_robot(fr, spec[w], x, fy, getattr(sc, "rscale", 1.0), st)
+    if hasattr(sc, "fg"):
+        sc.fg(fr, S["t"], [S["st"]["R"]["x"], S["st"]["B"]["x"]])
     if S["pose"] == "fail" and S["scene"] == "workshop":
         lt = S["lt"]
         for i in range(7):
@@ -601,6 +756,7 @@ def render(f):
         sp0 = sub_img(sub)
         sp, ox, oy = pop_sub(sp0, t, a, b)
         im.paste(sp, (ox, 718 - sp0.size[1] - 6 + oy), sp)
+    im = draw_panel(im, S)
     tot = G["total"]
     k = min(1.0, t / 0.5) * min(1.0, (tot - t) / 0.9)
     if k < 1:
@@ -739,6 +895,7 @@ def main():
     if not script.strip():
         sys.exit("Give the story script (script or draft_text).")
     lines = parse_script(script)
+    load_show_images(cfg.get("images") or "")
     for ln in lines:
         if subs == "none":
             ln["sub"] = ""
