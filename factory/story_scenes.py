@@ -548,12 +548,277 @@ class Classroom(Scene):
         return fr
 
 
+class Home(Scene):
+    """Warm living room in the evening: sofa, lamp glow, window with sunset, family pictures, bookshelf."""
+    name, floor = "home", 900
+
+    def __init__(self):
+        self.wall = grad([(0, (244, 220, 178)), (1, (214, 176, 132))])
+        im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rectangle([0, 884, W, H], fill=(140, 96, 62, 255))
+        for x in range(0, W, 200):
+            d.line([x, 884, x - 90, H], fill=(112, 76, 48, 255), width=4)
+        d.rectangle([0, 874, W, 890], fill=(96, 62, 42, 255))
+        d.rectangle([130, 220, 470, 600], fill=(104, 70, 48, 255))
+        d.rectangle([146, 236, 454, 584], fill=(250, 170, 110, 255))
+        d.polygon([(146, 236), (454, 236), (454, 380), (146, 450)], fill=(255, 204, 130, 255))
+        d.ellipse([250, 400, 350, 500], fill=(255, 236, 170, 255))
+        d.rectangle([146, 520, 454, 584], fill=(70, 62, 90, 255))
+        d.line([300, 236, 300, 584], fill=(104, 70, 48, 255), width=8)
+        d.rectangle([110, 600, 490, 616], fill=(96, 62, 42, 255))
+        for i, (x, y, w, h) in enumerate([(600, 260, 130, 100), (760, 300, 100, 130), (640, 400, 90, 70)]):
+            d.rectangle([x - 8, y - 8, x + w + 8, y + h + 8], fill=(100, 70, 46, 255))
+            d.rectangle([x, y, x + w, y + h], fill=[(150, 190, 220, 255), (226, 190, 150, 255), (170, 210, 170, 255)][i])
+            d.ellipse([x + w // 2 - 14, y + h // 2 - 22, x + w // 2 + 14, y + h // 2 + 6], fill=(120, 84, 64, 255))
+        d.rounded_rectangle([1280, 300, 1560, 880], 10, fill=(110, 74, 50, 255))
+        for i in range(5):
+            y = 316 + i * 114
+            d.rectangle([1292, y + 92, 1548, y + 100], fill=(84, 56, 38, 255))
+            x = 1300
+            r = np.random.RandomState(i + 4)
+            while x < 1530:
+                bw = r.randint(14, 30)
+                d.rectangle([x, y + 10, x + bw, y + 92], fill=tuple(int(v) for v in r.choice([60, 90, 140, 190, 220], 3)) + (255,))
+                x += bw + 3
+        d.rounded_rectangle([760, 640, 1260, 880], 40, fill=(150, 56, 58, 255))
+        d.rounded_rectangle([780, 700, 1240, 880], 30, fill=(176, 72, 74, 255))
+        d.rounded_rectangle([740, 690, 820, 880], 24, fill=(130, 46, 50, 255))
+        d.rounded_rectangle([1200, 690, 1280, 880], 24, fill=(130, 46, 50, 255))
+        d.ellipse([560, 860, 1100, 960], fill=(188, 140, 96, 255))
+        d.ellipse([600, 868, 1060, 948], fill=(206, 164, 116, 255))
+        d.rectangle([1130, 480, 1146, 760], fill=(60, 46, 40, 255))
+        d.polygon([(1090, 480), (1186, 480), (1170, 410), (1106, 410)], fill=(246, 214, 150, 255))
+        d.polygon([(560, 760), (620, 700), (680, 760)], fill=(60, 140, 82, 255))
+        d.rectangle([600, 760, 640, 880], fill=(150, 90, 60, 255))
+        self.room = rgba(im)
+
+    def draw(self, t, scroll, u):
+        fr = self.wall.copy()
+        over(fr, self.room)
+        blur_glow(fr, 300, 460, 330, (255, 190, 120), 0.45 + 0.05 * math.sin(t * 0.7))
+        blur_glow(fr, 1138, 440, 360, (255, 224, 160), 0.62 + 0.07 * math.sin(t * 5.3) * math.sin(t * 1.7))
+        return fr
+
+
+class Church(Scene):
+    """Church: tall arches, stained-glass window with coloured light shafts and dust, candles, cross, red carpet."""
+    name, floor = "church", 900
+
+    def __init__(self):
+        self.wall = grad([(0, (86, 70, 96)), (0.5, (150, 128, 130)), (1, (196, 176, 150))])
+        im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        for x in (150, 450, 1150, 1450):
+            d.rectangle([x - 34, 120, x + 34, 884], fill=(176, 154, 130, 255))
+            d.rectangle([x - 46, 850, x + 46, 884], fill=(150, 128, 106, 255))
+        d.rectangle([0, 884, W, H], fill=(120, 108, 100, 255))
+        for x in range(0, W, 160):
+            d.line([x, 884, x - 100, H], fill=(96, 86, 80, 255), width=3)
+        d.polygon([(620, 884), (1000, 884), (1180, H), (440, H)], fill=(150, 30, 40, 255))
+        d.rectangle([660, 740, 960, 884], fill=(120, 84, 56, 255))
+        d.rectangle([640, 724, 980, 746], fill=(150, 108, 72, 255))
+        d.rectangle([803, 380, 817, 724], fill=(238, 212, 130, 255))
+        d.rectangle([760, 450, 860, 464], fill=(238, 212, 130, 255))
+        for x in (700, 920):
+            d.rectangle([x, 660, x + 14, 724], fill=(240, 236, 220, 255))
+        d.rectangle([0, 890, W, 940], fill=(0, 0, 0, 0))
+        d.rounded_rectangle([-40, 790, 330, 884], 8, fill=(104, 68, 44, 255))
+        d.rounded_rectangle([1290, 790, 1660, 884], 8, fill=(104, 68, 44, 255))
+        self.room = rgba(im)
+        win = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        wd = ImageDraw.Draw(win)
+        wd.rounded_rectangle([700, 90, 920, 360], 110, fill=(70, 50, 40, 255))
+        cols = [(214, 70, 76), (80, 130, 220), (240, 200, 70), (90, 190, 120), (170, 90, 200), (240, 140, 60)]
+        r = np.random.RandomState(12)
+        for i in range(3):
+            for j in range(4):
+                wd.rectangle([714 + i * 66, 130 + j * 56, 774 + i * 66, 180 + j * 56], fill=cols[r.randint(0, 6)] + (255,))
+        wd.ellipse([714, 96, 906, 150], fill=cols[r.randint(0, 6)] + (255,))
+        self.window = rgba(win)
+        self.dust = [(r.randint(300, 1300), r.randint(200, 860), r.uniform(0.3, 1.0), r.uniform(0, 6.28)) for _ in range(40)]
+
+    def draw(self, t, scroll, u):
+        fr = self.wall.copy()
+        over(fr, self.window)
+        beams = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        bd = ImageDraw.Draw(beams)
+        for i, c in enumerate([(240, 120, 110), (130, 170, 255), (255, 220, 120)]):
+            x = 730 + i * 70
+            bd.polygon([(x, 340), (x + 60, 340), (x + 220 - i * 180, 900), (x - 160 - i * 100, 900)], fill=c + (46,))
+        over(fr, rgba(beams.filter(ImageFilter.GaussianBlur(10))))
+        over(fr, self.room)
+        for x in (708, 928):
+            blur_glow(fr, x + 7, 650, 90, (255, 200, 110), 0.7 + 0.2 * math.sin(t * 7 + x))
+        blur_glow(fr, 810, 420, 220, (255, 230, 150), 0.38)
+        for x, y, sp, ph in self.dust:
+            blur_glow(fr, (x + 14 * t * sp) % W, y - 22 * sp * math.sin(t * 0.6 + ph), 6, (255, 246, 210), 0.5 + 0.3 * math.sin(t * 1.8 + ph))
+        return fr
+
+
+class Office(Scene):
+    """Modern office: big window onto a skyline, desks with glowing screens, a whiteboard chart that climbs."""
+    name, floor = "office", 900
+
+    def __init__(self):
+        self.wall = grad([(0, (226, 232, 240)), (1, (196, 206, 220))])
+        self.sky = skyline(6, (110, 138, 184), (330, 560), 0.1, W)
+        im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rectangle([0, 884, W, H], fill=(94, 100, 116, 255))
+        for x in range(0, W, 220):
+            d.line([x, 884, x - 110, H], fill=(76, 82, 98, 255), width=3)
+        d.rectangle([0, 876, W, 888], fill=(70, 76, 92, 255))
+        d.rectangle([80, 150, 760, 640], fill=(80, 90, 110, 255))
+        d.rectangle([94, 164, 746, 626], fill=(0, 0, 0, 0))
+        d.line([420, 164, 420, 626], fill=(80, 90, 110, 255), width=8)
+        d.rectangle([1000, 180, 1560, 560], fill=(210, 214, 222, 255))
+        d.rectangle([1012, 192, 1548, 548], fill=(250, 252, 254, 255))
+        d.line([1060, 520, 1060, 230], fill=(120, 124, 140, 255), width=3)
+        d.line([1060, 520, 1500, 520], fill=(120, 124, 140, 255), width=3)
+        d.rectangle([1000, 560, 1560, 574], fill=(150, 154, 166, 255))
+        for x in (200, 560, 1280):
+            d.rectangle([x, 760, x + 280, 784], fill=(120, 84, 56, 255))
+            d.rectangle([x + 20, 784, x + 34, 884], fill=(84, 60, 44, 255))
+            d.rectangle([x + 246, 784, x + 260, 884], fill=(84, 60, 44, 255))
+            d.rectangle([x + 70, 640, x + 210, 740], fill=(30, 34, 46, 255))
+            d.rectangle([x + 132, 740, x + 148, 760], fill=(60, 64, 76, 255))
+        d.rectangle([1640, 700, 1700, 884], fill=(150, 98, 64, 255))
+        for k in range(3):
+            d.ellipse([1600 - k * 6, 560 + k * 40, 1740 + k * 6, 680 + k * 40], fill=(52, 128, 76, 255))
+        self.room = rgba(im)
+
+    def draw(self, t, scroll, u):
+        fr = self.wall.copy()
+        w = np.zeros((H, W, 4), np.float32)
+        w[164:626, 94:746] = (150, 196, 238, 255)
+        over(fr, w)
+        sk = self.sky.copy()
+        sk[:, :94] = 0
+        sk[:, 746:] = 0
+        sk[:330] = 0
+        sk[626:] = 0
+        over(fr, sk, t * 2)
+        over(fr, self.room)
+        for x in (200, 560, 1280):
+            fl = 0.85 + 0.15 * math.sin(t * 3 + x)
+            fr[648:732, x + 78:x + 202] = np.array([70, 150, 255], np.float32) * fl
+            blur_glow(fr, x + 140, 690, 160, (90, 160, 255), 0.35 * fl)
+        k = min(1.0, (t * 0.3) % 1.4)                    # the chart line climbs and starts again
+        pts = [(1080, 500), (1160, 470), (1240, 480), (1320, 420), (1400, 390), (1480, 300)]
+        n = int(len(pts) * min(1.0, k))
+        for i in range(max(0, n - 1)):
+            x0, y0 = pts[i]
+            x1, y1 = pts[i + 1]
+            for q in np.linspace(0, 1, 18):
+                cx, cy = int(x0 + (x1 - x0) * q), int(y0 + (y1 - y0) * q)
+                fr[cy - 3:cy + 4, cx - 3:cx + 4] = (40, 170, 90)
+        return fr
+
+
+class Beach(Scene):
+    """Calm beach: sun, moving waves, palm trees, gulls and sand."""
+    name, floor = "beach", 905
+
+    def __init__(self):
+        self.sky = grad([(0, (96, 170, 236)), (0.4, (190, 226, 248)), (0.55, (252, 236, 200)), (1, (252, 236, 200))])
+        self.cl = clouds(4, W * 2, 120, 330, (255, 255, 255), 190)
+        im = Image.new("RGBA", (W * 2, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        for x in (260, 1300, 2300):
+            d.polygon([(x - 8, 900), (x + 8, 900), (x + 30, 480), (x + 14, 480)], fill=(96, 68, 44, 255))
+            for ang in range(-80, 100, 32):
+                ex = x + 22 + 150 * math.sin(math.radians(ang))
+                ey = 480 + 60 - 90 * math.cos(math.radians(ang)) + 70 * abs(math.sin(math.radians(ang)))
+                d.polygon([(x + 22, 480), (ex, ey), (ex, ey + 26), (x + 22, 500)], fill=(44, 130, 78, 255))
+        self.palms = rgba(im)
+        sand = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(sand)
+        sd.rectangle([0, 880, W, H], fill=(232, 208, 156, 255))
+        sd.rectangle([0, 868, W, 886], fill=(246, 232, 196, 255))
+        self.sand = rgba(sand)
+
+    def draw(self, t, scroll, u):
+        fr = self.sky.copy()
+        blur_glow(fr, 1300, 220, 300, (255, 240, 190), 0.8)
+        over(fr, self.cl, t * 9)
+        fr[560:870] = np.array([46, 150, 196], np.float32)
+        yy = np.arange(560, 870, dtype=np.float32)[:, None]
+        xx = np.arange(W, dtype=np.float32)[None, :]
+        wave = np.sin(xx * 0.02 + t * 1.6 + yy * 0.09) + np.sin(xx * 0.011 - t * 1.1 + yy * 0.05)
+        fr[560:870] += np.clip(wave, 0, 2)[:, :, None] * np.array([14, 18, 16], np.float32)
+        fr[560:870] *= (0.82 + 0.18 * (yy - 560) / 310)[:, :, None]
+        fr[552:566] = (210, 236, 248)
+        foam = 0.5 + 0.5 * math.sin(t * 0.9)
+        fr[858 - int(10 * foam):880] = (240, 248, 252)
+        over(fr, self.palms, scroll * 0.2 % (W * 2))
+        for i in range(4):
+            gx = (300 + i * 380 + t * 40) % (W + 100) - 50
+            gy = 220 + i * 40 + 14 * math.sin(t * 1.3 + i)
+            fl = math.sin(t * 6 + i) * 8
+            for sgn in (-1, 1):
+                for q in np.linspace(0, 1, 12):
+                    px, py = int(gx + sgn * 26 * q), int(gy - (14 + fl) * q * q + 4 * q)
+                    if 0 <= px < W and 0 <= py < H:
+                        fr[py:py + 3, px:px + 3] = (250, 250, 252)
+        over(fr, self.sand)
+        return fr
+
+
+class Hospital(Scene):
+    """Quiet hospital room: bed, heart monitor with a moving line, soft window light, curtain, cross sign."""
+    name, floor = "hospital", 900
+
+    def __init__(self):
+        self.wall = grad([(0, (226, 242, 242)), (1, (200, 224, 226))])
+        im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rectangle([0, 884, W, H], fill=(214, 226, 228, 255))
+        for x in range(0, W, 180):
+            d.line([x, 884, x - 80, H], fill=(190, 206, 210, 255), width=3)
+        d.rectangle([0, 876, W, 888], fill=(160, 186, 190, 255))
+        d.rectangle([120, 200, 520, 560], fill=(120, 150, 156, 255))
+        d.rectangle([134, 214, 506, 546], fill=(214, 238, 252, 255))
+        d.polygon([(134, 214), (250, 214), (190, 546), (134, 546)], fill=(150, 210, 190, 255))
+        d.polygon([(506, 214), (390, 214), (450, 546), (506, 546)], fill=(150, 210, 190, 255))
+        d.rectangle([780, 120, 880, 150], fill=(250, 250, 252, 255))
+        d.rectangle([819, 96, 841, 176], fill=(214, 60, 66, 255))
+        d.rectangle([790, 124, 870, 146], fill=(214, 60, 66, 255))
+        d.rounded_rectangle([1180, 620, 1660, 760], 18, fill=(250, 252, 252, 255))
+        d.rounded_rectangle([1180, 700, 1660, 780], 18, fill=(94, 150, 200, 255))
+        d.rectangle([1170, 600, 1200, 884], fill=(150, 170, 176, 255))
+        d.rectangle([1640, 600, 1670, 884], fill=(150, 170, 176, 255))
+        d.rectangle([1180, 770, 1210, 884], fill=(150, 170, 176, 255))
+        d.rectangle([1640, 770, 1670, 884], fill=(150, 170, 176, 255))
+        d.rounded_rectangle([1560, 660, 1650, 710], 18, fill=(255, 255, 255, 255))
+        d.rectangle([1040, 340, 1180, 560], fill=(60, 68, 82, 255))
+        d.rectangle([1050, 350, 1170, 520], fill=(14, 24, 24, 255))
+        d.rectangle([1100, 560, 1120, 740], fill=(150, 160, 170, 255))
+        d.rectangle([1700, 560, 1760, 884], fill=(190, 150, 90, 255))
+        d.ellipse([1690, 480, 1770, 580], fill=(84, 168, 100, 255))
+        self.room = rgba(im)
+
+    def draw(self, t, scroll, u):
+        fr = self.wall.copy()
+        over(fr, self.room)
+        blur_glow(fr, 320, 380, 420, (255, 250, 230), 0.4)
+        beat = (t * 1.1) % 1.0
+        xs = np.arange(1056, 1164)
+        for i, x in enumerate(xs):
+            ph = ((x - 1056) / 108.0 - beat) % 1.0
+            y = 440 - (60 * math.exp(-((ph - 0.5) / 0.03) ** 2) - 18 * math.exp(-((ph - 0.56) / 0.02) ** 2) + 10 * math.exp(-((ph - 0.3) / 0.07) ** 2))
+            fr[int(y) - 1:int(y) + 2, x] = (90, 255, 140)
+        blur_glow(fr, 1110, 440, 60, (90, 255, 140), 0.2 + 0.2 * (1 - beat))
+        return fr
+
+
 def build(name):
     if name not in SCENES:
         SCENES[name] = {"night": Night, "road": Road, "mountain": Mountain, "storm": lambda: Mountain(True),
                         "workshop": Workshop, "summit": Summit, "stadium": Stadium, "city": City,
-                        "classroom": Classroom}[name]()
+                        "classroom": Classroom, "home": Home, "church": Church,
+                        "office": Office, "beach": Beach, "hospital": Hospital}[name]()
     return SCENES[name]
 
 
-NAMES = ("night", "road", "mountain", "storm", "workshop", "summit", "stadium", "city", "classroom")
+NAMES = ("night", "road", "mountain", "storm", "workshop", "summit", "stadium", "city", "classroom", "home", "church", "office", "beach", "hospital")

@@ -49,8 +49,62 @@ def lerp(a, b, k):
 
 
 # ------------------------------------------------------------------ script
+
+# words that tell which setting fits a line (English and Spanish); used only when the script has no scene tags at all
+SCENE_WORDS = {
+    "stadium": "football soccer stadium match goal goals trophy trophies league cup champions fans fan club united team players player coach referee"
+               " fútbol futbol estadio partido gol goles copa campeón campeones aficionados equipo jugador entrenador",
+    "church": "god lord jesus pray prayer faith church bible blessing blessed amen spirit holy heaven worship"
+              " dios señor jesús jesus oración oracion fe iglesia biblia bendición bendicion espíritu espiritu cielo",
+    "home": "family mother father mom dad home house wife husband children child kids parents brother sister love dinner"
+            " familia madre padre mamá mama papá papa hogar casa esposa esposo hijos hijo hermano hermana cena",
+    "office": "work job boss career business company money income salary customers sales manager office meeting invest"
+              " trabajo jefe carrera negocio empresa dinero ingresos salario clientes ventas oficina reunión reunion invertir",
+    "hospital": "sick illness hospital doctor pain cancer healing heal health hurt recovery grief loss died death funeral"
+                " enfermo enfermedad hospital doctor dolor cáncer cancer sanar salud herida recuperación recuperacion pérdida perdida muerte",
+    "classroom": "learn lesson school study student teacher class exam knowledge skill practice education read book"
+                 " aprender lección leccion escuela estudiar estudiante maestro clase examen conocimiento habilidad práctica practica libro",
+    "beach": "rest calm peace beach sea ocean wave vacation relax holiday sunrise fresh start new beginning"
+             " descanso calma paz playa mar océano oceano ola vacaciones relajar amanecer nuevo comienzo",
+    "workshop": "build create invent fix repair tool machine project design make"
+                " construir crear inventar arreglar herramienta máquina maquina proyecto diseñar hacer",
+    "storm": "storm crisis fear darkness struggle failure fail problem hard difficult trouble danger"
+             " tormenta crisis miedo oscuridad lucha fracaso problema difícil dificil peligro",
+    "mountain": "climb mountain challenge steps journey goal persist keep going never give up"
+                " escalar montaña montana reto pasos viaje meta persistir seguir nunca rendirse",
+    "summit": "victory win winner success achieve achieved dream comeback champion top peak celebrate"
+              " victoria ganar éxito exito logro sueño sueno cumbre celebrar",
+    "city": "city street people crowd traffic town world everyone"
+            " ciudad calle gente multitud tráfico trafico mundo todos",
+    "road": "road path walk way direction travel future"
+            " camino sendero caminar dirección direccion viaje futuro",
+    "night": "night dark alone think quiet reflect tonight sleep midnight"
+             " noche oscuro solo pensar silencio reflexionar dormir medianoche",
+}
+_SCENE_INDEX = {}
+for _sc, _ws in SCENE_WORDS.items():
+    for _w in _ws.split():
+        _SCENE_INDEX.setdefault(_w, []).append(_sc)
+
+
+def auto_scene(text):
+    """Best-fitting setting for a line, or None when nothing in it points to one."""
+    score = {}
+    for w in re.findall(r"[\wáéíóúüñ']+", (text or "").lower()):
+        for sc in _SCENE_INDEX.get(w, ()):
+            score[sc] = score.get(sc, 0) + 1
+    if not score:
+        return None
+    best = max(score.values())
+    for sc in SCENE_WORDS:            # ties go to the more specific setting listed first
+        if score.get(sc) == best:
+            return sc
+
+
 def parse_script(text):
     lines, scene, pose = [], "night", "idle"
+    auto = not any(tg in ss.NAMES for raw in text.splitlines() for m0 in [re.match(r"^\s*\[([^\]]*)\]", raw)] if m0
+                   for tg in m0.group(1).lower().split())
     for raw in text.splitlines():
         s = raw.strip()
         if not s or s.startswith("#"):
@@ -75,6 +129,8 @@ def parse_script(text):
             elif tg in POSES:
                 new_pose = tg
         pose = new_pose or ("talk" if who != "N" else "idle")
+        if auto and spoken:               # no scene tags anywhere: let the words choose the setting
+            scene = auto_scene(spoken + " " + sub) or scene
         if spoken:
             lines.append(dict(scene=scene, pose=pose, who=who, spoken=spoken, sub=sub))
     if not lines:
@@ -261,7 +317,8 @@ def layout(scene, who, name, rx, t, pose=""):
         near = pose in ("reach", "getup", "down", "slip")
         return rx if who == "R" else rx - (120 if near else 240)
     pos = {"night": (700, 1040), "road": (800, 1060), "workshop": (880, 1190), "summit": (700, 1010),
-           "stadium": (760, 1060), "city": (800, 1080), "classroom": (860, 1160)}[name]
+           "stadium": (760, 1060), "city": (800, 1080), "classroom": (860, 1160),
+           "home": (840, 1140), "church": (780, 1080), "office": (780, 1080), "beach": (800, 1100), "hospital": (700, 1000)}[name]
     return pos[0] if who == "R" else pos[1]
 
 
