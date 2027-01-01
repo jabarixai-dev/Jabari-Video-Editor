@@ -2283,6 +2283,11 @@ def main():
     if STYLE["dynamic"]:
         args.rate = "+0%" if args.rate == "-6%" else args.rate  # a bit more energy
         log("Style: dynamic (fast cuts, kinetic text, cinematic grade)")
+    if str(args.layout).lower() == "prayer":  # livelier pace, shorter pauses after full stops
+        if args.rate == "-6%":
+            args.rate = "+8%"
+        globals()["SENTENCE_GAP"] = 0.12
+        globals()["PARAGRAPH_GAP"] = 0.35
     LANG["main"] = args.language.lower().strip() or "es"
     sub = args.subtitles.lower().strip()
     if args.english is not None and str(args.english).lower() in ("0", "false", "no", "n"):
