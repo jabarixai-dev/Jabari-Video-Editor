@@ -233,7 +233,7 @@ jobs:
           GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
           GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
           GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
-          MAX_PART_MINUTES: ${{ vars.MAX_PART_MINUTES || '58' }}
+          MAX_PART_MINUTES: ${{ contains(inputs.lesson, 'session_outro') && '130' || vars.MAX_PART_MINUTES || '58' }}
         run: |
           if [ -z "$GDRIVE_REFRESH_TOKEN" ]; then
             echo "Google Drive not set up yet, skipping (see README)." | tee -a "$GITHUB_STEP_SUMMARY"
