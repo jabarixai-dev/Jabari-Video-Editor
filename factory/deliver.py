@@ -62,7 +62,7 @@ def main():
         try:
             import thumb_face, thumb_poster  # Jabari's portrait on every thumbnail (poster style, new look each time)
             from PIL import Image as _I
-            title = re.sub(r"\s*-\s*[\d.]+ min.*$", "", args.name).strip()
+            title = re.sub(r"\s*\(.*$", "", re.sub(r"\s*-\s*[\d.]+ min.*$", "", args.name)).strip()
             words = re.sub(r"[^\w\s&']", "", title).split()[:5] or ["God", "and", "I"]
             tw, th = _I.open(thumb).size
             try:
