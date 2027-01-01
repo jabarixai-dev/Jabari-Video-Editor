@@ -46,7 +46,7 @@ def headline_lines(text):
     per = -(-len(words) // n)
     return [" ".join(words[i:i + per]) for i in range(0, len(words), per)]
 
-def make(out, headline, small="", tag="", vertical=False, style=None, brand="GOD & I"):
+def make(out, headline, small="", tag="", vertical=False, style=None, brand="GOD & I", upper=None):
     W, H = (720, 1280) if vertical else (1280, 720)
     if style is None:
         style = int(hashlib.md5(headline.lower().encode()).hexdigest(), 16) % len(STYLES)
@@ -74,7 +74,7 @@ def make(out, headline, small="", tag="", vertical=False, style=None, brand="GOD
     tx = int(W * 0.06) if side == "R" else W - int(W * 0.06)
     anchor = "l" if side == "R" else "r"
     textw = (W - pw - int(W * 0.12)) if not vertical else int(W * 0.86)
-    up = rnd.random() < .5
+    up = (rnd.random() < .5) if upper is None else upper
     lines = headline_lines(headline.upper() if up else headline.lower())
     if not up: lines = [sacred_case(l) for l in lines]
     tags = [t.strip().upper() for t in tag.split("|") if t.strip()]

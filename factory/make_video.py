@@ -81,6 +81,8 @@ def set_format(vertical, text_size="normal"):
 
 
 SAMPLE_RATE = 24000
+SESSION_GAPS = {}
+ENC = {"crf": "24", "maxrate": "1500k", "bufsize": "3000k"}  # video quality; config keys crf/maxrate/bufsize can lower it (small files)
 SENTENCE_GAP = 0.35   # seconds of silence after each sentence
 PARAGRAPH_GAP = 0.9   # extra silence at the end of each paragraph
 CHAPTER_MINUTES = 5   # length of one generated chapter
@@ -1512,7 +1514,7 @@ def render_scene(scene, clips, out_mp4, ass_path, gradient, fontsdir):
                    f"subtitles='{ass_esc}':fontsdir='{fd}',format=yuv420p[vout]")
     cmd += ["-filter_complex", ";".join(filters), "-map", "[vout]", "-map", f"{a_idx}:a",
             "-t", f"{dur:.3f}",
-            "-c:v", "libx264", "-preset", "superfast", "-crf", "24", "-maxrate", "1500k", "-bufsize", "3000k", "-r", str(FPS), "-g", str(FPS * 2),
+            "-c:v", "libx264", "-preset", "superfast", "-crf", ENC["crf"], "-maxrate", ENC["maxrate"], "-bufsize", ENC["bufsize"], "-r", str(FPS), "-g", str(FPS * 2),
             "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
             "-video_track_timescale", "15360", str(out_mp4)]
     run(cmd)
@@ -1824,7 +1826,7 @@ def render_scene_dynamic(scene, shots, out_mp4, ass_path, fontsdir, T=0.22):
     cmd += ["-i", str(scene["wav"])]
     cmd += ["-filter_complex", ";".join(filters), "-map", "[vout]", "-map", f"{n}:a",
             "-t", f"{dur:.3f}",
-            "-c:v", "libx264", "-preset", "superfast", "-crf", "24", "-maxrate", "1500k", "-bufsize", "3000k",
+            "-c:v", "libx264", "-preset", "superfast", "-crf", ENC["crf"], "-maxrate", ENC["maxrate"], "-bufsize", ENC["bufsize"],
             "-r", str(FPS), "-g", str(FPS * 2),
             "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
             "-video_track_timescale", "15360", str(out_mp4)]
@@ -1864,7 +1866,7 @@ def render_endcard(out_mp4, ass_path, font, fontsdir, seconds=5.0):
          "-filter_complex", f"[0:v]trim=0:{seconds:.2f},setpts=PTS-STARTPTS,setsar=1,vignette=angle=PI/3.5,"
                             f"noise=alls=4:allf=t,subtitles='{ass_esc}':fontsdir='{fd}',format=yuv420p[v]",
          "-map", "[v]", "-map", "1:a", "-t", f"{seconds:.2f}",
-         "-c:v", "libx264", "-preset", "superfast", "-crf", "24", "-maxrate", "1500k", "-bufsize", "3000k",
+         "-c:v", "libx264", "-preset", "superfast", "-crf", ENC["crf"], "-maxrate", ENC["maxrate"], "-bufsize", ENC["bufsize"],
          "-r", str(FPS), "-g", str(FPS * 2), "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
          "-video_track_timescale", "15360", str(out_mp4)])
 
@@ -2146,7 +2148,7 @@ def add_overlays(mp4, wav, duration, scene_no, work, font, fontsdir, starts=None
         last = "o2"
     chain.append(f"[{last}]format=yuv420p[vout]")
     cmd = (["ffmpeg", "-y", "-v", "error"] + inputs + ["-filter_complex", ";".join(chain), "-map", "[vout]", "-map", "0:a",
-           "-c:v", "libx264", "-preset", "superfast", "-crf", "24", "-maxrate", "1500k", "-bufsize", "3000k",
+           "-c:v", "libx264", "-preset", "superfast", "-crf", ENC["crf"], "-maxrate", ENC["maxrate"], "-bufsize", ENC["bufsize"],
            "-r", str(FPS), "-g", str(FPS * 2), "-c:a", "copy", "-video_track_timescale", "15360"] + (["-movflags", "+faststart"] if starts is not None else []) + [str(tmp)])
     if not photo or split:
         run(cmd)
@@ -2270,6 +2272,10 @@ def main():
         for k, v in json.loads(args.config).items():
             if k in ("draft_only", "draft_text", "title_card", "rate", "speaker_photo", "subscribe_button", "highlight", "caption_y", "caption_lang", "layout") and v not in ("", None):
                 setattr(args, k, (str(v).lower() in ("1", "true", "yes")) if k == "draft_only" else v)
+            elif k in ("crf", "maxrate", "bufsize") and v not in ("", None):
+                ENC[k] = str(v)
+            elif k in ("sentence_gap", "paragraph_gap") and v not in ("", None):
+                SESSION_GAPS[k] = float(v)
             elif k == "outro_banner":
                 OUTRO["on"] = str(v).lower() in ("1", "true", "yes", "on")
             elif k == "outro_minutes" and v not in ("", None):
@@ -2288,8 +2294,11 @@ def main():
     if str(args.layout).lower() == "prayer":  # livelier pace, shorter pauses after full stops
         if args.rate == "-6%":
             args.rate = "+8%"
-        globals()["SENTENCE_GAP"] = 0.12
-        globals()["PARAGRAPH_GAP"] = 0.35
+        globals()["SENTENCE_GAP"] = SESSION_GAPS.get("sentence_gap", 0.12)
+        globals()["PARAGRAPH_GAP"] = SESSION_GAPS.get("paragraph_gap", 0.35)
+    if SESSION_GAPS:  # long calm sessions: explicit pauses between lines
+        globals()["SENTENCE_GAP"] = SESSION_GAPS.get("sentence_gap", SENTENCE_GAP)
+        globals()["PARAGRAPH_GAP"] = SESSION_GAPS.get("paragraph_gap", PARAGRAPH_GAP)
     LANG["main"] = args.language.lower().strip() or "es"
     sub = args.subtitles.lower().strip()
     if args.english is not None and str(args.english).lower() in ("0", "false", "no", "n"):

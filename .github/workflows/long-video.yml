@@ -149,6 +149,12 @@ jobs:
             exit 1
           }
 
+      - name: Session finish (music, call-to-action card, voice-over)
+        if: ${{ contains(inputs.lesson, 'session_outro') }}
+        env:
+          LESSON: ${{ inputs.lesson }}
+        run: python factory/session_finish.py out/video.mp4 "$LESSON" 2>&1 | tee session.log
+
       - name: Label the feature on the video
         if: ${{ contains(inputs.lesson, 'feature_tag') && !contains(inputs.lesson, 'draft_only') }}
         env:
