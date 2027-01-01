@@ -441,9 +441,9 @@ def _ts(sec):
 def build_description(outline, chapter_titles, starts, channel):
     """Full YouTube description in the user's standard style (Spanish): emoji headline, intro, what you will learn,
     call to comment/like/subscribe, timestamped chapters (real times), closing paragraph, hashtags, tags line."""
-    title = str(outline.get("title_es", "")).strip() or "Motívate y Avanza"
+    title = str(outline.get("title_es", "")).strip() or "God & I"
     intro = " ".join(str(outline.get("description_es", "")).split())
-    chan = (channel or "Motívate y Avanza").strip()
+    chan = (channel or "God & I").strip()
     emo = ["🎯", "💡", "🔥", "🌅", "🙌", "🕊️", "💪", "✨"]
     words = [w for w in re.findall(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{5,}", title)]
     tags = ["motivación", "superación personal", "motivación en español", "crecimiento personal", "reflexión", "mentalidad",
@@ -2458,8 +2458,8 @@ def main():
             log(f"  title card skipped: {e}")
             use_card = False
     OVERLAY["layout"] = str(args.layout).lower()
-    if OVERLAY["layout"] == "split" and not str(args.speaker_photo).strip():
-        args.speaker_photo = "repo:assets/portraits"
+    if OVERLAY["layout"] in ("split", "prayer") and not str(args.speaker_photo).strip():
+        args.speaker_photo = "repo:assets/host-jabari.jpg"     # the channel's face (God & I)
     OVERLAY["photo"] = load_speaker_photo(args.speaker_photo, work)
     if OVERLAY["layout"] == "prayer":
         STYLE["dynamic"] = False
