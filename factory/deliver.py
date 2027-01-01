@@ -60,8 +60,16 @@ def main():
     thumb = Path(args.video).parent / "thumbnail.jpg"
     if thumb.exists():
         try:
-            import thumb_face  # Jabari's portrait on every thumbnail
-            thumb_face.add_face(thumb)
+            import thumb_face, thumb_poster  # Jabari's portrait on every thumbnail (poster style, new look each time)
+            from PIL import Image as _I
+            title = re.sub(r"\s*-\s*[\d.]+ min.*$", "", args.name).strip()
+            words = re.sub(r"[^\w\s&']", "", title).split()[:5] or ["God", "and", "I"]
+            tw, th = _I.open(thumb).size
+            try:
+                thumb_poster.make(thumb, " ".join(words), tag="Subscribe|Be amongst the Saved", vertical=th > tw)
+            except Exception as e:
+                print(f"Poster thumbnail failed, using small face: {e}")
+                thumb_face.add_face(thumb)
         except Exception as e:
             print(f"Face not added to thumbnail: {e}")
         try:
