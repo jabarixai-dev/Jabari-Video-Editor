@@ -6,8 +6,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 
 ROOT = Path(__file__).resolve().parent.parent
-FONT = "/usr/share/fonts/truetype/google-fonts/ofl/montserrat/Montserrat[wght].ttf"
-FONT_I = "/usr/share/fonts/truetype/google-fonts/ofl/montserrat/Montserrat-Italic[wght].ttf"
+FONT = str(ROOT / "assets" / "fonts" / "Montserrat.ttf")
+FONT_I = FONT
 STYLES = [  # name, bg top, bg bottom, accent, beam, person side
     ("ember",   (10, 8, 8),   (58, 30, 16),  (226, 98, 20),  (255, 170, 90),  "R"),
     ("gold",    (6, 8, 16),   (32, 26, 8),   (240, 190, 60), (255, 220, 120), "L"),
