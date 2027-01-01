@@ -65,8 +65,17 @@ def main():
             title = re.sub(r"\s*\(.*$", "", re.sub(r"\s*-\s*[\d.]+ min.*$", "", args.name)).strip()
             words = re.sub(r"[^\w\s&']", "", title).split()[:5] or ["God", "and", "I"]
             tw, th = _I.open(thumb).size
+            small, head, tag = "", " ".join(words), "Subscribe|Be amongst the Saved"
+            tt = thumb.parent / "thumbnail.txt"
+            if tt.exists():
+                parts = [x.strip() for x in tt.read_text(encoding="utf-8").split("|")]
+                if len(parts) >= 2:
+                    small, head = parts[0], parts[1]
+                    if len(parts) > 2 and parts[2]: tag = parts[2].replace(";", "|")
+                else:
+                    head = parts[0]
             try:
-                thumb_poster.make(thumb, " ".join(words), tag="Subscribe|Be amongst the Saved", vertical=th > tw)
+                thumb_poster.make(thumb, head, small=small, tag=tag, vertical=th > tw)
             except Exception as e:
                 print(f"Poster thumbnail failed, using small face: {e}")
                 thumb_face.add_face(thumb)

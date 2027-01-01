@@ -514,6 +514,8 @@ def text_to_draft(text):
                 outline["title_en"] = v.strip()
             elif k == "DESCRIPTION":
                 outline["description_es"] = v.strip()
+            elif k == "THUMB":   # THUMB: small top words | BIG HEADLINE (use / to break lines) | optional tag
+                outline["thumb"] = v.strip()
             continue
         if ln.startswith("~"):
             para = {"search": ln[1:].strip() or "inspiring nature", "sentences": []}
@@ -2437,6 +2439,8 @@ def main():
     threading.Thread(target=producer, daemon=True).start()
 
     scene_files, all_cues = [], []
+    if outline.get("thumb"):
+        (out / "thumbnail.txt").write_text(outline["thumb"], encoding="utf-8")
     chapter_starts = []
     elapsed = 0.0
     problem = None

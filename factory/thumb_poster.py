@@ -29,6 +29,7 @@ def grad(size, top, bot):
     return Image.composite(Image.new("RGB", size, bot), Image.new("RGB", size, top), col)
 
 def headline_lines(text):
+    if "/" in text: return [x.strip() for x in text.split("/") if x.strip()]
     words = text.split()
     if len(words) <= 1: return words
     n = 2 if len(words) <= 4 else 3
@@ -58,28 +59,30 @@ def make(out, headline, small="", tag="", vertical=False, style=None, brand="GOD
     glow = glow.filter(ImageFilter.GaussianBlur(28)); glow.putalpha(glow.split()[3].point(lambda v: int(v * .45)))
     im.alpha_composite(glow)
     im.alpha_composite(p, (px, py))
-    # text block
+    # text block: measured so everything fits inside the frame and is centred vertically
     dr = ImageDraw.Draw(im)
     tx = int(W * 0.06) if side == "R" else W - int(W * 0.06)
     anchor = "l" if side == "R" else "r"
     textw = (W - pw - int(W * 0.12)) if not vertical else int(W * 0.86)
     lines = headline_lines(headline.upper() if rnd.random() < .5 else headline.lower())
+    tags = [t.strip().upper() for t in tag.split("|") if t.strip()]
     fs = int(H * (0.2 if not vertical else 0.125))
-    while fs > 30 and max(dr.textlength(l, font=font(fs)) for l in lines) > textw: fs = int(fs * .93)
-    y = int(H * (0.13 if not vertical else 0.09))
+    def total(fs):
+        h = (fs * .55 if small else 0) + fs * len(lines) + fs * .24 + fs * .42 + fs * .22 + fs * .3 * len(tags)
+        return h
+    while fs > 24 and (max(dr.textlength(l, font=font(fs)) for l in lines) > textw or total(fs) > H * (0.84 if not vertical else 0.5)): fs = int(fs * .95)
+    y = int(max(H * 0.06, (H - total(fs)) / 2)) if not vertical else int(H * 0.07)
     if small:
         sf = font(int(fs * .42), 700); dr.text((tx, y), small.lower(), font=sf, fill=(255, 255, 255, 255), anchor=anchor + "a"); y += int(fs * .55)
     for i, l in enumerate(lines):
         last = i == len(lines) - 1
         dr.text((tx, y), l, font=font(fs), fill=(acc if last else (255, 255, 255)) + (255,), anchor=anchor + "a")
         y += int(fs * 1.0)
-    y += int(fs * .12)
+    y += int(fs * .24)
     dr.text((tx, y), brand, font=font(int(fs * .2), 700), fill=acc + (255,), anchor=anchor + "a"); y += int(fs * .42)
-    rule = [(tx, y), (tx + int(fs * .5) * (1 if side == "R" else -1), y)]
-    dr.line(rule, fill=acc + (255,), width=3); y += int(fs * .22)
-    if tag:
-        for tl in tag.split("|"):
-            dr.text((tx, y), tl.strip().upper(), font=font(int(fs * .2), 600), fill=(255, 255, 255, 235), anchor=anchor + "a"); y += int(fs * .3)
+    dr.line([(tx, y), (tx + int(fs * .5) * (1 if side == "R" else -1), y)], fill=acc + (255,), width=3); y += int(fs * .22)
+    for tl in tags:
+        dr.text((tx, y), tl, font=font(int(fs * .2), 600), fill=(255, 255, 255, 235), anchor=anchor + "a"); y += int(fs * .3)
     im.convert("RGB").save(out, quality=90)
     return name
 
