@@ -28,6 +28,16 @@ def grad(size, top, bot):
     col = Image.linear_gradient("L").resize((w, h))
     return Image.composite(Image.new("RGB", size, bot), Image.new("RGB", size, top), col)
 
+SACRED = {"god", "jesus", "christ", "lord", "he", "him", "his", "father", "son", "spirit", "holy", "bible", "savior", "saviour", "jehovah", "yahweh", "amen", "i"}
+
+def sacred_case(text):
+    """lower-case text, but God/Jesus/Lord/He... always keep their capital first letter."""
+    out = []
+    for w in text.split(" "):
+        core = w.strip(".,?!:;\"'")
+        out.append(w.replace(core, core.capitalize(), 1) if core.lower() in SACRED else w)
+    return " ".join(out)
+
 def headline_lines(text):
     if "/" in text: return [x.strip() for x in text.split("/") if x.strip()]
     words = text.split()
@@ -64,7 +74,9 @@ def make(out, headline, small="", tag="", vertical=False, style=None, brand="GOD
     tx = int(W * 0.06) if side == "R" else W - int(W * 0.06)
     anchor = "l" if side == "R" else "r"
     textw = (W - pw - int(W * 0.12)) if not vertical else int(W * 0.86)
-    lines = headline_lines(headline.upper() if rnd.random() < .5 else headline.lower())
+    up = rnd.random() < .5
+    lines = headline_lines(headline.upper() if up else headline.lower())
+    if not up: lines = [sacred_case(l) for l in lines]
     tags = [t.strip().upper() for t in tag.split("|") if t.strip()]
     fs = int(H * (0.2 if not vertical else 0.125))
     def total(fs):
@@ -73,7 +85,7 @@ def make(out, headline, small="", tag="", vertical=False, style=None, brand="GOD
     while fs > 24 and (max(dr.textlength(l, font=font(fs)) for l in lines) > textw or total(fs) > H * (0.84 if not vertical else 0.5)): fs = int(fs * .95)
     y = int(max(H * 0.06, (H - total(fs)) / 2)) if not vertical else int(H * 0.07)
     if small:
-        sf = font(int(fs * .42), 700); dr.text((tx, y), small.lower(), font=sf, fill=(255, 255, 255, 255), anchor=anchor + "a"); y += int(fs * .55)
+        sf = font(int(fs * .42), 700); dr.text((tx, y), sacred_case(small.lower()), font=sf, fill=(255, 255, 255, 255), anchor=anchor + "a"); y += int(fs * .55)
     for i, l in enumerate(lines):
         last = i == len(lines) - 1
         dr.text((tx, y), l, font=font(fs), fill=(acc if last else (255, 255, 255)) + (255,), anchor=anchor + "a")
