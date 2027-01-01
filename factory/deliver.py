@@ -60,6 +60,11 @@ def main():
     thumb = Path(args.video).parent / "thumbnail.jpg"
     if thumb.exists():
         try:
+            import thumb_face  # Jabari's portrait on every thumbnail
+            thumb_face.add_face(thumb)
+        except Exception as e:
+            print(f"Face not added to thumbnail: {e}")
+        try:
             tid = ud.upload(thumb, f"{args.name} - thumbnail.jpg", token, folder)
             ud.share(tid, token)
             thumb_line = f"THUMBNAIL: https://drive.google.com/open?id={tid}"

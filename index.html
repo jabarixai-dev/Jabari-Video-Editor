@@ -1329,7 +1329,7 @@
         g.fillStyle = clicked ? '#404040' : '#e01010'; rrect(-pw / 2, -ph / 2, pw, ph, ph / 2); g.fill();
         g.fillStyle = '#fff'; g.font = '800 ' + ph * 0.44 + 'px ' + DISPLAY; g.textAlign = 'center'; g.textBaseline = 'middle';
         var en = $('capMode').value === 'en';
-        g.fillText(clicked ? (en ? 'SUBSCRIBED' : 'SUSCRITO') : (en ? 'SUBSCRIBE' : 'SUSCRÍBETE'), 0, 2);
+        g.fillText(clicked ? 'SUBSCRIBED' : 'SUBSCRIBE', 0, 2);
         g.restore();
       }
     }

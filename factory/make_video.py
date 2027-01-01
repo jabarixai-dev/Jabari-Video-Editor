@@ -464,7 +464,7 @@ def build_description(outline, chapter_titles, starts, channel):
         L.append("")
     L += [f"💬 Cuéntame en los comentarios: ¿qué parte de este mensaje necesitabas escuchar hoy?",
           "👍 Dale like si te ayudó y compártelo con alguien que lo necesite.",
-          f"🔔 Suscríbete a {chan} y activa la campanita para no perderte el próximo video.", ""]
+          f"🔔 Subscribe to {chan} and be amongst the Saved. Turn on the bell so you never miss the next video.", ""]
     if len(chapter_titles) >= 3 and len(starts) == len(chapter_titles) and all(b - a >= 10 for a, b in zip(starts, starts[1:])):
         L.append("⏱️ CAPÍTULOS")
         for i, (t, st) in enumerate(zip(chapter_titles, starts)):
@@ -1836,8 +1836,8 @@ ENDCARD = {"es": "SUSCRÍBETE", "en": "SUBSCRIBE", "fr": "ABONNE-TOI", "pt": "IN
 def render_endcard(out_mp4, ass_path, font, fontsdir, seconds=5.0):
     """'SUSCRÍBETE / SUBSCRIBE' on a dark animated background with sparkles and a light sweep."""
     x, y = W // 2, int(H * 0.48)
-    main = ENDCARD.get(LANG["main"], "SUBSCRIBE")
-    second = ENDCARD.get(LANG["sub"], "") if LANG["sub"] and LANG["sub"] != LANG["main"] else ""
+    main = "SUBSCRIBE"  # always English now (channel is God & I)
+    second = "Be amongst the Saved"
     ev = [f"Dialogue: 3,{ass_time(0.1)},{ass_time(seconds)},END,,0,0,0,,"
           f"{{\\pos({x},{y})\\fscx160\\fscy160\\blur8\\alpha&HFF&\\t(0,450,\\fscx100\\fscy100\\blur0\\alpha&H00&)}}{main}",
           f"Dialogue: 4,{ass_time(0.9)},{ass_time(2.6)},END,,0,0,0,,"
@@ -1988,8 +1988,8 @@ def _subscribe_ass(path, seconds, font, starts=(3.5,), dur=6.5):
     pw = int(ph * 3.9)
     r = ph / 2
     cx, cy = W - 34 - pw // 2, int(H * 0.86)
-    word = SUBSCRIBE_WORD.get(LANG["main"], "SUBSCRIBE")
-    done = SUBSCRIBED_WORD.get(LANG["main"], "SUBSCRIBED")
+    word = "SUBSCRIBE"  # always English
+    done = "SUBSCRIBED"
     k = 0.5523
     def circ(ox):
         return (f"m {ox:.0f} {r:.0f} b {ox:.0f} {r * (1 - k):.0f} {ox + r * (1 - k):.0f} 0 {ox + r:.0f} 0 "
