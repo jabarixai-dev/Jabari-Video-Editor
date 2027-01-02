@@ -36,7 +36,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p out
-          gh release download "${{ inputs.tag }}" -R "${{ github.repository }}" -D out -p video.mp4 -p thumbnail.jpg || true
+          gh release download "${{ inputs.tag }}" -R "${{ github.repository }}" -D out -p video.mp4
           ls -la out
       - name: Split and upload to Google Drive
         env:
