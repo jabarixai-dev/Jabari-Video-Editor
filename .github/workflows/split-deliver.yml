@@ -1,0 +1,48 @@
+name: Split a finished video into parts (Drive)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag that holds video.mp4"
+        required: true
+      name:
+        description: "File name for Drive (no .mp4)"
+        required: true
+      max_minutes:
+        description: "Longest part in minutes (e.g. 61 = two parts for a 2-hour video)"
+        required: true
+        default: "61"
+
+permissions:
+  contents: write
+
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-montserrat || sudo apt-get install -y -qq ffmpeg
+          pip install -q -r factory/requirements.txt
+      - name: Get the video, thumbnail and notes from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out
+          gh release download "${{ inputs.tag }}" -R "${{ github.repository }}" -D out -p video.mp4 -p thumbnail.jpg || true
+          ls -la out
+      - name: Split and upload to Google Drive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+          MAX_PART_MINUTES: ${{ inputs.max_minutes }}
+        run: python factory/deliver.py out/video.mp4 --tag "${{ inputs.tag }}" --name "${{ inputs.name }}" --replace | tee deliver.log
