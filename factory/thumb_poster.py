@@ -49,16 +49,23 @@ def headline_lines(text):
 def make(out, headline, small="", tag="", vertical=False, style=None, brand="GOD & I", upper=None):
     W, H = (720, 1280) if vertical else (1280, 720)
     if style is None:
-        style = int(hashlib.md5(headline.lower().encode()).hexdigest(), 16) % len(STYLES)
-    name, top, bot, acc, beam, side = STYLES[style % len(STYLES)]
-    if vertical: side = "R"
+        style = int(hashlib.md5(headline.lower().encode()).hexdigest(), 16) % (len(STYLES) + 4)
     rnd = random.Random(headline)
-    im = grad((W, H), top, bot).convert("RGBA")
-    # soft light beam from the top corner away from the text
-    bx = W * (0.8 if side == "R" else 0.2)
-    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
-    d.polygon([(bx - W * .05, -20), (bx + W * .12, -20), (bx + W * .42, H), (bx - W * .3, H)], fill=beam + (60,))
-    im.alpha_composite(lay.filter(ImageFilter.GaussianBlur(45)))
+    scene = None
+    if style is not None and style >= len(STYLES):
+        import thumb_scenes
+        scene = thumb_scenes.NAMES[(style - len(STYLES)) % len(thumb_scenes.NAMES)]
+        fn, acc, side = thumb_scenes.SCENES[scene]
+        name = scene
+        im = fn(W, H, headline).convert("RGBA")
+    else:
+        name, top, bot, acc, beam, side = STYLES[style % len(STYLES)]
+        im = grad((W, H), top, bot).convert("RGBA")
+        bx = W * (0.8 if side == "R" else 0.2)
+        lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+        d.polygon([(bx - W * .05, -20), (bx + W * .12, -20), (bx + W * .42, H), (bx - W * .3, H)], fill=beam + (60,))
+        im.alpha_composite(lay.filter(ImageFilter.GaussianBlur(45)))
+    if vertical: side = "R"
     # person
     p = Image.open(ROOT / "assets" / "jabari-cutout.png").convert("RGBA")
     ph = int(H * (1.02 if not vertical else 0.68)); pw = int(p.width * ph / p.height)
@@ -69,6 +76,13 @@ def make(out, headline, small="", tag="", vertical=False, style=None, brand="GOD
     glow = glow.filter(ImageFilter.GaussianBlur(28)); glow.putalpha(glow.split()[3].point(lambda v: int(v * .45)))
     im.alpha_composite(glow)
     im.alpha_composite(p, (px, py))
+    if scene:   # darken behind the words so they stay readable on bright scenes
+        ov = Image.new("L", (W, H), 0); od = ImageDraw.Draw(ov)
+        for x in range(W):
+            t = x / W if side == "R" else 1 - x / W      # 0 at the text edge
+            od.line([(x, 0), (x, H)], fill=int(190 * max(0, 1 - t / 0.66) ** 1.3))
+        if vertical: ov = Image.linear_gradient("L").rotate(180).resize((W, H)).point(lambda v: int(v * .75))
+        dark = Image.new("RGBA", (W, H), (0, 0, 0, 255)); dark.putalpha(ov); im.alpha_composite(dark)
     # text block: measured so everything fits inside the frame and is centred vertically
     dr = ImageDraw.Draw(im)
     tx = int(W * 0.06) if side == "R" else W - int(W * 0.06)
@@ -88,7 +102,7 @@ def make(out, headline, small="", tag="", vertical=False, style=None, brand="GOD
         sf = font(int(fs * .42), 700); dr.text((tx, y), sacred_case(small.lower()), font=sf, fill=(255, 255, 255, 255), anchor=anchor + "a"); y += int(fs * .55)
     for i, l in enumerate(lines):
         last = i == len(lines) - 1
-        dr.text((tx, y), l, font=font(fs), fill=(acc if last else (255, 255, 255)) + (255,), anchor=anchor + "a")
+        dr.text((tx, y), l, font=font(fs), fill=(acc if last else (255, 255, 255)) + (255,), anchor=anchor + "a", stroke_width=max(2, fs // 40), stroke_fill=(0, 0, 0, 200))
         y += int(fs * 1.0)
     y += int(fs * .24)
     dr.text((tx, y), brand, font=font(int(fs * .2), 700), fill=acc + (255,), anchor=anchor + "a"); y += int(fs * .42)
