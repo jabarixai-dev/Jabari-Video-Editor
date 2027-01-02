@@ -42,7 +42,7 @@ def main():
     repo = os.environ["GITHUB_REPOSITORY"]
 
     subprocess.run([sys.executable, str(Path(__file__).parent / "split_video.py"), args.video,
-                    "--max-minutes", str(args.max_minutes), "--out", "parts"], check=True)
+                    "--max-minutes", str(args.max_minutes), "--out", "parts"] + (["--fixed"] if os.environ.get("SPLIT_FIXED") else []), check=True)
     parts = [Path(p) for p in Path("parts/parts.txt").read_text().split()]
     n = len(parts)
 

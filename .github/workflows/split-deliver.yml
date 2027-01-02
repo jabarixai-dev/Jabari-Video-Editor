@@ -14,6 +14,11 @@ on:
         required: true
         default: "61"
 
+      fixed:
+        description: "Cut at 50, 100... minutes and leave the rest in the last part (true), or make equal parts (false)"
+        type: boolean
+        default: false
+
 permissions:
   contents: write
 
@@ -45,4 +50,5 @@ jobs:
           GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
           GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
           MAX_PART_MINUTES: ${{ inputs.max_minutes }}
+          SPLIT_FIXED: ${{ inputs.fixed && '1' || '' }}
         run: python factory/deliver.py out/video.mp4 --tag "${{ inputs.tag }}" --name "${{ inputs.name }}" --replace | tee deliver.log

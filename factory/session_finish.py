@@ -102,6 +102,8 @@ def main():
     offline = os.environ.get("SESSION_OFFLINE") == "1"
     D, W, H, fps = probe(video)
     card_s = float(cfg.get("session_card_minutes", 15)) * 60
+    if cfg.get("session_total_minutes"):   # the card fills whatever is left until the total (e.g. exactly 120 min)
+        card_s = max(float(cfg["session_total_minutes"]) * 60 - D, 180.0)
     off = float(cfg.get("session_offset", 60))
     voice = cfg.get("session_voice", "en-NG-AbeoNeural")
     print(f"prayer video is {D/60:.1f} min ({W}x{H} @ {fps:.2f}); card {card_s/60:.0f} min, voice-over at +{off:.0f}s", flush=True)

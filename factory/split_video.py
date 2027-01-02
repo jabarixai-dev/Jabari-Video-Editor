@@ -50,6 +50,7 @@ def main():
     ap.add_argument("video")
     ap.add_argument("--max-minutes", type=float, default=58)
     ap.add_argument("--out", default="parts")
+    ap.add_argument("--fixed", action="store_true", help="cut at 1x, 2x... max-minutes (e.g. 50, 100) and leave the rest in the last part")
     args = ap.parse_args()
 
     src = Path(args.video)
@@ -66,12 +67,12 @@ def main():
     keys, quiet = keyframes(src), silences(src)
     cuts = []
     for i in range(1, n):
-        c = pick_cut(total * i / n, keys, quiet, window=120)
+        c = pick_cut(limit * i if args.fixed else total * i / n, keys, quiet, window=120)
         cuts.append(c)
     bounds = [0.0] + cuts + [total]
     lens = [bounds[i + 1] - bounds[i] for i in range(n)]
-    if max(lens) > limit:  # pause search pulled a part over the limit: cut exactly instead
-        cuts = [pick_cut(total * i / n, keys, [], window=10) for i in range(1, n)]
+    if max(lens) > limit * (1.04 if args.fixed else 1):  # pause search pulled a part over the limit: cut exactly instead
+        cuts = [pick_cut(limit * i if args.fixed else total * i / n, keys, [], window=10) for i in range(1, n)]
         bounds = [0.0] + cuts + [total]
         lens = [bounds[i + 1] - bounds[i] for i in range(n)]
 
